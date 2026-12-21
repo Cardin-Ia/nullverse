@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<script type="module" crossorigin src="./assets/index-BfvFifZU.js"></script>
+<link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
+<link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
+<link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
+<link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
+<link rel="stylesheet" crossorigin href="./assets/index-1MWYCKES.css">
+
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><link rel="icon" href="data:," /><title>Nullverse • Lyric studio</title>
+  <header>
+    <strong><b>///</b> Nullverse</strong><small>LYRIC STUDIO</small
+    ><button id="publish" class="hot">
+      <i data-lucide="arrow-up-from-line"></i>Export video
+    </button>
+  </header>
+  <main>
+    <section class="screen">
+      <div class="stage">
+        <small>● &nbsp; PREVIEW</small
+        ><canvas width="1080" height="1920"></canvas><small>9:16</small>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Play or pause"></button
+        ><span id="time"></span>
+        <div class="wave">
+          <svg viewBox="0 0 600 60" preserveAspectRatio="none"></svg
+          ><input
+            aria-label="Seek"
+            id="seek"
+            type="range"
+            min="0"
+            step=".001"
+          />
+        </div>
+        <span id="end"></span><button id="mute" aria-label="Mute"></button>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="track">
+        <div class="cover"><i data-lucide="audio-lines"></i></div>
+        <div class="info">
+          <strong id="title"></strong>
+          <div id="meta"></div>
+        </div>
+        <button id="change"><i data-lucide="repeat-2"></i>Change track</button>
+      </div>
+      <div class="styles">
+        <label
+          >Language<select id="lang">
+            <option>JavaScript</option>
+            <option>Python</option>
+            <option>Java</option>
+            <option>C</option>
+          </select></label
+        ><label
+          >Motion<select id="motion">
+            <option>Cinematic</option>
+            <option>Restrained</option>
+          </select></label
+        >
+      </div>
+      <div class="heading">
+        <strong>Lyrics</strong><small id="count"></small
+        ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
+      </div>
+      <div id="rows"></div>
+      <button id="add"><i data-lucide="plus"></i>Add cue</button>
+      <p>Click a timestamp to seek. Use − / + to adjust by 0.1s.</p>
+      <button id="ai">Transcribe or align locally</button>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+  <dialog id="source">
+    <button class="close">×</button>
+    <h2>Change track</h2>
+    <input type="file" id="file" accept=".mp3,.wav,.m4a" />
+    <p>MP3, WAV or M4A · Audio stays on this device.</p>
+    <input id="link" placeholder="YouTube or Spotify track URL" /><button
+      id="embed"
+    >
+      Preview link
+    </button>
+    <div id="player"></div>
+    <p id="hint"></p>
+    <button id="demo">Restore demo</button>
+  </dialog>
+  <dialog id="words">
+    <button class="close">×</button>
+    <h2>Replace lyrics</h2>
+    <textarea rows="9" placeholder="One lyric per line"></textarea>
+    <p>
+      Start with evenly spaced cues. Use local alignment or adjust manually.
+    </p>
+    <button class="hot" id="apply">Use lyrics</button>
+  </dialog>
+  <dialog id="result">
+    <button class="close">×</button>
+    <h2>Export video</h2>
+    <p id="progress"></p>
+    <progress max="1"></progress>
+    <div id="done" hidden>
+      <video controls playsinline></video
+      ><a download="nullverse.mp4">Download</a>
+      <button class="hot" id="share">Share</button>
+    </div>
+  </dialog>
+</html>
