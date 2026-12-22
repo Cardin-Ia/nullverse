@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-Xcgwut1W.js"></script>
+<script type="module" crossorigin src="./assets/index-CSKGLAVr.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-BvxYHe5B.css">
+<link rel="stylesheet" crossorigin href="./assets/index-BCIlAcbG.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -16,6 +16,21 @@
   /><meta name="theme-color" content="#100f17" /><title>
     Nullverse • Lyric studio
   </title>
+  <meta
+    name="description"
+    content="Turn a song and its lyrics into a cinematic code-style lyric video."
+  />
+  <meta property="og:title" content="Nullverse" />
+  <meta
+    property="og:description"
+    content="A song, typed out as code. Tap to watch."
+  />
+  <meta property="og:type" content="website" />
+  <meta
+    property="og:image"
+    content="https://cardin-ia.github.io/nullverse/preview.jpg"
+  />
+  <meta name="twitter:card" content="summary_large_image" />
   <header>
     <strong
       ><img
@@ -38,6 +53,9 @@
       <div class="stage">
         <small>● &nbsp; PREVIEW</small
         ><canvas width="1080" height="1920"></canvas><small>9:16</small>
+        <button id="begin" hidden>
+          <i data-lucide="play"></i><strong></strong><span></span>
+        </button>
       </div>
       <div id="dock" hidden></div>
       <div class="transport">
@@ -53,31 +71,37 @@
             step=".001"
           />
         </div>
-        <span id="end"></span><button id="mute" aria-label="Mute"></button>
-      </div>
-      <div class="mix">
-        <label
-          >Volume
-          <input
-            type="range"
-            aria-label="Volume"
-            id="volume"
-            min="0"
-            max="1"
-            step=".01"
-            value="1"
-        /></label>
-        <label
-          >Speed
-          <input
-            type="range"
-            aria-label="Playback speed"
+        <span id="end"></span>
+        <div id="volumeBox">
+          <button id="mute" aria-label="Mute"></button>
+          <div class="reveal">
+            <input
+              type="range"
+              aria-label="Volume"
+              id="volume"
+              min="0"
+              max="1"
+              step=".01"
+              value="1"
+            />
+          </div>
+        </div>
+        <div id="speedBox">
+          <button
             id="speed"
-            min=".5"
-            max="2"
-            step=".05"
-            value="1" /></label
-        ><button id="normal" title="Reset speed">1×</button>
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="speedMenu"
+          >
+            1×
+          </button>
+          <div
+            id="speedMenu"
+            role="menu"
+            aria-label="Playback speed"
+            hidden
+          ></div>
+        </div>
       </div>
     </section>
     <section class="panel">
@@ -91,12 +115,33 @@
       </div>
       <div class="project">
         <button id="save">Save project</button
+        ><button id="shareOpen"><i data-lucide="share-2"></i>Share</button
         ><span role="status" id="saved"></span>
       </div>
-      <div id="choices" hidden>
-        <button id="generate">Transcribe with Gemini</button
-        ><button id="enter">Paste my lyrics</button>
+      <div class="sync">
+        <div class="syncHead">
+          <strong>Sync lyrics</strong><small id="service"></small>
+        </div>
+        <div id="choices" hidden>
+          <button id="generate">Transcribe with Gemini</button
+          ><button id="enter">Paste my lyrics</button>
+        </div>
+        <div class="syncTools">
+          <button id="ai">Align with ElevenLabs</button
+          ><a
+            id="gliss"
+            href="https://www.gliss.pro/tools/alignment"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Align with Gliss ↗</a
+          ><button id="jsonOpen">Import JSON</button>
+        </div>
+        <button hidden id="cancelAI">Cancel request</button>
+        <p class="tip">
+          Align in Gliss, copy its JSON, then choose Import JSON.
+        </p>
       </div>
+      <p id="status" role="status"></p>
       <div class="styles">
         <label
           >Theme<select id="theme">
@@ -180,28 +225,15 @@
         <button id="add"><i data-lucide="plus"></i>Add cue</button
         ><button id="tap">Tap sync</button
         ><button id="backTap" hidden>Undo tap</button
-        ><button id="finish" hidden>Stop</button>
+        ><button id="finish" hidden>Stop</button
+        ><button id="undo" disabled>Undo timing</button>
       </div>
       <p>
         Tap a time to seek. Drag the slider or type seconds. “Now” sets the
         start at the playhead. Choose a lyric or tap its timestamp. Tap sync
         starts with a lead-in. Tap for each line. Undo tap rewinds for another
-        try.
+        try. ! marks lines to check by ear.
       </p>
-      <button id="jsonOpen">Import JSON</button
-      ><button id="ai">Align vocals</button
-      ><button hidden id="cancelAI">Cancel</button
-      ><button id="undo" disabled>Undo timing</button>
-      <p id="modelInfo">
-        ! marks cues to check.
-        <a
-          href="https://www.gliss.pro/tools/alignment"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Align with Gliss ↗</a
-        ><br /><span id="service"></span>
-      </p>
-      <p id="status" role="status"></p>
     </section>
   </main>
   <dialog id="access">
@@ -224,6 +256,40 @@
         ><button formnovalidate value="cancel">Cancel</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="consent">
+    <form method="dialog">
+      <h2 id="consentTitle"></h2>
+      <p id="consentText"></p>
+      <label class="check" id="keepRow"
+        ><input type="checkbox" id="keepFixed" checked /><span
+          id="keepText"
+        ></span
+      ></label>
+      <div class="actions">
+        <button class="hot" value="send">Send recording</button
+        ><button formnovalidate value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="sharePanel">
+    <button class="close" aria-label="Close">×</button>
+    <h2>Share</h2>
+    <p id="shareNote"></p>
+    <button id="shareMake" class="hot" hidden></button>
+    <div id="shareReady" hidden>
+      <input id="shareURL" readonly aria-label="Share link" />
+      <div class="actions">
+        <button id="shareSend" class="hot">Share link</button
+        ><button id="shareCopy">Copy link</button>
+      </div>
+    </div>
+    <div class="shareMore">
+      <button id="shareShort" hidden>Make a short link</button
+      ><button id="shareVideo" hidden>Send the MP4 file</button
+      ><button id="shareStop" hidden>Stop sharing</button>
+    </div>
+    <p role="status" id="shareStatus"></p>
   </dialog>
   <dialog id="album">
     <button class="close">×</button>
@@ -255,23 +321,55 @@
   <dialog id="source">
     <button class="close">×</button>
     <h2>Change track</h2>
-    <input type="file" id="file" accept=".mp3,.wav,.m4a" />
-    <p>MP3, WAV or M4A · Only send audio to AI with your approval.</p>
+    <input
+      type="file"
+      id="file"
+      accept=".mp3,.wav,.m4a"
+      aria-label="Song file"
+    />
+    <p>MP3, WAV or M4A. The file stays on this device.</p>
+    <div class="or"><span>or use a link</span></div>
     <input
       id="link"
-      placeholder="YouTube, Spotify or direct audio URL"
-    /><button id="embed">Load link</button>
+      inputmode="url"
+      autocomplete="off"
+      aria-label="Song link"
+      placeholder="YouTube, Spotify or audio link"
+    />
+    <input
+      id="linkTitle"
+      autocomplete="off"
+      aria-label="Song and artist"
+      placeholder="Song and artist"
+      hidden
+    />
+    <textarea
+      id="linkLyrics"
+      rows="6"
+      aria-label="Lyrics"
+      placeholder="Paste the lyrics. Timed LRC or Gliss JSON works too."
+    ></textarea>
+    <label class="check"
+      ><input type="checkbox" id="lookup" checked /><span
+        >Find line timing by song title on LRCLIB. Your lyrics are not
+        sent.</span
+      ></label
+    >
     <p id="hint" role="status"></p>
-    <button id="upload" hidden>Upload audio</button>
-    <button hidden id="useWeb" class="hot">Use web player</button>
-    <div id="player"></div>
-
-    <button id="demo">Restore demo</button>
+    <div class="actions">
+      <button id="embed" class="hot">Load song and lyrics</button
+      ><button id="demo">Restore demo</button>
+    </div>
   </dialog>
   <dialog id="words">
     <button class="close">×</button>
     <h2>Replace lyrics</h2>
-    <textarea rows="9" placeholder="One lyric per line"></textarea>
+    <textarea
+      id="lyricText"
+      rows="9"
+      aria-label="Lyrics"
+      placeholder="One lyric per line"
+    ></textarea>
     <p>
       Paste plain lyrics or timestamped LRC lines. Align vocals uses your words.
     </p>
@@ -308,12 +406,22 @@
   <dialog id="result">
     <button class="close">×</button>
     <h2>Export video</h2>
+    <div id="silent" hidden>
+      <p>
+        This song plays through its web player, which does not allow recording.
+        Export the video without sound, or add the song file to include it.
+      </p>
+      <div class="actions">
+        <button id="addSong" class="hot">Add song file</button
+        ><button id="exportSilent">Export without sound</button>
+      </div>
+    </div>
     <p id="progress"></p>
     <progress max="1"></progress>
     <div id="done" hidden>
       <video controls playsinline></video
       ><a download="nullverse.mp4">Download</a>
-      <button class="hot" id="share">Share</button
+      <button class="hot" id="share">Share link</button
       ><button id="saveVideo">Save to Album</button>
       <p role="status" id="videoStatus"></p>
     </div>
