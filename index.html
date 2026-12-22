@@ -1,19 +1,30 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-DY-b8Kcd.js"></script>
+<script type="module" crossorigin src="./assets/index-Xcgwut1W.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-CGY9JG-O.css">
+<link rel="stylesheet" crossorigin href="./assets/index-BvxYHe5B.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><link rel="icon" href="data:," /><title>Nullverse • Lyric studio</title>
+  /><link rel="icon" type="image/svg+xml" href="./nullverse.svg" /><link
+    rel="apple-touch-icon"
+    href="./touch.png"
+  /><meta name="theme-color" content="#100f17" /><title>
+    Nullverse • Lyric studio
+  </title>
   <header>
-    <strong><b>///</b> Nullverse</strong><small>LYRIC STUDIO</small
-    ><button id="library">Album</button
+    <strong
+      ><img
+        src="./nullverse.svg"
+        width="40"
+        height="40"
+        alt=""
+      />Nullverse</strong
+    ><small>LYRIC STUDIO</small><button id="library">Album</button
     ><button id="publish" class="hot">
       <i data-lucide="arrow-up-from-line"></i>Export video
     </button>
@@ -193,6 +204,27 @@
       <p id="status" role="status"></p>
     </section>
   </main>
+  <dialog id="access">
+    <form method="dialog">
+      <h2>Unlock vocal tools</h2>
+      <p>
+        Enter your private Nullverse access code. Never enter a provider API
+        key. The code stays in memory until you reload.
+      </p>
+      <input
+        id="accessCode"
+        type="password"
+        autocomplete="off"
+        aria-label="Nullverse access code"
+        maxlength="128"
+        required
+      />
+      <div class="actions">
+        <button class="hot" value="unlock">Unlock</button
+        ><button formnovalidate value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="album">
     <button class="close">×</button>
     <h2>Album</h2>
