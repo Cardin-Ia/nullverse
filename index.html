@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-C2x1S1Pz.js"></script>
+<script type="module" crossorigin src="./assets/index-DuNmkHRl.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-Bowf-SON.css">
+<link rel="stylesheet" crossorigin href="./assets/index-DzFpuH8d.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -20,6 +20,10 @@
   </header>
   <main>
     <section class="screen">
+      <div class="modebar">
+        <span id="playingTitle">Code-style karaoke</span
+        ><button id="playback" aria-pressed="false">Playback Mode</button>
+      </div>
       <div class="stage">
         <small>● &nbsp; PREVIEW</small
         ><canvas width="1080" height="1920"></canvas><small>9:16</small>
@@ -88,6 +92,15 @@
       <label id="crashControl" hidden
         >Crash at cue<select id="crash"></select
       ></label>
+      <div class="looks">
+        <span>Effects</span
+        ><select id="effects" aria-label="Visual effects">
+          <option>Cinema</option>
+          <option>Prism</option>
+          <option>Tape</option>
+          <option>Off</option></select
+        ><button id="wordSync">Word timing</button>
+      </div>
       <div class="heading">
         <strong>Lyrics</strong><small id="count"></small
         ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
@@ -133,6 +146,22 @@
     <div id="entries"></div>
     <p role="status" id="albumMessage"></p>
   </dialog>
+  <dialog id="wordPanel">
+    <button class="close">×</button>
+    <h2>Word timing</h2>
+    <select id="wordLine" aria-label="Line to time"></select>
+    <p>
+      Play the line and tap each word as you hear it. Edit seconds for finer
+      control. The first word moves the line start.
+    </p>
+    <div class="wordTools">
+      <button id="listenLine">Replay line</button
+      ><button id="stopLine">Pause</button><span id="wordClock"></span>
+    </div>
+    <div id="wordList"></div>
+    <p id="wordHint" role="status"></p>
+    <button id="wordDone" class="hot">Done</button>
+  </dialog>
   <dialog id="source">
     <button class="close">×</button>
     <h2>Change track</h2>
@@ -155,7 +184,14 @@
     <p>
       Paste plain lyrics or timestamped LRC lines. Align vocals uses your words.
     </p>
-    <button class="hot" id="apply">Use lyrics</button>
+    <div class="actions">
+      <button class="hot" id="syncPaste">Use &amp; align vocals</button
+      ><button id="apply">Use lyrics</button>
+    </div>
+    <p>
+      Alignment runs on this device. Choose Use lyrics to keep LRC timestamps or
+      time the lines manually.
+    </p>
   </dialog>
   <dialog id="result">
     <button class="close">×</button>
