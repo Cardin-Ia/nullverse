@@ -42,7 +42,8 @@ header strong {
 header strong img {
   display: block;
 }
-#accessCode {
+#accessCode,
+#keyValue {
   background: #101015;
   border: 1px solid var(--edge);
   border-radius: 9px;
@@ -1374,4 +1375,18 @@ dialog .actions .hot {
     border-radius: 14px;
     z-index: 6;
   }
+}
+#freeSong {
+  width: 100%;
+}
+#keyLabel {
+  display: block;
+  margin: 20px 0 8px;
+}
+#keyHelp a {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
 }

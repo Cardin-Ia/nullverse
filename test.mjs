@@ -844,4 +844,138 @@ import { pose } from "./motion.js";
         assert.ok(right < 1060 && Math.abs(down) < 330, motion + age);
       }
 }
+import { DatabaseSync } from "node:sqlite";
+{
+  const db = new DatabaseSync(":memory:");
+  const D1 = {
+    prepare: (sql) => {
+      let args = [];
+      const s = {
+        bind: (...a) => ((args = a), s),
+        run: async () => {
+          const q = db.prepare(sql);
+          if (/^SELECT/.test(sql)) return { results: q.all(...args) };
+          return { meta: { changes: Number(q.run(...args).changes) } };
+        },
+      };
+      return s;
+    },
+    batch: async (list) => {
+      const out = [];
+      for (const s of list) out.push(await s.run());
+      return out;
+    },
+  };
+  const base = { ...cloudEnv, LIMITS: D1, GEMINI_API_KEY: "gem-owner" };
+  let keys = [];
+  const good = () =>
+    Response.json({ words: [{ text: "a", start: 0, end: 1 }] });
+  const ask = (
+    path,
+    { ip = "1.1.1.1", auth, env = base, answer = good, big } = {},
+  ) => {
+    const f = new FormData();
+    f.append("audio", new File(["abc"], "x.mp3", { type: "audio/mpeg" }));
+    f.append("lyrics", "Hello");
+    recent.clear();
+    const get = path === "status";
+    return handle(
+      new Request("https://test.invalid/api/" + path, {
+        method: get ? "GET" : "POST",
+        headers: {
+          origin: allowed,
+          "cf-connecting-ip": ip,
+          "x-nullverse": "confirm",
+          "content-length": big ? "7000000" : "400",
+          ...(auth ? { authorization: auth } : {}),
+        },
+        body: get ? undefined : f,
+      }),
+      env,
+      async (url, init) => {
+        keys.push(init.headers["xi-api-key"]);
+        return answer();
+      },
+    );
+  };
+  const free = async (ip) => (await (await ask("status", { ip })).json()).free;
+  assert.deepEqual(await free(), { each: 2, left: 2 });
+  // Five at once from one visitor: exactly two get through.
+  const burst = await Promise.all(
+    Array.from({ length: 5 }, () => ask("align")),
+  );
+  assert.deepEqual(
+    burst.map((r) => r.status).sort(),
+    [200, 200, 429, 429, 429],
+  );
+  assert.equal(keys.length, 2);
+  assert.equal((await free()).left, 0);
+  assert.equal((await free("2.2.2.2")).left, 2);
+  // A refused request gives the song back.
+  const refuse = () => Response.json({}, { status: 503 });
+  assert.equal(
+    (await ask("align", { ip: "2.2.2.2", answer: refuse })).status,
+    502,
+  );
+  assert.equal((await free("2.2.2.2")).left, 2);
+  // Too long is turned away before anything is counted or sent.
+  assert.equal((await ask("align", { ip: "2.2.2.2", big: true })).status, 413);
+  // The daily total holds across visitors, IPv6 homes count once.
+  let ok = 0;
+  for (let i = 0; i < 20; i++)
+    ok += (await ask("align", { ip: "9.9.9." + i })).status === 200;
+  assert.equal(ok, 8);
+  assert.equal((await free("8.8.8.8")).left, 0);
+  // Owner and own keys are not counted. Own keys never mix with the owner's.
+  keys = [];
+  const mine = "sk_visitor_0123456789";
+  assert.equal((await ask("align", { auth: "Key " + mine })).status, 200);
+  assert.deepEqual(keys, [mine]);
+  assert.equal(
+    (await ask("align", { auth: "Bearer " + cloudEnv.ACCESS_CODE })).status,
+    200,
+  );
+  const bad = await ask("align", {
+    auth: "Key " + mine,
+    answer: () => Response.json({ detail: mine }, { status: 401 }),
+  });
+  assert.match((await bad.json()).error, /refused your API key/);
+  for (const path of ["transcribe", "share"])
+    assert.equal(
+      (await ask(path, { auth: "Key " + mine })).status,
+      path === "share" ? 503 : 401,
+    );
+  const hosted = { ...base, SHARES: {} };
+  for (const auth of [undefined, "Key " + mine])
+    assert.equal((await ask("share", { auth, env: hosted })).status, 401);
+  // No database, a zero limit or a broken database: no free songs.
+  const { LIMITS, ...bare } = base;
+  assert.equal((await ask("align", { env: bare })).status, 401);
+  assert.equal(
+    (await ask("align", { ip: "3.3.3.3", env: { ...base, GUEST_DAILY: "0" } }))
+      .status,
+    429,
+  );
+  const broken = {
+    prepare: D1.prepare,
+    batch: async () => {
+      throw Error("down");
+    },
+  };
+  keys = [];
+  assert.equal(
+    (await ask("align", { env: { ...base, LIMITS: broken } })).status,
+    503,
+  );
+  assert.equal(keys.length, 0);
+  db.exec("UPDATE claims SET day = '2020-01-01'");
+  assert.equal((await free()).left, 2);
+  await ask("align");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM claims").get().n, 1);
+  assert.ok(
+    !JSON.stringify(db.prepare("SELECT * FROM claims").all()).includes(
+      "1.1.1.1",
+    ),
+  );
+}
 console.log("All checks passed");

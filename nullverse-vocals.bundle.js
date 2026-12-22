@@ -22,7 +22,10 @@ var audioTypes = {
 var names = { align: "ElevenLabs", transcribe: "Gemini" };
 var ProviderError = class extends Error {
 };
-async function refuse(kind, response) {
+var Refused = class extends ProviderError {
+  refused = true;
+};
+async function refuse(kind, response, own) {
   const who = names[kind];
   let code = "";
   try {
@@ -32,18 +35,17 @@ async function refuse(kind, response) {
   }
   const status = response.status;
   if (/quota|RESOURCE_EXHAUSTED/i.test(code) || status === 429 || status === 402)
-    throw new ProviderError(
+    throw new Refused(
       who + " has no quota left or is limiting requests. Try again later."
     );
   if (status === 401 || status === 403 || /API_KEY|PERMISSION/i.test(code))
-    throw new ProviderError(
-      who + " refused the saved API key. Check the key and its permissions."
+    throw new Refused(
+      who + " refused " + (own ? "your" : "the saved") + " API key. Check the key and its permissions."
     );
-  if (status === 404)
-    throw new ProviderError(who + " no longer offers this model.");
+  if (status === 404) throw new Refused(who + " no longer offers this model.");
   if (status < 500)
-    throw new ProviderError(who + " could not process this recording.");
-  throw new ProviderError(who + " is temporarily unavailable. Try again.");
+    throw new Refused(who + " could not process this recording.");
+  throw new Refused(who + " is temporarily unavailable. Try again.");
 }
 async function provider(kind, file, text, env, send = fetch) {
   const ext = audioTypes[file.type.toLowerCase()] ?? "mp3";
@@ -93,7 +95,7 @@ async function provider(kind, file, text, env, send = fetch) {
       }
     );
   }
-  if (!response.ok) await refuse(kind, response);
+  if (!response.ok) await refuse(kind, response, env.own);
   const data = await response.json();
   if (kind === "align") {
     const span = ({ text: text2, start, end, loss }) => ({ text: text2, start, end, loss });
@@ -131,6 +133,44 @@ function throttle(key, limit, now = Date.now()) {
   recent.set(key, [...hits, now]);
   return false;
 }
+var guestSize = 6 * 1024 * 1024;
+var whole = (v, fallback) => /^\d{1,4}$/.test(v ?? "") ? +v : fallback;
+var allowance = (env) => ({
+  each: whole(env.GUEST_EACH, 2),
+  daily: whole(env.GUEST_DAILY, 10)
+});
+var table = `CREATE TABLE IF NOT EXISTS claims
+  (id TEXT PRIMARY KEY, day TEXT NOT NULL, who TEXT NOT NULL)`;
+async function identity(env, address) {
+  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const home = address.includes(":") ? address.split(":").slice(0, 4).join(":") : address;
+  const who = base64(await digest(env.ACCESS_CODE + day + home)).slice(0, 22);
+  return { day, who };
+}
+async function remaining(env, address) {
+  const { each, daily } = allowance(env), { day, who } = await identity(env, address);
+  const [, count] = await env.LIMITS.batch([
+    env.LIMITS.prepare(table),
+    env.LIMITS.prepare(
+      "SELECT COUNT(*) AS total, COALESCE(SUM(who = ?2), 0) AS mine FROM claims WHERE day = ?1"
+    ).bind(day, who)
+  ]);
+  const { total, mine } = count.results[0];
+  return { each, left: Math.max(0, Math.min(each - mine, daily - total)) };
+}
+async function claim(env, address) {
+  const { each, daily } = allowance(env), { day, who } = await identity(env, address), id = crypto.randomUUID();
+  const done = await env.LIMITS.batch([
+    env.LIMITS.prepare(table),
+    env.LIMITS.prepare("DELETE FROM claims WHERE day < ?1").bind(day),
+    env.LIMITS.prepare(
+      `INSERT INTO claims (id, day, who) SELECT ?1, ?2, ?3
+       WHERE (SELECT COUNT(*) FROM claims WHERE day = ?2) < ?4
+       AND (SELECT COUNT(*) FROM claims WHERE day = ?2 AND who = ?3) < ?5`
+    ).bind(id, day, who, daily, each)
+  ]);
+  return done[2].meta.changes ? id : null;
+}
 async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
   const allowed = request.headers.get("origin") === origin;
@@ -162,10 +202,13 @@ async function handle(request, env, send = fetch) {
     share: configured && !!env.SHARES
   };
   const visitor = request.headers.get("cf-connecting-ip") || "unknown";
-  const limited = async (key, bucket = env.REQUESTS, most = 6) => throttle(key, most) || bucket && !(await bucket.limit({ key })).success;
+  const limited = async (key, bucket = env.REQUESTS, most2 = 6) => throttle(key, most2) || bucket && !(await bucket.limit({ key })).success;
   const slow = () => reply(429, { error: "Too many attempts. Please wait a minute." });
-  if (kind === "status")
-    return request.method === "GET" ? reply(200, available) : reply(405, {});
+  if (kind === "status") {
+    if (request.method !== "GET") return reply(405, {});
+    const free = configured && env.LIMITS ? await remaining(env, visitor).catch(() => null) : null;
+    return reply(200, { ...available, own: configured, free });
+  }
   if (!available[kind]) return reply(503, { error: "Connection unavailable." });
   if (kind === "share" && request.method === "GET" && id) {
     if (await limited("open:" + visitor, env.READS, 60)) return slow();
@@ -180,8 +223,10 @@ async function handle(request, env, send = fetch) {
   }
   if (request.method !== "POST" && !(kind === "share" && request.method === "DELETE" && id))
     return reply(405, {});
-  const presented = await digest(request.headers.get("Authorization") || "");
-  if (!same(presented, await digest("Bearer " + env.ACCESS_CODE)))
+  const sent = request.headers.get("Authorization") || "";
+  const own = kind === "align" ? /^Key ([\w-]{16,128})$/.exec(sent)?.[1] : void 0;
+  const guest = !sent && kind !== "share" && !!env.LIMITS;
+  if (!own && !guest && !same(await digest(sent), await digest("Bearer " + env.ACCESS_CODE)))
     return await limited("denied:" + visitor) ? slow() : reply(401, { error: "Invalid Nullverse access code." });
   if (request.headers.get("x-nullverse") !== "confirm") return reply(403, {});
   if (kind === "share") {
@@ -207,12 +252,15 @@ async function handle(request, env, send = fetch) {
     }
     return reply(200, { id: name, days: shareDays });
   }
-  const length = Number(request.headers.get("content-length"));
-  if (!length || length > size + 128 * 1024)
-    return reply(413, { error: "Send an audio file up to 14 MB." });
+  const length = Number(request.headers.get("content-length")), most = guest ? guestSize : size;
+  if (!length || length > most + 128 * 1024)
+    return reply(413, {
+      error: guest ? "This song is too long for a free one. Use your own key or Tap sync." : "Send an audio file up to 14 MB."
+    });
   if (!/^multipart\/form-data;/i.test(request.headers.get("content-type") || ""))
     return reply(415, {});
-  if (await limited("owner")) return slow();
+  if (await limited(own || guest ? "visitor:" + visitor : "owner"))
+    return slow();
   let form;
   try {
     form = await request.formData();
@@ -220,16 +268,32 @@ async function handle(request, env, send = fetch) {
     return reply(400, { error: "Invalid upload." });
   }
   const audio = form.get("audio"), text = form.get("lyrics") ?? "";
-  if (!(audio instanceof File) || !audio.size || audio.size > size || !(audio.type.toLowerCase() in audioTypes))
+  if (!(audio instanceof File) || !audio.size || audio.size > most || !(audio.type.toLowerCase() in audioTypes))
     return reply(400, { error: "Upload MP3, M4A or WAV audio." });
   if (typeof text !== "string" || text.length > 5e4 || kind === "align" && !text.trim())
     return reply(400, { error: "Check the pasted lyrics." });
+  let ticket;
+  if (guest) {
+    try {
+      ticket = await claim(env, visitor);
+    } catch {
+      return reply(503, { error: "Free songs are unavailable right now." });
+    }
+    if (!ticket)
+      return reply(429, {
+        error: "No free songs left today. They return at midnight UTC. Use your own ElevenLabs key, Tap sync or Gliss."
+      });
+  }
   try {
-    const data = await provider(kind, audio, text, env, send);
+    const account = own ? { ELEVENLABS_API_KEY: own, own: true } : env;
+    const data = await provider(kind, audio, text, account, send);
     if (!Array.isArray(data.words) || !data.words.length)
       return reply(422, { error: "No timed vocals detected." });
     return reply(200, data);
   } catch (e) {
+    if (ticket && e?.refused)
+      await env.LIMITS.prepare("DELETE FROM claims WHERE id = ?1").bind(ticket).run().catch(() => {
+      });
     return reply(502, {
       error: e instanceof ProviderError ? e.message : e?.name === "TimeoutError" ? "The provider took longer than three minutes. Try again." : "Could not retrieve timed words. Try again."
     });

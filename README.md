@@ -109,6 +109,10 @@ Set it up in the Cloudflare dashboard. No command line or API token is needed.
 3. Under **Settings**, **Variables and Secrets**, add these with type **Secret** and deploy. `ACCESS_CODE` is a random owner code of at least 32 characters. `ELEVENLABS_API_KEY` and `GEMINI_API_KEY` (also accepts `GEMENI_API_KEY`) can be added one at a time. Each feature turns on when its key exists.
 4. For hosted song links, open **Bindings**, add a **KV namespace** with the variable name `SHARES`. The free plan stops at its limits and does not bill.
 
+5. To give visitors free AI songs, add a **D1 database** binding with the variable name `LIMITS`. Without it there are none. Defaults are 2 songs per visitor and 10 in total per UTC day. Change them with plain text variables `GUEST_EACH` and `GUEST_DAILY`. Set `GUEST_DAILY` to 0 to turn them off. Also set a credit limit on the ElevenLabs key itself, since song length affects cost.
+
+Visitors can also enter their own ElevenLabs key for alignment. It passes through the Worker for that request, is never stored and stays in page memory until reload. Hosting songs always needs the owner code. Visitor counts use a keyed daily hash of the network address and are deleted when a visitor uses a song on a later day.
+
 Or deploy from a terminal with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set (Edit Cloudflare Workers template): `node deploy-worker.mjs`. It creates the KV namespace, adds Cloudflare's own rate limiter, generates the owner code in ~/.nullverse-access and keeps keys added in the dashboard.
 
 Then set VITE_WORKER_URL to the Worker origin, e.g. https://nullverse-vocals.YOUR-SUBDOMAIN.workers.dev with no trailing slash, run `npm test` and `npm run build`, and publish only dist to gh-pages. Later key changes need no rebuild. After changing vocals.mjs or provider.mjs run `npm run worker` and paste the new bundle.

@@ -20,7 +20,11 @@ export const audioTypes = {
 const names = { align: "ElevenLabs", transcribe: "Gemini" };
 // Only these sentences reach the browser. Provider text never does.
 export class ProviderError extends Error {}
-async function refuse(kind, response) {
+// Refused before any work was done, so a free song is given back.
+class Refused extends ProviderError {
+  refused = true;
+}
+async function refuse(kind, response, own) {
   const who = names[kind];
   let code = "";
   try {
@@ -35,18 +39,20 @@ async function refuse(kind, response) {
     status === 429 ||
     status === 402
   )
-    throw new ProviderError(
+    throw new Refused(
       who + " has no quota left or is limiting requests. Try again later.",
     );
   if (status === 401 || status === 403 || /API_KEY|PERMISSION/i.test(code))
-    throw new ProviderError(
-      who + " refused the saved API key. Check the key and its permissions.",
+    throw new Refused(
+      who +
+        " refused " +
+        (own ? "your" : "the saved") +
+        " API key. Check the key and its permissions.",
     );
-  if (status === 404)
-    throw new ProviderError(who + " no longer offers this model.");
+  if (status === 404) throw new Refused(who + " no longer offers this model.");
   if (status < 500)
-    throw new ProviderError(who + " could not process this recording.");
-  throw new ProviderError(who + " is temporarily unavailable. Try again.");
+    throw new Refused(who + " could not process this recording.");
+  throw new Refused(who + " is temporarily unavailable. Try again.");
 }
 export async function provider(kind, file, text, env, send = fetch) {
   const ext = audioTypes[file.type.toLowerCase()] ?? "mp3";
@@ -99,7 +105,7 @@ export async function provider(kind, file, text, env, send = fetch) {
       },
     );
   }
-  if (!response.ok) await refuse(kind, response);
+  if (!response.ok) await refuse(kind, response, env.own);
   const data = await response.json();
   if (kind === "align") {
     const span = ({ text, start, end, loss }) => ({ text, start, end, loss });

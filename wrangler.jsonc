@@ -17,6 +17,15 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
+  // Counts free songs for visitors. GUEST_EACH (2) and GUEST_DAILY (10)
+  // variables change the limits, and 0 turns free songs off.
+  "d1_databases": [
+    {
+      "binding": "LIMITS",
+      "database_name": "nullverse-limits",
+      "database_id": "292bb7c0-0e6c-4dbe-835a-efdfe322b700",
+    },
+  ],
   // Created on first deploy. Free plan storage stops at 1 GB, it never bills.
   "kv_namespaces": [
     { "binding": "SHARES", "id": "135ab7af1bac43b2873cec575bb570f5" },

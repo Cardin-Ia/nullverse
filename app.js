@@ -1077,7 +1077,49 @@ const remoteServer =
   location.origin === "https://cardin-ia.github.io" &&
   /^https:\/\/nullverse-vocals\.[a-z0-9-]+\.workers\.dev$/.test(workerURL);
 const apiBase = remoteServer ? workerURL : "";
-let ownerCode = "";
+let ownerCode = "",
+  visitorKey = "";
+// Owner code, the visitor's own ElevenLabs key, or a free song. Null cancels.
+async function access(kind) {
+  if (!remoteServer) return {};
+  if (!services.own)
+    return (await unlock()) ? { Authorization: "Bearer " + ownerCode } : null;
+  const align = kind === "align";
+  const held = () =>
+    ownerCode
+      ? { Authorization: "Bearer " + ownerCode }
+      : align && visitorKey
+        ? { Authorization: "Key " + visitorKey }
+        : null;
+  if (held()) return held();
+  const left = services.free?.left ?? 0;
+  ui.freeSong.hidden = !left;
+  ui.freeSong.textContent = "Use a free song · " + left + " left today";
+  ui.freeNone.hidden = !!left || !services.free;
+  ui.keyLabel.textContent = align
+    ? "Your ElevenLabs API key"
+    : "Owner access code";
+  ui.keyHelp.hidden = !align;
+  ui.keyUse.classList.toggle("hot", !left);
+  ui.connect.returnValue = "";
+  ui.connect.showModal();
+  await new Promise((done) =>
+    ui.connect.addEventListener("close", done, { once: true }),
+  );
+  const value = ui.keyValue.value.trim();
+  ui.keyValue.value = "";
+  if (ui.connect.returnValue === "free") return { free: true };
+  if (ui.connect.returnValue !== "key") return null;
+  if (/^[a-f0-9]{64}$/.test(value)) ownerCode = value;
+  else if (align && /^[\w-]{16,128}$/.test(value)) visitorKey = value;
+  else
+    error(
+      align
+        ? "That does not look like an ElevenLabs API key."
+        : "Use the 64-character Nullverse access code.",
+    );
+  return held();
+}
 async function unlock() {
   if (!remoteServer || ownerCode) return true;
   ui.access.returnValue = "";
@@ -1095,6 +1137,12 @@ async function unlock() {
   ownerCode = value;
   return true;
 }
+// Enter would press the first button, which spends a free song.
+ui.keyValue.onkeydown = (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  ui.keyUse.click();
+};
 const services = {};
 function readable(e) {
   return e instanceof SyntaxError
@@ -1192,7 +1240,10 @@ ui.ai.onclick = async () => {
     );
   if (!lines.length && buffer.duration > 1800)
     return error("Gemini can time up to 30 minutes of audio.");
-  if (!(await unlock()) || job) return;
+  const pass = await access(kind);
+  if (!pass || job) return;
+  const { free, ...credentials } = pass;
+  const ownKey = !!credentials.Authorization?.startsWith("Key ");
   const fixed = lines.length ? cues.filter((q) => q.fixed).length : 0;
   const agreed = await consent({
     title: "Send to " + name + "?",
@@ -1203,10 +1254,14 @@ ui.ai.onclick = async () => {
       (lines.length ? " and its lyrics" : "") +
       " to " +
       name +
-      (remoteServer ? " through your Nullverse server" : "") +
-      ". It may use your " +
-      (lines.length ? "ElevenLabs" : "Google") +
-      " quota. Only send recordings you are allowed to share.",
+      (remoteServer ? " through the Nullverse server" : "") +
+      (free
+        ? ". It uses one of your free songs for today."
+        : ". It may use your " +
+          (ownKey ? "own " : "") +
+          (lines.length ? "ElevenLabs" : "Google") +
+          " quota.") +
+      " Only send recordings you are allowed to share.",
     fixed,
   });
   if (!agreed || job) return;
@@ -1244,12 +1299,14 @@ ui.ai.onclick = async () => {
       body,
       headers: {
         "x-nullverse": "confirm",
-        ...(remoteServer ? { Authorization: "Bearer " + ownerCode } : {}),
+        ...credentials,
       },
       signal: job.signal,
     });
     if (res.status === 401) ownerCode = "";
     const result = await res.json().catch(() => ({}));
+    if (!res.ok && ownKey && /your API key/.test(result.error)) visitorKey = "";
+    if (free) checkServices();
     if (!res.ok) throw Error(result.error || "The server did not answer.");
     if (rev !== revision)
       return error("You edited the lyrics while waiting, so they were kept.");
