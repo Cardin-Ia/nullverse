@@ -1,8 +1,7 @@
 {
   "name": "nullverse-vocals",
-  "main": "vocals.mjs",
+  "main": "worker.mjs",
   "compatibility_date": "2025-10-01",
-  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },

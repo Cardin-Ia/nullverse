@@ -1,12 +1,24 @@
-import { provider, ProviderError, audioTypes } from "./provider.mjs";
-import { timingSafeEqual, createHash } from "node:crypto";
-import { Buffer } from "node:buffer";
+import { provider, ProviderError, audioTypes, base64 } from "./provider.mjs";
 const origin = "https://cardin-ia.github.io";
 const size = 14 * 1024 * 1024;
 // Workers KV holds values up to 25 MiB. Shared songs expire on their own.
 const shareSize = 24 * 1024 * 1024,
   shareDays = 90;
-const digest = (s) => createHash("sha256").update(s).digest();
+const digest = async (s) =>
+  new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+  );
+// Equal-length digests, compared without stopping at the first difference.
+const same = (a, b) => a.reduce((d, v, i) => d | (v ^ b[i]), 0) === 0;
+// Works without any binding. Cloudflare's rate limiter is used when bound.
+export const recent = new Map();
+export function throttle(key, limit, now = Date.now()) {
+  if (recent.size > 5000) recent.clear();
+  const hits = (recent.get(key) ?? []).filter((t) => now - t < 60000);
+  if (hits.length >= limit) return true;
+  recent.set(key, [...hits, now]);
+  return false;
+}
 export async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
   const allowed = request.headers.get("origin") === origin;
@@ -39,8 +51,8 @@ export async function handle(request, env, send = fetch) {
     share: configured && !!env.SHARES,
   };
   const visitor = request.headers.get("cf-connecting-ip") || "unknown";
-  const limited = async (key, bucket = env.REQUESTS) =>
-    bucket && !(await bucket.limit({ key })).success;
+  const limited = async (key, bucket = env.REQUESTS, most = 6) =>
+    throttle(key, most) || (bucket && !(await bucket.limit({ key })).success);
   const slow = () =>
     reply(429, { error: "Too many attempts. Please wait a minute." });
   if (kind === "status")
@@ -49,7 +61,7 @@ export async function handle(request, env, send = fetch) {
 
   // Anyone holding a link may open it. The address is a 128-bit random name.
   if (kind === "share" && request.method === "GET" && id) {
-    if (await limited("open:" + visitor, env.READS)) return slow();
+    if (await limited("open:" + visitor, env.READS, 60)) return slow();
     const body = await env.SHARES.get(id, "stream");
     if (!body)
       return reply(404, {
@@ -65,8 +77,8 @@ export async function handle(request, env, send = fetch) {
   )
     return reply(405, {});
 
-  const presented = digest(request.headers.get("Authorization") || "");
-  if (!timingSafeEqual(presented, digest("Bearer " + env.ACCESS_CODE)))
+  const presented = await digest(request.headers.get("Authorization") || "");
+  if (!same(presented, await digest("Bearer " + env.ACCESS_CODE)))
     return (await limited("denied:" + visitor))
       ? slow()
       : reply(401, { error: "Invalid Nullverse access code." });
@@ -85,9 +97,10 @@ export async function handle(request, env, send = fetch) {
       return reply(415, {});
     const name =
       id ??
-      Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
-        "base64url",
-      );
+      base64(crypto.getRandomValues(new Uint8Array(16)))
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .slice(0, 22);
     try {
       await env.SHARES.put(name, request.body, {
         expirationTtl: shareDays * 86400,

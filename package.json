@@ -7,7 +7,8 @@
     "test": "node test.mjs",
     "dev": "vite",
     "build": "vite build --base=./",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "worker": "node bundle-worker.mjs write"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +25,7 @@
     "vite": "^8.4.5"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "wrangler": "^4.176.2"
   }
 }

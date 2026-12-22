@@ -20,7 +20,9 @@ Pages also has an empty .nojekyll.
 
 ## Deployment for a future authorized release
 
-Use the existing Cloudflare account with a workers.dev subdomain. Supply
+The README covers the dashboard setup, which pastes
+nullverse-vocals.bundle.js. To deploy from a terminal instead, use the
+existing Cloudflare account with a workers.dev subdomain. Supply
 CLOUDFLARE_API_TOKEN (Edit Cloudflare Workers template) and
 CLOUDFLARE_ACCOUNT_ID via the deployment environment. ELEVENLABS_API_KEY and
 GEMINI_API_KEY (alias GEMENI_API_KEY) are optional there. They can be added in
@@ -71,7 +73,7 @@ git worktree remove "$release"
 - scene.js renders the timestamped Canvas camera, typing and crash. syntax.js maps words to language patterns. colors.js handles palettes and artwork. glyphs.js caches character sprites and seeded noise. atmosphere.js draws weather and light from characters. tape.js handles seeded VCR artifacts. emotions.js detects feelings and draws word accents. Every effect is a pure function of time.
 - controls.js runs the volume and speed controls. autotime.js parses LRC, cleans titles and matches published line times to pasted lyrics. vocalfit.js turns provider timestamps into cues. sharelink.js packs and validates shared projects.
 - album.js handles IndexedDB and sharing. encode.js produces portrait H.264/AAC MP4. links.js validates URLs. webplayer.js controls official embeds and browser audio.
-- provider.mjs calls ElevenLabs Forced Alignment and Gemini 3.5 Transcribe. server.mjs serves the private loopback app. vocals.mjs implements the Worker. wrangler.jsonc configures it. deploy-worker.mjs stages secrets temporarily and runs Wrangler.
+- provider.mjs calls ElevenLabs Forced Alignment and Gemini 3.5 Transcribe. server.mjs serves the private loopback app. vocals.mjs implements the Worker and worker.mjs is its entry. bundle-worker.mjs builds nullverse-vocals.bundle.js, and npm test fails when that file is stale. wrangler.jsonc configures it. deploy-worker.mjs stages secrets temporarily and runs Wrangler.
 - test.mjs includes regression tests, synthetic fixtures and mocked provider responses. vite.config.js configures workers. portable.mjs builds standalone HTML. package.json defines scripts and dependencies, package-lock.json pins them, .npmrc disables install hooks and .gitignore excludes generated and private files.
 - public contains the licensed demo and icons. fonts contains the original Fontsource WOFF and WOFF2 files and licenses. The source imports the matching locked npm packages.
 - README.md covers operation and credits. MOTION.md records visual research. VALIDATION.md describes the retired local matcher.
@@ -114,11 +116,12 @@ seconds, text and optional review, fixed (corrected by hand), words
 media (MP4 File) and updated. After first save, edits autosave locally.
 Clearing site data erases entries. Different origins have separate libraries.
 
-Worker deployment and real provider calls remain unverified. Tests covered
-simulated responses, access checks and a dry run. Check quotas, singing
-accuracy and actual API shapes before enabling. YouTube and Spotify controls
-were tested with simulated events, real streaming was blocked or inconclusive.
-Embeds cannot export. Browser CORS and codec restrictions apply. Native iPhone
-export and sharing remain unverified. Beat estimates can follow percussion.
+The Worker was tested in the local Workers runtime with stand-in providers.
+Real provider calls remain unverified until keys are added. Check quotas and
+singing accuracy then. On the published origin, YouTube playback, line timing,
+shared links, 1080 × 1920 export with sound and Album reopening were tested in
+Chromium. Spotify was tested signed out, which gives a 30-second clip. Native
+iPhone export and sharing remain unverified. Beat estimates can follow
+percussion.
 Only original repository tests and public assets are included, no private
 recordings, credentials, temporary browser scripts or test uploads.

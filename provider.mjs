@@ -1,4 +1,11 @@
-import { Buffer } from "node:buffer";
+// Native where the runtime has it. Whole songs would be slow to encode by hand.
+export function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 24576)
+    s += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
+  return s;
+}
 // Names both services accept, whatever the browser called the file.
 export const audioTypes = {
   "audio/mpeg": "mp3",
@@ -85,7 +92,7 @@ export async function provider(kind, file, text, env, send = fetch) {
         },
         body: new Blob([
           before,
-          Buffer.from(await file.arrayBuffer()).toString("base64"),
+          base64(new Uint8Array(await file.arrayBuffer())),
           after,
         ]),
         signal,

@@ -15,13 +15,30 @@ async function aac() {
   }
 }
 // A small copy of the recording, for uploads only. Exports use the original.
-export async function compact(buffer) {
+// Mono is plenty for finding words and keeps the Worker within free limits.
+export async function compact(buffer, voice = false) {
   await aac();
+  if (voice && buffer.numberOfChannels > 1) {
+    const mono = new AudioBuffer({
+      length: buffer.length,
+      sampleRate: buffer.sampleRate,
+    });
+    const out = mono.getChannelData(0);
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const x = buffer.getChannelData(c);
+      for (let i = 0; i < x.length; i++) out[i] += x[i];
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= buffer.numberOfChannels;
+    buffer = mono;
+  }
   const out = new Output({
     format: new Mp4OutputFormat({ fastStart: "in-memory" }),
     target: new BufferTarget(),
   });
-  const track = new AudioBufferSource({ codec: "aac", bitrate: 128000 });
+  const track = new AudioBufferSource({
+    codec: "aac",
+    bitrate: voice ? 96000 : 128000,
+  });
   out.addAudioTrack(track);
   await out.start();
   await track.add(buffer);

@@ -228,7 +228,7 @@ assert.equal(
 );
 assert.deepEqual(tracking(5.821), tracking(5.821));
 assert.notEqual(tracking(2).y, tracking(8.4).y);
-import { handle } from "./vocals.mjs";
+import { handle, recent, throttle } from "./vocals.mjs";
 const cloudEnv = {
   ACCESS_CODE: "a".repeat(64),
   GEMENI_API_KEY: "dummy",
@@ -261,6 +261,7 @@ async function invoke(
       "Content-Length",
       String((await req.clone().arrayBuffer()).byteLength),
     );
+  recent.clear();
   return handle(req, env, async (url, init) => {
     sent++;
     assert(!JSON.stringify(init.headers).includes(cloudEnv.ACCESS_CODE));
@@ -341,6 +342,7 @@ for (const [status, body, expected] of [
     },
     body: f,
   });
+  recent.clear();
   const r = await handle(probe, cloudEnv, async () =>
     Response.json(body, { status }),
   );
@@ -372,6 +374,7 @@ for (const [status, body, expected] of [
     path,
     { code = cloudEnv.ACCESS_CODE, body, from = allowed } = {},
   ) =>
+    recent.clear() ??
     handle(
       new Request("https://test.invalid/api/" + path, {
         method,
@@ -761,5 +764,23 @@ for (const [word, effect] of Object.entries({
   assert.ok(
     Object.values(mood(active)).every((v) => v >= 0 && Number.isFinite(v)),
   );
+}
+import { base64 } from "./provider.mjs";
+import { code } from "./bundle-worker.mjs";
+import { readFileSync } from "node:fs";
+{
+  // Limits hold even when no rate limiter is bound.
+  const hits = Array.from({ length: 8 }, (_, i) => throttle("t", 6, 1000 + i));
+  assert.deepEqual(hits, [...Array(6).fill(false), true, true]);
+  assert.equal(throttle("t", 6, 62000), false);
+  const bytes = Uint8Array.from({ length: 70001 }, (_, i) => (i * 37) % 256);
+  assert.equal(base64(bytes), Buffer.from(bytes).toString("base64"));
+  // The file people paste into Cloudflare is the code tested here.
+  assert.equal(
+    readFileSync("nullverse-vocals.bundle.js", "utf8"),
+    code,
+    "Run npm run worker",
+  );
+  assert.ok(!/node:|import /.test(code));
 }
 console.log("All checks passed");

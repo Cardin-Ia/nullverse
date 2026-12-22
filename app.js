@@ -1208,9 +1208,9 @@ ui.ai.onclick = async () => {
   ui.cancelAI.onclick = () => job?.abort();
   try {
     let media = currentBlob;
-    if (media.size > 13.9 * 1024 * 1024) {
+    if (media.size > 5 * 1024 * 1024) {
       error("Making a smaller copy to send…");
-      media = await compact(buffer);
+      media = await compact(buffer, true);
       if (media.size > 13.9 * 1024 * 1024)
         throw Error("This recording is too long to send.");
     }

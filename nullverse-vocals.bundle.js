@@ -1,0 +1,245 @@
+// Nullverse Worker, built from vocals.mjs and provider.mjs.
+// Paste all of this into the Cloudflare editor. It contains no keys.
+
+// provider.mjs
+function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 24576)
+    s += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
+  return s;
+}
+var audioTypes = {
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/mp4": "m4a",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/wav": "wav",
+  "audio/wave": "wav",
+  "audio/x-wav": "wav"
+};
+var names = { align: "ElevenLabs", transcribe: "Gemini" };
+var ProviderError = class extends Error {
+};
+async function refuse(kind, response) {
+  const who = names[kind];
+  let code = "";
+  try {
+    const body = JSON.parse((await response.text()).slice(0, 4e3));
+    code = String(body?.detail?.status ?? body?.error?.status ?? "");
+  } catch {
+  }
+  const status = response.status;
+  if (/quota|RESOURCE_EXHAUSTED/i.test(code) || status === 429 || status === 402)
+    throw new ProviderError(
+      who + " has no quota left or is limiting requests. Try again later."
+    );
+  if (status === 401 || status === 403 || /API_KEY|PERMISSION/i.test(code))
+    throw new ProviderError(
+      who + " refused the saved API key. Check the key and its permissions."
+    );
+  if (status === 404)
+    throw new ProviderError(who + " no longer offers this model.");
+  if (status < 500)
+    throw new ProviderError(who + " could not process this recording.");
+  throw new ProviderError(who + " is temporarily unavailable. Try again.");
+}
+async function provider(kind, file, text, env, send = fetch) {
+  const ext = audioTypes[file.type.toLowerCase()] ?? "mp3";
+  const signal = AbortSignal.timeout(18e4);
+  let response;
+  if (kind === "align") {
+    const form = new FormData();
+    form.append("file", file, "song." + ext);
+    form.append("text", text);
+    response = await send("https://api.elevenlabs.io/v1/forced-alignment", {
+      method: "POST",
+      headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
+      body: form,
+      signal
+    });
+  } else {
+    const [before, after] = JSON.stringify({
+      model: "gemini-3.5-transcribe",
+      store: false,
+      input: [
+        {
+          type: "audio",
+          mime_type: { mp3: "audio/mp3", m4a: "audio/m4a", wav: "audio/wav" }[ext],
+          data: "@"
+        }
+      ],
+      generation_config: {
+        transcription_config: {
+          mode: { type: "verbatim", timestamp_granularities: ["word"] }
+        }
+      }
+    }).split("@");
+    response = await send(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": env.GEMINI_API_KEY || env.GEMENI_API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: new Blob([
+          before,
+          base64(new Uint8Array(await file.arrayBuffer())),
+          after
+        ]),
+        signal
+      }
+    );
+  }
+  if (!response.ok) await refuse(kind, response);
+  const data = await response.json();
+  if (kind === "align") {
+    const span = ({ text: text2, start, end, loss }) => ({ text: text2, start, end, loss });
+    return {
+      words: (data.words ?? []).map(span),
+      characters: (data.characters ?? []).map(({ text: text2, start, end }) => [
+        text2,
+        start,
+        end
+      ]),
+      loss: data.loss
+    };
+  }
+  const parts = (data.steps ?? []).filter((s) => s.type === "model_output").flatMap((s) => s.content ?? []);
+  const words = [...parts, ...data.outputs ?? []].flatMap((p) => p.annotations ?? []).filter((a) => a.type === "word_info");
+  if (!words.length)
+    throw new ProviderError("Gemini found no timed words in this recording.");
+  return { words };
+}
+
+// vocals.mjs
+var origin = "https://cardin-ia.github.io";
+var size = 14 * 1024 * 1024;
+var shareSize = 24 * 1024 * 1024;
+var shareDays = 90;
+var digest = async (s) => new Uint8Array(
+  await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))
+);
+var same = (a, b) => a.reduce((d, v, i) => d | v ^ b[i], 0) === 0;
+var recent = /* @__PURE__ */ new Map();
+function throttle(key, limit, now = Date.now()) {
+  if (recent.size > 5e3) recent.clear();
+  const hits = (recent.get(key) ?? []).filter((t) => now - t < 6e4);
+  if (hits.length >= limit) return true;
+  recent.set(key, [...hits, now]);
+  return false;
+}
+async function handle(request, env, send = fetch) {
+  const url = new URL(request.url);
+  const allowed = request.headers.get("origin") === origin;
+  const headers = {
+    "Cache-Control": "no-store",
+    Vary: "Origin",
+    "X-Content-Type-Options": "nosniff"
+  };
+  if (allowed)
+    Object.assign(headers, {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Nullverse",
+      "Access-Control-Max-Age": "600"
+    });
+  const reply = (status, body) => Response.json(body, { status, headers });
+  if (!allowed) return reply(403, { error: "Origin denied." });
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers });
+  const route = url.pathname.match(
+    /^\/api\/(align|transcribe|status|share)(?:\/([\w-]{22}))?$/
+  );
+  const [, kind, id] = route ?? [];
+  if (!route || url.search || id && kind !== "share") return reply(404, {});
+  const configured = !!env.ACCESS_CODE && env.ACCESS_CODE.length >= 32;
+  const available = {
+    align: configured && !!env.ELEVENLABS_API_KEY,
+    transcribe: configured && !!(env.GEMINI_API_KEY || env.GEMENI_API_KEY),
+    share: configured && !!env.SHARES
+  };
+  const visitor = request.headers.get("cf-connecting-ip") || "unknown";
+  const limited = async (key, bucket = env.REQUESTS, most = 6) => throttle(key, most) || bucket && !(await bucket.limit({ key })).success;
+  const slow = () => reply(429, { error: "Too many attempts. Please wait a minute." });
+  if (kind === "status")
+    return request.method === "GET" ? reply(200, available) : reply(405, {});
+  if (!available[kind]) return reply(503, { error: "Connection unavailable." });
+  if (kind === "share" && request.method === "GET" && id) {
+    if (await limited("open:" + visitor, env.READS, 60)) return slow();
+    const body = await env.SHARES.get(id, "stream");
+    if (!body)
+      return reply(404, {
+        error: "This shared song has expired or was removed."
+      });
+    return new Response(body, {
+      headers: { ...headers, "Content-Type": "application/octet-stream" }
+    });
+  }
+  if (request.method !== "POST" && !(kind === "share" && request.method === "DELETE" && id))
+    return reply(405, {});
+  const presented = await digest(request.headers.get("Authorization") || "");
+  if (!same(presented, await digest("Bearer " + env.ACCESS_CODE)))
+    return await limited("denied:" + visitor) ? slow() : reply(401, { error: "Invalid Nullverse access code." });
+  if (request.headers.get("x-nullverse") !== "confirm") return reply(403, {});
+  if (kind === "share") {
+    if (await limited("share")) return slow();
+    if (request.method === "DELETE") {
+      await env.SHARES.delete(id);
+      return reply(200, { removed: true });
+    }
+    const length2 = Number(request.headers.get("content-length"));
+    if (!length2 || length2 > shareSize)
+      return reply(413, { error: "Share a song up to 24 MB." });
+    if (request.headers.get("content-type") !== "application/octet-stream")
+      return reply(415, {});
+    const name = id ?? base64(crypto.getRandomValues(new Uint8Array(16))).replaceAll("+", "-").replaceAll("/", "_").slice(0, 22);
+    try {
+      await env.SHARES.put(name, request.body, {
+        expirationTtl: shareDays * 86400
+      });
+    } catch {
+      return reply(507, {
+        error: "Free storage is full for now. Remove a shared song or try tomorrow."
+      });
+    }
+    return reply(200, { id: name, days: shareDays });
+  }
+  const length = Number(request.headers.get("content-length"));
+  if (!length || length > size + 128 * 1024)
+    return reply(413, { error: "Send an audio file up to 14 MB." });
+  if (!/^multipart\/form-data;/i.test(request.headers.get("content-type") || ""))
+    return reply(415, {});
+  if (await limited("owner")) return slow();
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return reply(400, { error: "Invalid upload." });
+  }
+  const audio = form.get("audio"), text = form.get("lyrics") ?? "";
+  if (!(audio instanceof File) || !audio.size || audio.size > size || !(audio.type.toLowerCase() in audioTypes))
+    return reply(400, { error: "Upload MP3, M4A or WAV audio." });
+  if (typeof text !== "string" || text.length > 5e4 || kind === "align" && !text.trim())
+    return reply(400, { error: "Check the pasted lyrics." });
+  try {
+    const data = await provider(kind, audio, text, env, send);
+    if (!Array.isArray(data.words) || !data.words.length)
+      return reply(422, { error: "No timed vocals detected." });
+    return reply(200, data);
+  } catch (e) {
+    return reply(502, {
+      error: e instanceof ProviderError ? e.message : e?.name === "TimeoutError" ? "The provider took longer than three minutes. Try again." : "Could not retrieve timed words. Try again."
+    });
+  }
+}
+var vocals_default = {
+  fetch(request, env) {
+    return handle(request, env);
+  }
+};
+export {
+  vocals_default as default
+};
