@@ -834,6 +834,8 @@ function exitWeb() {
   remote = pending = null;
   ui.dock.hidden = true;
   ui.dock.replaceChildren();
+  ui.dock.classList.remove("tucked");
+  tucked = false;
   audio = localAudio;
   monitor.attach();
 }
@@ -852,6 +854,20 @@ const service = (info) =>
       : info.href.includes("spotify")
         ? "Spotify"
         : "YouTube";
+// Hiding only changes how the player looks. It stays loaded and in control.
+let tucked = false;
+function tuck(on) {
+  tucked = on;
+  const connected = audio !== localAudio && !pending;
+  ui.dock.classList.toggle("tucked", on && connected);
+  const button = ui.dock.querySelector(".tuck"),
+    frame = ui.dock.querySelector("iframe");
+  if (frame) frame.inert = on && connected;
+  if (button) {
+    button.hidden = !connected;
+    button.textContent = on ? "Show player" : "Hide player";
+  }
+}
 async function connect(info, { lyrics = "", lookup = true, project } = {}) {
   if (projectID && saveTimer) await saveProject();
   ui.source.close();
@@ -874,12 +890,27 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
   };
   hint.textContent = "Loading " + who + "…";
   ui.dock.hidden = !!info.silent;
-  ui.dock.replaceChildren(mount, hint, ...(guest ? [] : [upload]));
+  const toggle = document.createElement("button");
+  toggle.className = "tuck";
+  toggle.hidden = true;
+  toggle.onclick = () => {
+    tuck(!tucked);
+    dirty();
+  };
+  ui.dock.replaceChildren(
+    mount,
+    hint,
+    ...(info.silent || info.direct ? [] : [toggle]),
+    ...(guest ? [] : [upload]),
+  );
+  tuck(!!project?.hidePlayer);
   if (!guest) ui.dock.scrollIntoView({ block: "center" });
   const here = () => hint.isConnected;
   const fail = (msg) => {
     if (!here()) return;
     hint.textContent = msg;
+    // A problem inside the player can only be fixed where it is visible.
+    tuck(false);
     if (audio !== localAudio) return;
     // Nothing connected. The previous local song is still loaded.
     if (currentBlob) [ui.title.textContent, ui.meta.textContent] = before;
@@ -901,6 +932,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     audio = p;
     for (const key of ["onplay", "onpause", "onseeked", "onended"])
       audio[key] = localAudio[key];
+    tuck(tucked);
     audio.onrate = (v) => monitor.reported(v);
     monitor.attach(!!p.spotify);
     buffer = { duration: p.duration };
@@ -1423,6 +1455,7 @@ async function saveProject() {
     link: trackLink,
     origin: grid.origin,
     palette: cover?.palette,
+    hidePlayer: tucked,
     ...(hosted ? { hosted } : {}),
   };
   try {
@@ -1726,6 +1759,7 @@ function portable() {
     palette:
       ui.theme.value === "Auto" && cover?.palette ? cover.palette : undefined,
     demo: isDemo,
+    hidePlayer: tucked,
     link: trackLink?.href,
     // Without the recording, the viewer cannot re-derive estimated words.
     cues: currentBlob && !isDemo && !trackLink ? now.cues : cues,
@@ -1764,6 +1798,8 @@ async function openShare(file, download) {
     ui.shareSend.hidden = !navigator.share;
     ui.shareCopy.classList.toggle("hot", !navigator.share);
     ui.shareShort.hidden = !services.share || !url.includes("#play=");
+    ui.shareShort.textContent = "Make it short instead";
+    ui.shareShort.onclick = makeShort;
     ui.shareStop.hidden = !hosted;
   };
   const upload = async (audioFile) => {
@@ -1803,6 +1839,42 @@ async function openShare(file, download) {
     } finally {
       button.disabled = false;
     }
+  };
+  // Links to the demo and web songs hold the whole project, so they are long.
+  async function makeShort() {
+    await busy(ui.shareMake, async () => {
+      say("Making a short link…");
+      const url = await upload(null);
+      say("");
+      if (url)
+        show(url, "Anyone with this link can watch it. It works for 90 days.");
+    });
+  }
+  const showLong = async () => {
+    say("");
+    const url = here + (await toHash(portable()));
+    show(
+      url,
+      local
+        ? "No sound in this link. Your song is a file on this device and your server could not be reached to host it. Close this and try again, or use a YouTube or Spotify link."
+        : isDemo
+          ? "Anyone with this link can watch it, with sound."
+          : "Anyone with this link can watch it. The song plays from " +
+            service(trackLink) +
+            (audio.spotify
+              ? ". People who are not signed in to Spotify hear a 30-second clip."
+              : "."),
+    );
+    if (local) {
+      ui.shareCopy.textContent = "Copy silent link";
+      ui.shareSend.hidden = true;
+    }
+    if (url.length > 1900)
+      say(
+        "This link is " +
+          url.length.toLocaleString() +
+          " characters. Some apps cut long links, so test it first.",
+      );
   };
   ui.shareReady.hidden = ui.shareMake.hidden = true;
   ui.shareShort.hidden = ui.shareStop.hidden = true;
@@ -1850,38 +1922,21 @@ async function openShare(file, download) {
         if (url)
           show(url, "Anyone with this link can watch and listen for 90 days.");
       });
+  } else if (!local && services.share) {
+    ui.shareNote.textContent =
+      "Create a short link with a preview of this song. Anyone with it can watch for 90 days.";
+    ui.shareMake.textContent = hosted
+      ? "Update short link"
+      : "Create short link";
+    ui.shareMake.hidden = false;
+    ui.shareStop.hidden = !hosted;
+    ui.shareMake.onclick = makeShort;
+    ui.shareShort.textContent = "Use the long link, no code needed";
+    ui.shareShort.hidden = false;
+    ui.shareShort.onclick = showLong;
   } else {
-    const url = here + (await toHash(portable()));
-    show(
-      url,
-      local
-        ? "No sound in this link. Your song is a file on this device and your server could not be reached to host it. Close this and try again, or use a YouTube or Spotify link."
-        : isDemo
-          ? "Anyone with this link can watch it, with sound."
-          : "Anyone with this link can watch it. The song plays from " +
-            service(trackLink) +
-            (audio.spotify
-              ? ". People who are not signed in to Spotify hear a 30-second clip."
-              : "."),
-    );
-    if (local) {
-      ui.shareCopy.textContent = "Copy silent link";
-      ui.shareSend.hidden = true;
-    }
-    if (url.length > 1900)
-      say(
-        "This link is " +
-          url.length.toLocaleString() +
-          " characters. Some apps cut long links, so test it first.",
-      );
+    await showLong();
   }
-  ui.shareShort.onclick = () =>
-    busy(ui.shareShort, async () => {
-      say("Shortening…");
-      const url = await upload(null);
-      say("");
-      if (url) show(url, "This short link works for 90 days.");
-    });
   ui.shareStop.onclick = () =>
     busy(ui.shareStop, async () => {
       if (!(await unlock())) return;
@@ -2003,6 +2058,7 @@ async function keepShared(project) {
     origin,
     link,
     palette,
+    hidePlayer: project.hidePlayer,
     ...look,
   }).catch((e) => {
     throw Error(storageError(e));

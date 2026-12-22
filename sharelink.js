@@ -23,6 +23,7 @@ export function fold(p, precise = false) {
     ...(p.palette ? { p: p.palette } : {}),
     ...(p.link ? { l: p.link } : {}),
     ...(p.demo ? { m: 1 } : {}),
+    ...(p.hidePlayer ? { h: 1 } : {}),
     c: p.cues.map((q) => {
       const o = [cs(q.t), q.text];
       // Durations and gaps in hundredths, so numbers stay short.
@@ -68,6 +69,7 @@ export function unfold(o, options) {
       origin: number(o.b[1] / 100, -60, 60),
       glow: !!o.g,
       demo: !!o.m,
+      hidePlayer: !!o.h,
       crash: String(number(o.x, 0, 1500)),
     };
     looks.forEach((k, i) => {

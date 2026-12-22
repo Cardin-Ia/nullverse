@@ -874,11 +874,11 @@ body.karaoke {
 #dock:not([hidden]) ~ .transport {
   padding: 9px;
 }
-.screen:has(#dock:not([hidden])) .stage {
+.screen:has(#dock:not([hidden], .tucked)) .stage {
   min-height: 0;
   padding: 6px;
 }
-.screen:has(#dock:not([hidden])) canvas {
+.screen:has(#dock:not([hidden], .tucked)) canvas {
   height: min(38vh, 400px);
   width: auto;
 }
@@ -1410,4 +1410,32 @@ dialog .actions .hot {
 #guestKeep {
   margin-left: auto;
   margin-right: 8px;
+}
+#dock button + button {
+  margin-left: 8px;
+}
+#dock.tucked {
+  position: relative;
+  overflow: clip;
+}
+#dock.tucked iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 356px;
+  opacity: 0;
+  pointer-events: none;
+}
+#dock.tucked .tuck {
+  position: relative;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.karaoke #dock.tucked {
+  background: none;
+}
+@media (min-width: 851px) {
+  .karaoke #dock.tucked {
+    position: absolute;
+    width: auto;
+  }
 }

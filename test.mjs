@@ -740,6 +740,12 @@ import { accents } from "./emotions.js";
   assert.equal(back.title, project.title);
   assert.equal(back.link, project.link);
   assert.equal(back.effects, "Rain");
+  assert.equal(back.hidePlayer, false);
+  assert.equal(
+    (await fromHash(await toHash({ ...project, hidePlayer: true }), options))
+      .hidePlayer,
+    true,
+  );
   await assert.rejects(fromHash(hash.slice(0, -9), options));
   await assert.rejects(fromHash("#play=<script>", options));
   const evil = await toHash({
