@@ -1411,8 +1411,16 @@ dialog .actions .hot {
   margin-left: auto;
   margin-right: 8px;
 }
-#dock button + button {
-  margin-left: 8px;
+#dock button {
+  display: inline-flex;
+  width: auto;
+  margin: 0 4px;
+  padding: 7px 12px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+#dock button[hidden] {
+  display: none;
 }
 #dock.tucked {
   position: relative;
@@ -1425,10 +1433,8 @@ dialog .actions .hot {
   opacity: 0;
   pointer-events: none;
 }
-#dock.tucked .tuck {
+#dock.tucked button {
   position: relative;
-  padding: 7px 12px;
-  font-size: 12px;
 }
 .karaoke #dock.tucked {
   background: none;

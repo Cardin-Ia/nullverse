@@ -224,6 +224,7 @@ ui.play.onclick = () => {
   audio.paused ? audio.play().catch(error) : audio.pause();
 };
 audio.onplay = () => {
+  ui.begin.hidden = true;
   ui.play.replaceChildren(createElement(Pause));
   frame();
 };
