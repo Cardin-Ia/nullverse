@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-Da4f_U8m.js"></script>
+<script type="module" crossorigin src="./assets/index-C2x1S1Pz.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-CCh9VugH.css">
+<link rel="stylesheet" crossorigin href="./assets/index-Bowf-SON.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -13,6 +13,7 @@
   /><link rel="icon" href="data:," /><title>Nullverse • Lyric studio</title>
   <header>
     <strong><b>///</b> Nullverse</strong><small>LYRIC STUDIO</small
+    ><button id="library">Album</button
     ><button id="publish" class="hot">
       <i data-lucide="arrow-up-from-line"></i>Export video
     </button>
@@ -48,6 +49,14 @@
         </div>
         <button id="change"><i data-lucide="repeat-2"></i>Change track</button>
       </div>
+      <div class="project">
+        <button id="save">Save project</button
+        ><span role="status" id="saved"></span>
+      </div>
+      <div id="choices" hidden>
+        <button id="generate">Auto-generate lyrics</button
+        ><button id="enter">Paste my lyrics</button>
+      </div>
       <div class="styles">
         <label
           >Theme<select id="theme">
@@ -69,11 +78,16 @@
           </select></label
         ><label
           >Motion<select id="motion">
-            <option>Cinematic</option>
+            <option>Macro Track</option>
+            <option>Beat Snap</option>
+            <option>Editor Crash</option>
             <option>Restrained</option>
           </select></label
         >
       </div>
+      <label id="crashControl" hidden
+        >Crash at cue<select id="crash"></select
+      ></label>
       <div class="heading">
         <strong>Lyrics</strong><small id="count"></small
         ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
@@ -82,6 +96,12 @@
         <label><input type="checkbox" id="follow" />Shift following</label
         ><label><input type="checkbox" id="snap" />Snap to beat</label
         ><label><input type="number" id="bpm" min="30" max="300" /> BPM</label>
+      </div>
+      <div class="offset">
+        <label
+          >Whole track · ms
+          <input id="offset" type="number" value="0" step="10" /></label
+        ><button id="applyOffset">Shift all</button>
       </div>
       <div id="rows"></div>
       <div class="actions">
@@ -103,6 +123,16 @@
       <p id="status" role="status"></p>
     </section>
   </main>
+  <dialog id="album">
+    <button class="close">×</button>
+    <h2>Album</h2>
+    <p>
+      On this browser only. Clearing site data can erase these projects and
+      videos.
+    </p>
+    <div id="entries"></div>
+    <p role="status" id="albumMessage"></p>
+  </dialog>
   <dialog id="source">
     <button class="close">×</button>
     <h2>Change track</h2>
@@ -112,8 +142,10 @@
       id="link"
       placeholder="YouTube, Spotify or direct audio URL"
     /><button id="embed">Load link</button>
+    <p id="hint" role="status"></p>
+    <button id="upload" hidden>Upload audio</button>
     <div id="player"></div>
-    <p id="hint"></p>
+
     <button id="demo">Restore demo</button>
   </dialog>
   <dialog id="words">
@@ -133,7 +165,9 @@
     <div id="done" hidden>
       <video controls playsinline></video
       ><a download="nullverse.mp4">Download</a>
-      <button class="hot" id="share">Share</button>
+      <button class="hot" id="share">Share</button
+      ><button id="saveVideo">Save to Album</button>
+      <p role="status" id="videoStatus"></p>
     </div>
   </dialog>
 </html>
