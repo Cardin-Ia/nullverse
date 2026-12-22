@@ -14,6 +14,7 @@ import {
   volume,
   channels,
   bolt,
+  gain,
 } from "./glyphs.js";
 
 const wrap = (v, n) => ((v % n) + n) % n;
@@ -150,7 +151,7 @@ function embers(g, t, front, amount = 1) {
     v.addColorStop(0, "#ff6a1f5c");
     v.addColorStop(0.4, "#c2300f2b");
     v.addColorStop(1, "#5a0f0500");
-    g.globalAlpha = breath * amount;
+    g.globalAlpha = breath * amount * gain;
     g.fillStyle = v;
     g.fillRect(0, 900, 1080, 1020);
   }
@@ -442,7 +443,7 @@ function distantStorm(g, t) {
   v.addColorStop(0, "#8fa2e066");
   v.addColorStop(1, "#28335a00");
   g.save();
-  g.globalAlpha = live * 0.8;
+  g.globalAlpha = live * 0.8 * gain;
   g.fillStyle = v;
   g.fillRect(0, 0, 1080, 1400);
   g.restore();
@@ -457,8 +458,11 @@ export function atmosphere(g, t, fx, palette, hush = 0) {
     const v = g.createLinearGradient(0, 0, 0, 900);
     v.addColorStop(0, cool + "1c");
     v.addColorStop(1, cool + "00");
+    g.save();
+    g.globalAlpha = gain;
     g.fillStyle = v;
     g.fillRect(0, 0, 1080, 900);
+    g.restore();
     rain(g, t, cool, rest, 0.09, false);
   } else if (fx === "Storm") {
     smoke(g, t * 1.7, cool, 0.55 * rest);

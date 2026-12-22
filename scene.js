@@ -3,7 +3,9 @@ export { expression } from "./syntax.js";
 import { events, emotionLayer, mood, grade, inkWord } from "./emotions.js";
 import { tracking, tapeOverlay } from "./tape.js";
 import { atmosphere, foreground } from "./atmosphere.js";
-import { clamp, ease, mix, hash, tint } from "./glyphs.js";
+import { clamp, ease, mix, hash, tint, faded } from "./glyphs.js";
+import { pose } from "./motion.js";
+import { languageAt, motionAt, sceneAt, paletteAt } from "./looks.js";
 export function current(cues, t) {
   return cues.findLastIndex((q) => q.t <= t);
 }
@@ -123,14 +125,15 @@ export function draw(
   {
     cues,
     duration,
-    lang,
+    lang: language,
     syntax = "Mixed",
-    motion,
-    palette,
+    motion: movement,
+    palette: fixed,
+    theme,
     grid,
     crash,
     glow: emphasis = true,
-    effects = "Cinema",
+    effects: scenery = "Cinema",
   },
 ) {
   const g = canvas.getContext("2d", { willReadFrequently: true });
@@ -139,10 +142,36 @@ export function draw(
     age = t - q.t,
     next = cues[i + 1],
     end = next?.t ?? duration;
+  const breaks = cues[crash] ? crash : cues.length - 1;
+  const motion = motionAt(movement, i, breaks);
+  const lang = (k) => languageAt(language, k);
   const quiet = motion === "Restrained",
     snap = motion === "Beat Snap",
-    fault = motion === "Editor Crash";
-  const frame = camera(q, t, end, lang, syntax, i);
+    fault = movement === "Editor Crash" || movement === "Mixed";
+  // Scenery and color dissolve from the previous line's look.
+  const effects = sceneAt(scenery, i),
+    wasEffects = sceneAt(scenery, Math.max(0, i - 1)),
+    mood0 = paletteAt(theme, Math.max(0, i - 1), fixed),
+    mood1 = paletteAt(theme, i, fixed);
+  const settle = ease(age / Math.min(0.9, Math.max(0.05, end - q.t)));
+  const palette =
+    mood0 === mood1 ? mood1 : mood1.map((c, k) => tint(mood0[k], c, settle));
+  const looks =
+    effects === wasEffects && mood0 === mood1
+      ? [[effects, mood1, 1]]
+      : [
+          [wasEffects, mood0, 1 - settle],
+          [effects, mood1, settle],
+        ];
+  const share = (name) =>
+    effects === wasEffects
+      ? +(effects === name)
+      : (effects === name) * settle + (wasEffects === name) * (1 - settle);
+  const scenes = (paint) => {
+    for (const [name, colors, level] of looks)
+      if (level > 0) faded(level, () => paint(name, colors));
+  };
+  const frame = camera(q, t, end, lang(i), syntax, i);
   const beat = 60 / grid.bpm,
     phase = (((t - grid.origin) % beat) + beat) % beat;
   const dt = t - (cues[crash]?.t ?? cues.at(-1).t);
@@ -154,17 +183,19 @@ export function draw(
       : Math.exp(-frame.elapsed * 8) *
         ((snap && frame.wi % 2 === 0) || (frame.wi === 0 && accent) ? 1 : 0);
   const fx = effects !== "Off",
-    prism = effects === "Prism",
-    tape = effects === "Tape";
+    prism = share("Prism"),
+    tape = share("Tape");
   const pulses = fx && emphasis ? events(cues, i, t) : [];
   const feel = mood(pulses);
   if (quiet) feel.kick = feel.shake = feel.pull = 0;
   const power = Math.min(1, feel.kick);
-  const vcr = tape || feel.tape > 0.02 ? tracking(t) : null;
-  const wear = tape ? 1 : feel.tape * 0.55;
+  const vcr = tape > 0 || feel.tape > 0.02 ? tracking(t) : null;
+  const wear = mix(feel.tape * 0.55, 1, tape);
   const split =
     feel.split +
-    (prism ? 4 + power * 9 : tape ? 2.6 + vcr.burst * 9 : wear * 2.2);
+    prism * (4 + power * 9) +
+    tape * (2.6 + (vcr?.burst ?? 0) * 9) +
+    (1 - prism - tape) * wear * 2.2;
   const flare = fx ? Math.min(1, hit + tension * 0.7 + power * 0.6) : 0;
   const colors = [...palette.slice(0, 3), "#fff2e9"].map((c) =>
     pulses.length ? grade(c, feel) : c,
@@ -174,31 +205,43 @@ export function draw(
   const slide = next ? ease(1 - (end - t) / window) : 0;
   const arc = Math.sin(slide * Math.PI);
   const x = mix(frame.x, -356, slide);
-  const tilt = quiet
-    ? 0
-    : snap
-      ? mix(i % 2 ? 0.058 : -0.1, i % 2 ? -0.1 : 0.058, slide)
-      : -0.072 + 0.049 * Math.sin(0.86 * t) + tension * 0.13;
+  // Four beats a swing, or eight when those would come too fast.
+  const time = { t, beat, phase };
+  time.bar = (t - grid.origin) / (beat * (beat < 0.45 ? 2 : 1));
+  const here = pose(motion, {
+    ...time,
+    i,
+    age,
+    length: end - q.t,
+    wi: frame.wi,
+  });
+  const there = slide
+    ? pose(motionAt(movement, i + 1, breaks), {
+        ...time,
+        i: i + 1,
+        age: 0,
+        length: (cues[i + 2]?.t ?? duration) - end,
+      })
+    : here;
+  const at = (k) => mix(here[k], there[k], slide);
+  const tilt = at("tilt") + tension * 0.13;
   const zoom =
-    (quiet
-      ? 0.77
-      : snap
-        ? mix(frame.wi % 2 ? 1.08 : 0.93, 0.93, slide)
-        : 1 + 0.027 * Math.sin(t * 1.4)) +
+    at("zoom") +
     (1 - slide) *
       (0.105 * hit + (snap && accent ? 0.07 * Math.exp(-phase * 12) : 0)) +
     0.12 * tension -
-    arc * (quiet ? 0.08 : 0.27) -
+    arc * at("arc") -
     (i === cues.length - 1 ? 0.12 * ease(age / 1.5) : 0);
   const step = 238;
   const scale = zoom * (1 + 0.052 * feel.kick) * (1 - 0.15 * feel.pull);
   const angle = tilt + 0.055 * arc + feel.shake * 0.021 * Math.sin(t * 47);
   const px =
     540 +
+    at("x") +
     Math.sin(t * 139) * tension * 11 +
     (vcr?.jitter ?? 0) * wear +
     feel.shake * 26 * Math.sin(t * 61 + 1);
-  const py = 940 + feel.shake * 20 * Math.sin(t * 53);
+  const py = 940 + at("y") + feel.shake * 20 * Math.sin(t * 53);
   const bg = g.createLinearGradient(0, 0, 800, 1920);
   // The room takes on the feeling too, far below the brightness of the type.
   const room = (c) => {
@@ -214,20 +257,20 @@ export function draw(
   bg.addColorStop(1, room("#040509"));
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1920);
-  atmosphere(g, t, effects, palette, feel.hush);
+  scenes((name, colors) => atmosphere(g, t, name, colors, feel.hush));
   for (const pulse of pulses) {
     // Matter leaves from where the word was sung. Once the line moves on, the
     // anchor stays in the room instead of racing off with the text plane.
     const k = pulse.line,
       line = cues[k],
       until = cues[k + 1]?.t ?? duration;
-    const parts = expression(line.text, lang, line.syntax || syntax, k);
+    const parts = expression(line.text, lang(k), line.syntax || syntax, k);
     const still = Math.min(
       t,
       until - (cues[k + 1] ? travel(cues, k, until, beat) : 0),
     );
     const at0 =
-      camera(line, Math.max(line.t, still), until, lang, syntax, k).x +
+      camera(line, Math.max(line.t, still), until, lang(k), syntax, k).x +
       parts
         .slice(0, pulse.word)
         .reduce((n, p) => n + Array.from(p.lead + p.value + p.tail).length, 0) *
@@ -247,7 +290,7 @@ export function draw(
         right: place(at0 + span),
         text: line.text.match(/\S+/gu)?.[pulse.word] ?? "",
       },
-      palette,
+      paletteAt(theme, k, fixed),
     );
   }
   if (pulses.length) {
@@ -285,13 +328,16 @@ export function draw(
     const parts =
       k === i
         ? frame.parts
-        : expression(cues[k].text, lang, cues[k].syntax || syntax, k).flatMap(
-            (p) => [
-              [3, p.lead],
-              [p.role, p.value],
-              [3, p.tail],
-            ],
-          );
+        : expression(
+            cues[k].text,
+            lang(k),
+            cues[k].syntax || syntax,
+            k,
+          ).flatMap((p) => [
+            [3, p.lead],
+            [p.role, p.value],
+            [3, p.tail],
+          ]);
     let cursor;
     if (depth > 0) {
       // Sample the text plane at lower resolution for optical falloff.
@@ -349,7 +395,7 @@ export function draw(
     }
   }
   g.restore();
-  foreground(g, t, effects, palette, feel.hush);
+  scenes((name, colors) => foreground(g, t, name, colors, feel.hush));
   if (feel.flicker > 0.02) {
     // Displaced scan strips. Narrow, brief and never across the whole frame.
     const f = Math.floor(t * 12);

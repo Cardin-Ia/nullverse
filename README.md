@@ -41,6 +41,8 @@ For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only
 
 Mixed cycles through 14 patterns. Select a global Code style or use Selected lyric to override just one line. The sample shows the resulting text. Each source word owns one timed display token. Literal styles keep punctuation and capitalization. Identifier styles use camel case or underscores. Short phrases adapt patterns to the available words. These are stylized fragments and are never evaluated. Album restores line overrides and word effects.
 
+Mixed is also available for Language, Motion, Effects and Theme. Language and motion change every line. Effects and theme each hold for two lines, taking turns, and dissolve into the next. Every option appears once before any repeats. Mixed motion leaves out Restrained and saves Editor Crash for the line you pick. Mixed effects leaves out Off. The order depends only on line position, so preview, shared links and MP4 match.
+
 Language references include [JavaScript operators](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators) for destructuring, optional chains and nullish coalescing, [Python expressions](https://docs.python.org/3/reference/expressions.html) for slices, comprehensions and lambdas, [Java language specification §15](https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html) for method references and ternaries, and [C member access](https://en.cppreference.com/w/c/language/operator_member_access.html) for pointers and indexing.
 
 ## Optional AI server
@@ -77,7 +79,7 @@ For the demo and for YouTube or Spotify songs, the whole project is compressed i
 
 Use Save project for the first save. Later changes to saved projects autosave locally after a short pause. Wait for Saved before closing. Album stores audio, cue and word timing, styles and videos in IndexedDB. Clearing site data, private browsing and browser eviction can erase them. Projects are local to this browser and origin. Download important exports. Save to Album on the export screen stores a video independently of the editable project. Album supports rename, delete, replay and file sharing.
 
-The offset input applies a relative shift in milliseconds, bounded by the start and end of the track. Cue Replay includes a short lead-in. Macro Track follows the current word. Beat Snap cuts on accents. Pick a line for Editor Crash. Switching modes leaves timings alone. See [camera notes](MOTION.md) and [alignment measurements](VALIDATION.md).
+The offset input applies a relative shift in milliseconds, bounded by the start and end of the track. Cue Replay includes a short lead-in. Macro Track follows the current word. Beat Snap cuts on accents. Push In, Pull Back, Crane and Dutch Tilt move across each line. Whip Pan and Drop bring a line in fast. Orbit and Handheld drift. Pendulum and Pulse follow the beat. Pick a line for Editor Crash. Switching modes leaves timings alone. See [camera notes](MOTION.md) and [alignment measurements](VALIDATION.md).
 
 ## Video
 

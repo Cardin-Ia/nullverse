@@ -104,7 +104,18 @@ export function halo(color) {
     return c;
   });
 }
+// Fades a whole scene without a second full-size canvas.
+export let gain = 1;
+export function faded(level, paint) {
+  gain = level;
+  try {
+    paint();
+  } finally {
+    gain = 1;
+  }
+}
 export function stamp(g, s, x, y, alpha, rot = 0, sx = 1, sy = sx) {
+  alpha *= gain;
   if (!(alpha > 0.012)) return;
   const w = s.width * sx,
     h = s.height * sy;
@@ -141,7 +152,7 @@ export function volume(g, name, cols, rows, alpha, shade) {
     }
   m.k.putImageData(m.d, 0, 0);
   g.save();
-  g.globalAlpha = alpha;
+  g.globalAlpha = alpha * gain;
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = "medium";
   g.drawImage(m.c, 0, 0, 1080, 1920);

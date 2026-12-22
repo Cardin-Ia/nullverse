@@ -783,4 +783,65 @@ import { readFileSync } from "node:fs";
   );
   assert.ok(!/node:|import /.test(code));
 }
+import * as look from "./looks.js";
+import { pose } from "./motion.js";
+{
+  const page = readFileSync("index.html", "utf8");
+  const menu = (id) =>
+    [
+      ...page
+        .slice(page.indexOf('id="' + id + '"'))
+        .split("</select")[0]
+        .matchAll(/<option>([^<]+)/g),
+    ].map((m) => m[1]);
+  const extra = { motion: ["Editor Crash", "Restrained"], effects: ["Off"] };
+  for (const [id, list, first] of [
+    ["theme", look.themes, "Auto"],
+    ["lang", look.languages, "JavaScript"],
+    ["motion", look.motions, "Macro Track"],
+    ["effects", look.scenes, "Cinema"],
+  ]) {
+    const shown = menu(id);
+    assert.equal(shown[0], first, id + " default");
+    assert.deepEqual(
+      new Set(shown),
+      new Set([first, "Mixed", ...list, ...(extra[id] ?? [])]),
+    );
+    const run = Array.from({ length: list.length * 40 }, (_, n) =>
+      look.cycle(list, n, 23),
+    );
+    for (let p = 0; p < run.length; p += list.length)
+      assert.equal(new Set(run.slice(p, p + list.length)).size, list.length);
+    assert.ok(run.every((v, n) => v !== run[n - 1]));
+  }
+  for (let i = 0; i < 300; i++)
+    assert.notEqual(look.motionAt("Mixed", i, 5), "Restrained");
+  assert.equal(look.motionAt("Mixed", 5, 5), "Editor Crash");
+  assert.equal(look.languageAt("Java", 9), "Java");
+  const fixed = ["#000000"];
+  assert.equal(look.paletteAt("Auto", 3, fixed), fixed);
+  // Every camera keeps the word being typed inside the portrait frame.
+  for (const motion of [...look.motions, "Editor Crash", "Restrained"])
+    for (let i = 0; i < 2; i++)
+      for (let age = 0; age < 6; age += 0.02) {
+        const beat = 0.5,
+          t = 40 + age;
+        const s = {
+          i,
+          t,
+          age,
+          length: 5,
+          beat,
+          phase: t % beat,
+          bar: t / beat,
+        };
+        const k = pose(motion, s);
+        assert.ok(Object.values(k).every(Number.isFinite));
+        const reach = Math.min(255, -356 + 78 * 12 * age);
+        const right =
+          540 + k.x + reach * k.zoom * Math.cos(k.tilt) + 45 * k.zoom;
+        const down = k.y + 255 * k.zoom * Math.sin(k.tilt);
+        assert.ok(right < 1060 && Math.abs(down) < 330, motion + age);
+      }
+}
 console.log("All checks passed");

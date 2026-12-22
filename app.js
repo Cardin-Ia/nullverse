@@ -21,6 +21,7 @@ let currentBlob,
   version = 0;
 import { demoCues, beat, estimate, rhythm, shift } from "./timing";
 import { artwork, palettes } from "./colors";
+import { languageAt, paletteAt } from "./looks";
 import { resolveLink } from "./links";
 let job,
   grid,
@@ -28,10 +29,19 @@ let job,
   history = [],
   isDemo = false;
 function palette() {
-  return palettes[ui.theme.value] || cover?.palette || palettes.Rose;
+  return paletteAt(
+    ui.theme.value,
+    Math.max(0, current(cues, audio.currentTime)),
+    palettes[ui.theme.value] || cover?.palette || palettes.Rose,
+  );
 }
+const highlight = () => document.body.style.setProperty("--hot", palette()[0]);
+const crashable = () =>
+  (ui.crashControl.hidden = !["Editor Crash", "Mixed"].includes(
+    ui.motion.value,
+  ));
 function theme() {
-  document.body.style.setProperty("--hot", palette()[0]);
+  highlight();
   paint();
 }
 function remember() {
@@ -85,6 +95,7 @@ function state() {
   return {
     grid: { origin: grid.origin, bpm: grid.bpm },
     palette: palette(),
+    theme: ui.theme.value,
     cues: cues.map((q, i) =>
       q.words
         ? q
@@ -138,6 +149,7 @@ function paint() {
       .querySelectorAll(".row")
       .forEach((r, i) => r.classList.toggle("active", i === k));
     last = k;
+    if (ui.theme.value === "Mixed") highlight();
     if (k >= 0 && tapIndex < 0 && !ui.rows.contains(document.activeElement)) {
       let r = ui.rows.children[k];
       ui.rows.scrollTop = r.offsetTop - ui.rows.children[0].offsetTop - 90;
@@ -176,7 +188,7 @@ function sample() {
   ui.lineSyntax.options[0].text = "Auto · " + resolveStyle(ui.syntax.value, i);
   ui.sample.textContent = expression(
     q.text || "Jingle bells jingle bells jingle bell rock",
-    ui.lang.value,
+    languageAt(ui.lang.value, i),
     q.syntax || ui.syntax.value,
     i,
   )
@@ -200,7 +212,7 @@ ui.syntax.onchange =
   ui.crash.onchange =
     () => {
       sample();
-      ui.crashControl.hidden = ui.motion.value !== "Editor Crash";
+      crashable();
       paint();
       dirty();
     };
@@ -730,7 +742,7 @@ async function load(file, project) {
     }
     rows();
     if (project) ui.crash.value = project.crash;
-    ui.crashControl.hidden = ui.motion.value !== "Editor Crash";
+    crashable();
     theme();
     if (!file) draw(canvas, 6.1, state());
     error(
@@ -908,7 +920,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     if (project) restore(project);
     rows();
     if (project) ui.crash.value = project.crash;
-    ui.crashControl.hidden = ui.motion.value !== "Editor Crash";
+    crashable();
     theme();
     audio.onpause();
     ui.saved.textContent = projectID ? "Saved" : "";
