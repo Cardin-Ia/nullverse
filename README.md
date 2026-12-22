@@ -73,7 +73,7 @@ YouTube plays for everyone when the owner allows embedding. Many music videos re
 
 **Share** creates a link that opens in Playback Mode with one tap. **Download** saves the MP4 file, and Share can also send that file.
 
-For the demo and for YouTube or Spotify songs, the whole project is compressed into the part of the link after #. Browsers never send that part to a server. For a song from your device you can upload it to your own Worker, after a confirmation that names the file. It is stored in Workers KV under a random 128-bit address for 90 days and anyone with the link can play it. **Stop sharing** removes it. Without the Worker the link plays the lyrics and visuals silently. Links can be opened in the studio and edited, which never changes the original.
+For the demo and for YouTube or Spotify songs, the whole project is compressed into the part of the link after #. Browsers never send that part to a server. For a song from your device you can upload it to your own Worker, after a confirmation that names the file. It is stored in Workers KV under a random 128-bit address for 90 days and anyone with the link can play it. **Stop sharing** removes it. Hosted links use the Worker address `/s/…`, which shows chat apps the song title and a frame from the video, then opens the player. Long links keep the general Nullverse preview, since chat apps never receive the part after #. Without the Worker the link plays the lyrics and visuals silently. Links can be opened in the studio and edited, which never changes the original.
 
 ## Album and camera
 

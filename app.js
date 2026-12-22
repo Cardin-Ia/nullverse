@@ -5,6 +5,7 @@ import { importTiming } from "./sync";
 import { fit, sung, loudness } from "./vocalfit";
 import { parseLRC, isLabel, findTiming, songName } from "./autotime";
 import { toHash, fromHash, pack, unpack } from "./sharelink";
+import { songCard } from "./card";
 import { playbackControls } from "./controls";
 import { album, storageError, shareFile } from "./album";
 let currentBlob,
@@ -1703,6 +1704,25 @@ function portable() {
     cues: currentBlob && !isDemo && !trackLink ? now.cues : cues,
   };
 }
+async function sendCard(id) {
+  const title = ui.title.textContent.replace(
+    /\.(mp3|m4a|wav|aac|flac|ogg|mp4)$/i,
+    "",
+  );
+  const res = await fetch(apiBase + "/api/card/" + id, {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({ title, image: await songCard(title, state()) }),
+    headers: {
+      "x-nullverse": "confirm",
+      "content-type": "application/json",
+      Authorization: "Bearer " + ownerCode,
+    },
+  });
+  return res.ok;
+}
 async function openShare(file, download) {
   const say = (text) => (ui.shareStatus.textContent = text);
   const local = !!currentBlob && !isDemo && !trackLink;
@@ -1716,7 +1736,7 @@ async function openShare(file, download) {
     ui.shareNote.textContent = note;
     ui.shareSend.hidden = !navigator.share;
     ui.shareCopy.classList.toggle("hot", !navigator.share);
-    ui.shareShort.hidden = !services.share || url.includes("#song=");
+    ui.shareShort.hidden = !services.share || !url.includes("#play=");
     ui.shareStop.hidden = !hosted;
   };
   const upload = async (audioFile) => {
@@ -1742,7 +1762,10 @@ async function openShare(file, download) {
     if (!res.ok) throw Error(made.error || "Could not create the link.");
     hosted = { id: made.id, days: made.days, at: Date.now() };
     dirty();
-    return here + "#song=" + made.id;
+    // The song already works. A missing picture should not lose the link.
+    const pictured =
+      services.card && (await sendCard(made.id).catch(() => false));
+    return pictured ? apiBase + "/s/" + made.id : here + "#song=" + made.id;
   };
   const busy = async (button, work) => {
     button.disabled = true;

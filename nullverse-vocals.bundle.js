@@ -171,8 +171,82 @@ async function claim(env, address) {
   ]);
   return done[2].meta.changes ? id : null;
 }
+var escaped = (s) => s.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+async function page(request, env, url, id, picture) {
+  const visitor = request.headers.get("cf-connecting-ip") || "unknown";
+  if (throttle("page:" + visitor, 120))
+    return new Response("Too many requests.", { status: 429 });
+  const safe = { "X-Content-Type-Options": "nosniff" };
+  const { value, metadata } = await env.SHARES.getWithMetadata(
+    id + ".card",
+    "arrayBuffer"
+  );
+  if (picture)
+    return value ? new Response(value, {
+      headers: {
+        ...safe,
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "public, max-age=3600"
+      }
+    }) : new Response("Not found.", { status: 404, headers: safe });
+  const title = escaped(metadata?.title || "Nullverse"), text = "Lyrics typed out as code. Tap to watch.", self = url.origin + "/s/" + id, image = value ? self + ".jpg?v=" + (Number(metadata?.at) || 0) : origin + "/nullverse/preview.jpg", target = origin + "/nullverse/#song=" + id, nonce = base64(crypto.getRandomValues(new Uint8Array(12)));
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>${title}</title>
+<meta name="description" content="${text}">
+<meta name="robots" content="noindex">
+<meta property="og:site_name" content="Nullverse">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${text}">
+<meta property="og:url" content="${self}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:image" content="${image}">
+<style nonce="${nonce}">body{background:#0b0b10;color:#fff;font:16px sans-serif;padding:2em}a{color:#ff5978}</style>
+</head><body><a href="${target}">Watch ${title}</a>
+<script nonce="${nonce}">location.replace(${JSON.stringify(target)})<\/script></body></html>`,
+    {
+      headers: {
+        ...safe,
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=60",
+        "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`
+      }
+    }
+  );
+}
+var cardSize = 700 * 1024;
+async function saveCard(request, env, id) {
+  if (!(Number(request.headers.get("content-length")) <= cardSize)) return 413;
+  let title, bytes;
+  try {
+    const card = await request.json();
+    title = String(card.title).slice(0, 150);
+    bytes = Uint8Array.from(atob(card.image), (c) => c.charCodeAt(0));
+  } catch {
+    return 400;
+  }
+  if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) return 415;
+  try {
+    await env.SHARES.put(id + ".card", bytes, {
+      expirationTtl: shareDays * 86400,
+      metadata: { title, at: Date.now() }
+    });
+  } catch {
+    return 507;
+  }
+  return 200;
+}
 async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
+  const shared = url.pathname.match(/^\/s\/([\w-]{22})(\.jpg)?$/);
+  if (shared && env.SHARES && /^(GET|HEAD)$/.test(request.method))
+    return page(request, env, url, shared[1], !!shared[2]);
   const allowed = request.headers.get("origin") === origin;
   const headers = {
     "Cache-Control": "no-store",
@@ -191,15 +265,17 @@ async function handle(request, env, send = fetch) {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
   const route = url.pathname.match(
-    /^\/api\/(align|transcribe|status|share)(?:\/([\w-]{22}))?$/
+    /^\/api\/(align|transcribe|status|share|card)(?:\/([\w-]{22}))?$/
   );
   const [, kind, id] = route ?? [];
-  if (!route || url.search || id && kind !== "share") return reply(404, {});
+  if (!route || url.search || id && !["share", "card"].includes(kind))
+    return reply(404, {});
   const configured = !!env.ACCESS_CODE && env.ACCESS_CODE.length >= 32;
   const available = {
     align: configured && !!env.ELEVENLABS_API_KEY,
     transcribe: configured && !!(env.GEMINI_API_KEY || env.GEMENI_API_KEY),
-    share: configured && !!env.SHARES
+    share: configured && !!env.SHARES,
+    card: configured && !!env.SHARES
   };
   const visitor = request.headers.get("cf-connecting-ip") || "unknown";
   const limited = async (key, bucket = env.REQUESTS, most2 = 6) => throttle(key, most2) || bucket && !(await bucket.limit({ key })).success;
@@ -225,14 +301,20 @@ async function handle(request, env, send = fetch) {
     return reply(405, {});
   const sent = request.headers.get("Authorization") || "";
   const own = kind === "align" ? /^Key ([\w-]{16,128})$/.exec(sent)?.[1] : void 0;
-  const guest = !sent && kind !== "share" && !!env.LIMITS;
+  const guest = !sent && ["align", "transcribe"].includes(kind) && !!env.LIMITS;
   if (!own && !guest && !same(await digest(sent), await digest("Bearer " + env.ACCESS_CODE)))
     return await limited("denied:" + visitor) ? slow() : reply(401, { error: "Invalid Nullverse access code." });
   if (request.headers.get("x-nullverse") !== "confirm") return reply(403, {});
+  if (kind === "card") {
+    if (!id) return reply(404, {});
+    if (await limited("card")) return slow();
+    return reply(await saveCard(request, env, id), {});
+  }
   if (kind === "share") {
     if (await limited("share")) return slow();
     if (request.method === "DELETE") {
       await env.SHARES.delete(id);
+      await env.SHARES.delete(id + ".card");
       return reply(200, { removed: true });
     }
     const length2 = Number(request.headers.get("content-length"));

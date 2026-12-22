@@ -422,6 +422,43 @@ for (const [status, body, expected] of [
     429,
   );
   blocked = false;
+  {
+    const cards = new Map();
+    Object.assign(env.SHARES, {
+      getWithMetadata: async (k) =>
+        cards.get(k) ?? { value: null, metadata: null },
+    });
+    const put = env.SHARES.put;
+    env.SHARES.put = async (k, v, o) =>
+      k.endsWith(".card")
+        ? cards.set(k, { value: v, metadata: o.metadata })
+        : put(k, v, o);
+    const card = (code, image, id = made.id) => {
+      const body = JSON.stringify({ title: `<b>"Night" & 'day'`, image });
+      return call("POST", "card/" + id, { code, body });
+    };
+    const jpeg = Buffer.from([255, 216, 255, 1, 2]).toString("base64");
+    assert.equal((await card("nope", jpeg)).status, 401);
+    assert.equal((await card("", jpeg)).status, 401);
+    assert.equal((await card(undefined, btoa("<svg onload>"))).status, 415);
+    assert.equal(cards.size, 0);
+    // Chat apps send no Origin header.
+    const visit = (path) =>
+      handle(new Request("https://w.example" + path), env);
+    const plain = await (await visit("/s/" + made.id)).text();
+    assert.match(plain, /og:image" content="[^"]+preview\.jpg"/);
+    assert.equal((await card(undefined, jpeg)).status, 200);
+    const seen = await visit("/s/" + made.id),
+      html = await seen.text();
+    assert.match(html, /og:title" content="&#60;b&#62;&#34;Night/);
+    assert.ok(!html.includes("<b>"));
+    assert.ok(html.includes("https://w.example/s/" + made.id + ".jpg?v="));
+    assert.ok(html.includes("/nullverse/#song=" + made.id));
+    const shot = await visit("/s/" + made.id + ".jpg");
+    assert.equal(shot.headers.get("content-type"), "image/jpeg");
+    assert.equal((await shot.arrayBuffer()).byteLength, 5);
+    assert.equal((await visit("/s/short")).status, 403);
+  }
   assert.equal((await call("DELETE", "share/" + made.id)).status, 200);
   assert.equal(store.size, 0);
   assert.equal(
