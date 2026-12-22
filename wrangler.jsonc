@@ -1,0 +1,16 @@
+{
+  "name": "nullverse-vocals",
+  "main": "vocals.mjs",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "ratelimits": [
+    {
+      "name": "REQUESTS",
+      "namespace_id": "48517",
+      "simple": { "limit": 6, "period": 60 },
+    },
+  ],
+}
