@@ -737,7 +737,7 @@ import { accents } from "./emotions.js";
           { start: 1.25, end: 1.6 },
           { start: 1.75, end: 2.5 },
         ],
-        accents: { 1: "Tears" },
+        accents: { 0: "Butterflies", 1: "Tears" },
         syntax: styles[2],
       },
       { t: 4, text: "<img src=x onerror=alert(1)>" },
@@ -792,6 +792,9 @@ import { accents } from "./emotions.js";
 }
 
 import { envelope, mood, feelings } from "./emotions.js";
+import { catalog } from "./catalog.js";
+import { moments } from "./moments.js";
+import { allWords, feelingOf } from "./feelings.js";
 for (const effect of accents.slice(1, -1)) {
   const curve = Array.from({ length: 900 }, (_, i) =>
     envelope(effect, i / 100, 0.5),
@@ -808,6 +811,28 @@ for (const effect of accents.slice(1, -1)) {
     effect,
   );
 }
+{
+  // Every effect is drawn, reachable from sung words, and moves the camera
+  // only through values the grade knows.
+  const known = Object.keys(mood([]));
+  const reached = new Set(allWords.map((w) => feelingOf(w)));
+  for (const effect of accents.slice(1, -1))
+    assert.ok(reached.has(effect), effect);
+  assert.equal(accents.length, new Set(accents).size);
+  for (const [name, own] of Object.entries(moments)) {
+    assert.ok(catalog[name] && own.paint && own.ink.length === 3, name);
+    for (const k of Object.keys({ ...own.feel, ...own.punch }))
+      assert.ok(known.includes(k), name + " " + k);
+    for (const age of [0, 0.3, 1.7])
+      for (const i of [0, 5])
+        assert.ok(
+          (
+            own.letters?.({ age, strength: 1 }, 1, i, () => 0.5, 3, 6) ?? [0, 0]
+          ).every(Number.isFinite),
+          name,
+        );
+  }
+}
 for (const [word, effect] of Object.entries({
   lonely: "Loneliness",
   rage: "Anger",
@@ -821,7 +846,7 @@ for (const [word, effect] of Object.entries({
 }))
   assert.equal(accentFor({}, 0, word), effect);
 for (const [word, effect] of Object.entries({
-  "burnin’": "Lightning",
+  "burnin’": "Fire",
   "cryin'": "Tears",
   "heart's": "Heartbeat",
   drowned: "Tears",
@@ -829,13 +854,24 @@ for (const [word, effect] of Object.entries({
   corazón: "Heartbeat",
   betrayed: "Fracture",
   thorns: "Blood",
-  moonlight: "Stars",
+  moonlight: "Moon",
   petals: "Petals",
-  wings: "Hope",
+  wings: "Flying",
   creeping: "Fear",
   vengeance: "Anger",
   solitude: "Loneliness",
   grandma: "Nostalgia",
+  frozen: "Ice",
+  oceans: "Ocean",
+  "fallin'": "Falling",
+  whispered: "Whisper",
+  "queen's": "Royal",
+  dancing: "Music",
+  kissing: "Kisses",
+  prayed: "Holy",
+  liar: "Glitch",
+  darkness: "Shadow",
+  diamonds: "Diamond",
 }))
   assert.equal(accentFor({}, 0, word), effect, word);
 // Ordinary words and look-alikes stay plain.

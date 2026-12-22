@@ -129,3 +129,7 @@ iPhone export and sharing remain unverified. Beat estimates can follow
 percussion.
 Only original repository tests and public assets are included, no private
 recordings, credentials, temporary browser scripts or test uploads.
+
+## Word effects
+
+There are 50. `catalog.js` holds the names, menu groups and meanings (also sent to the AI check). The first 13 are drawn in `emotions.js`, the other 37 in `moments.js`, one self-contained entry each: timing, word color, camera and grade, letter motion, surroundings. To add one, add it to both files and give it trigger words in `feelings.js`; `npm test` checks the rest. A new effect works at once for the word list and the menu. The AI check can choose it only after `nullverse-vocals.bundle.js` is pasted into the Worker again.

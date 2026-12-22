@@ -1,6 +1,103 @@
 // Trigger words by feeling. The first list is the original one and wins when
 // a word appears twice. Endings such as -s, -ed and -ing are handled below, so
 // only the plain form is needed.
+// Words for the more specific effects. These are looked up first.
+const fresh = {
+  Fire: `fire fires burn burning burned burnt flame flames flaming blaze blazing inferno ignite ember
+    embers ash ashes heat hotter hottest scorch bonfire campfire lava volcano gasoline kerosene
+    wildfire arson sizzle fever hellfire fuego quema`,
+  Ice: `ice icy freeze freezing frozen froze frost frostbite cold colder coldest winter snow snowing
+    snowflake snowfall blizzard glacier iceberg icicle chill chilly chills arctic polar december
+    avalanche nieve invierno froid neige hiver`,
+  Ocean: `ocean oceans sea seas wave waves tide tides tidal tsunami beach shore shoreline seaside
+    bay harbor sailing sailor boat anchor lighthouse surf river rivers lake flood flooded
+    undertow underwater seashell dolphin whale mermaid playa`,
+  Wind: `wind winds windy breeze breezy hurricane tornado cyclone gust gale blowing drift
+    drifting drifted sway swaying swept windmill viento`,
+  Smoke: `smoke smoking smoky smoked cigarette cigarettes cigar fog foggy haze hazy mist misty vapor
+    fumes tobacco exhale inhale steam humo fumee cloud clouds cloudy`,
+  Quake: `quake earthquake shake shaking shook shaken tremor rumble rumbling collapse collapsed
+    collapsing landslide stomp stomping crumble crumbling crumbled demolish`,
+  Sun: `sun sunny sunlight sunshine sunrise sunset sunsets sunbeam summer summertime daylight
+    solar july california verano soleil`,
+  Moon: `moon moons moonlight moonlit lunar crescent werewolf luna lune`,
+  Rainbow: `rainbow rainbows color colors colour colours colorful colourful kaleidoscope prism
+    spectrum paint painted painting paintings canvas brush palette arcoiris`,
+  Vines: `vine vines root roots rooted tree trees forest woods jungle ivy branch branches
+    growing grown grew garden gardens harvest leaf wilderness evergreen willow oak
+    bosque foret`,
+  Butterflies: `butterfly butterflies flutter fluttering cocoon moth caterpillar metamorphosis
+    mariposa mariposas papillon`,
+  Falling: `fall falls falling fell fallen drop drops dropped dropping plunge plummet tumble tumbling
+    descend descending sink sinking sank sunk slip slipping slipped stumble stumbling
+    freefall cliff ledge gravity parachute caer caigo tomber`,
+  Flying: `fly flies flying flew flown wing wings winged soar soaring bird birds eagle feather
+    feathers airplane airplanes takeoff ascend ascending levitate dove sparrow phoenix volar`,
+  Rush: `run runs running runaway race racing raced speed speeding faster fastest hurry rush rushing
+    drive drives driving drove highway freeway engine motor wheels racecar ferrari porsche
+    lamborghini motorcycle accelerate chase chasing chased adrenaline zoom sprint corre correr courir`,
+  Spiral: `spin spins spinning spun spiral spiraling dizzy whirl whirling whirlwind whirlpool twirl
+    twist twisted twisting swirl swirling vertigo carousel orbit revolve rotate hypnotize hypnotized
+    hypnotic crazy insane lunatic maze labyrinth trance delirious loco loca folle`,
+  Bubbles: `bubble bubbles float floats floating floated drink drinks drinking drank drunk champagne
+    wine beer liquor whiskey vodka tequila bottle bottles bartender tipsy cheers soda fizz swim
+    swimming swam dive diving balloon balloons borracho ivre`,
+  Explosion: `explode explodes exploded exploding explosion boom bang bomb bombs bombing blast
+    blasted detonate dynamite grenade nuclear burst bursting erupt eruption kaboom implode supernova`,
+  Music: `music musical sing sings singing sang sung melody melodies harmony
+    chorus rhythm bass drum drums guitar guitars piano violin saxophone trumpet dance dances dancing
+    danced dancer dancefloor disco radio jukebox concert orchestra symphony lullaby karaoke speaker
+    speakers headphones groove cancion musica bailar baila bailando danser danse chanson musique`,
+  Echo: `echo echoes echoing echoed voice voices repeat repeating resound reverberate reverb voix`,
+  Shout: `shout shouts shouting shouted yell yelling yelled loud louder loudest holler roar roaring
+    howl howling howled megaphone siren sirens alarm grita gritar crier`,
+  Whisper: `whisper whispers whispering whispered secret secrets secretly murmur mumble hush hushed
+    quiet quietly shh rumor confess confession confessions unsaid unspoken susurro secreto`,
+  Kisses: `kiss kisses kissing kissed lips lipstick mouth smooch flirt flirting mistletoe
+    beso besos besar bisou labios`,
+  Shadow: `dark darker darkest darkness shadow shadows shadowy black blackout blackness abyss evil
+    wicked sinister midnight void demon demons devil villain nocturnal oscuro oscuridad sombra noir`,
+  Ghost: `ghost ghosts ghosted ghostly spirit spirits phantom haunt haunted haunting haunts
+    apparition seance poltergeist afterlife fantasma fantome`,
+  Confetti: `happy happier happiest happiness happily joy joyful laugh laughs laughing laughed
+    laughter smile smiles smiling smiled giggle fun party parties partying birthday
+    delight delighted euphoria bliss yay hooray feliz alegria sonrisa heureux sourire`,
+  Royal: `king kings queen queens crown crowns crowned throne royal royalty prince princess kingdom
+    empire emperor castle palace majesty regal legend legends legendary glory glorious champion
+    champions reina corona reine`,
+  Money: `money cash dollar dollars rich richer wealth wealthy millionaire billionaire million
+    millions billion bank banks wallet paycheck greed greedy expensive profit hustle hustling
+    debt luxury gucci dinero`,
+  Diamond: `diamond diamonds jewel jewels jewelry gem gems emerald sapphire pearl pearls ruby
+    necklace bracelet gold golden silver platinum sparkle sparkles sparkling glitter glitters
+    glittering glisten glistening treasure crystal crystals chandelier diamante`,
+  Neon: `neon city cities downtown street streets nightclub nightlife vegas tokyo hollywood
+    broadway billboard billboards skyscraper skyscrapers headlights streetlight streetlights
+    spotlight limelight subway taxi ciudad`,
+  Fireworks: `firework fireworks celebrate celebrates celebrating celebration celebrated countdown
+    victory victorious triumph triumphant winning winner winners carnival festival parade encore
+    fiesta`,
+  Holy: `god gods goddess angel angels angelic heaven heavens heavenly holy pray prays praying prayed
+    prayer prayers church cathedral saint saints soul souls bless blessed blessing blessings
+    hallelujah amen jesus divine sacred gospel worship praise miracle miracles salvation
+    redemption dios cielo alma dieu ange`,
+  Clock: `clock clocks hour hours minute minutes hourglass deadline tick ticking calendar
+    eternity eternal tiempo horas reloj temps heure`,
+  Eyes: `eye eyes gaze gazing gazed glance watching watched watches blink blinking blind blinded
+    wink eyelash pupils mirage ojos mirada yeux`,
+  Chains: `chain chains chained trap traps trapped cage caged prison prisoner prisoners jail
+    locked handcuffs shackles shackled captive captured rope leash imprisoned stuck hostage cadenas`,
+  Toxic: `toxic poison poisoned poisonous venom venomous drug drugs drugged pill pills
+    addict addicted addiction addictive cocaine heroin acid radioactive snake snakes serpent
+    infected virus veneno droga`,
+  Glitch: `glitch glitches glitching error errors fake fakes faking faked lie lies lied liar liars
+    lying malfunction simulation illusion illusions robot robots machine machines mask masks
+    pretend pretending pretended deceive deception mentira mentiras mensonge`,
+  Binary: `computer computers code codes coded coding digital internet online offline phone phones
+    telephone cellphone text texts texting texted message messages email screen screens
+    password data matrix hacker hacked algorithm wifi instagram twitter tiktok facebook
+    selfie selfies video videos camera cameras television pixel pixels keyboard`,
+};
 const core = {
   Tears:
     "tear tears tearful rain cry cries crying cried sad sadness sorrow drown drowning goodbye blue weep weeping miss missed missing",
@@ -131,7 +228,7 @@ const more = {
     sexy seduce temptation tempted tempt paradise body mind truth young vida muerte mort vie`,
 };
 const lookup = new Map();
-for (const list of [core, more])
+for (const list of [fresh, core, more])
   for (const [effect, words] of Object.entries(list))
     for (const word of words.trim().split(/\s+/))
       if (!lookup.has(word)) lookup.set(word, effect);
@@ -181,3 +278,4 @@ export function feelingOf(raw) {
     if (lookup.has(root)) return lookup.get(root);
 }
 export const triggerWords = lookup.size;
+export const allWords = [...lookup.keys()];

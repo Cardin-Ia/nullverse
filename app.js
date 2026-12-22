@@ -1,4 +1,5 @@
 import { accents, accentFor, feelings } from "./emotions.js";
+import { groups, catalog } from "./catalog.js";
 import { styles, expression, resolveStyle } from "./syntax.js";
 import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
@@ -1942,17 +1943,21 @@ function wordRows() {
     effect.setAttribute("aria-label", "Effect for " + name.textContent);
     const auto = accentFor({ ...q, accents: null }, j, tokens[j] || "");
     effect.replaceChildren(
-      ...accents.map(
-        (v) =>
-          new Option(
-            v === "Auto"
-              ? "Auto · " + auto
-              : feelings[v]
-                ? v + " · " + feelings[v]
-                : v,
+      new Option("Auto · " + auto, "Auto"),
+      new Option("None", "None"),
+      ...Object.entries(groups).map(([title, list]) => {
+        const group = document.createElement("optgroup");
+        group.label = title;
+        for (const v of Object.keys(list)) {
+          const option = new Option(
+            feelings[v] ? v + " · " + feelings[v] : v,
             v,
-          ),
-      ),
+          );
+          option.title = catalog[v];
+          group.append(option);
+        }
+        return group;
+      }),
     );
     effect.value = q.accents?.[j] || "Auto";
     effect.onchange = () => {

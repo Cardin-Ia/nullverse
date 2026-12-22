@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.js";
 // Native where the runtime has it. Whole songs would be slow to encode by hand.
 export function base64(bytes) {
   if (bytes.toBase64) return bytes.toBase64();
@@ -61,19 +62,7 @@ async function refuse(kind, response, own) {
 }
 // Which sung words deserve an effect. Only names from this list come back.
 export const effects = {
-  Tears: "sadness, crying, regret, goodbye",
-  Blood: "pain, wounds, cruelty done to someone",
-  Fracture: "heartbreak, betrayal, something falling apart",
-  Heartbeat: "love, desire, closeness",
-  Lightning: "shock, power, a drop, sudden energy, fire",
-  Petals: "beauty, tenderness, calm",
-  Stars: "dreams, night, wonder, magic",
-  Anger: "rage, violence, hatred",
-  Loneliness: "emptiness, silence, cold, being left",
-  Fear: "dread, haunting, being trapped",
-  Hope: "faith, healing, freedom, joy",
-  Nostalgia: "memories, childhood, the past",
-  Glow: "any other punchy word the line lands on",
+  ...catalog,
   None: "a word that looks emotional but is not meant that way here",
 };
 const plain = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -94,7 +83,7 @@ export async function feelings(lines, env, send = fetch) {
           "Choose the words that carry real emotion or punch when sung in this song. " +
           "Judge meaning from the whole song, including slang and metaphor. " +
           "Usually none or one word a line, two at most, and leave plain lines out. " +
-          "Copy each word exactly as written. Give each one effect:\n" +
+          "Prefer the most specific effect. Copy each word exactly as written. Give each one effect:\n" +
           Object.entries(effects)
             .map(([k, v]) => k + ": " + v)
             .join("\n") +

@@ -11,24 +11,10 @@ import {
 } from "./glyphs.js";
 import { rain, discharge } from "./atmosphere.js";
 import { feelingOf } from "./feelings.js";
+import { catalog } from "./catalog.js";
+import { moments } from "./moments.js";
 
-export const accents = [
-  "Auto",
-  "Glow",
-  "Tears",
-  "Blood",
-  "Fracture",
-  "Heartbeat",
-  "Lightning",
-  "Petals",
-  "Stars",
-  "Anger",
-  "Loneliness",
-  "Fear",
-  "Hope",
-  "Nostalgia",
-  "None",
-];
+export const accents = ["Auto", ...Object.keys(catalog), "None"];
 // What each accent expresses, for the word menu.
 export const feelings = {
   Tears: "sadness",
@@ -60,7 +46,8 @@ const shape = {
   Nostalgia: [0.6, 1.5, 2],
 };
 export function envelope(effect, age, span) {
-  const [build, rest, decay] = shape[effect] ?? shape.Glow;
+  const [build, rest, decay] =
+    shape[effect] ?? moments[effect]?.shape ?? shape.Glow;
   const hold = Math.max(rest * 0.45, Math.min(rest * 1.8, span));
   if (age < 0) return 0;
   return ease(age / build) * (1 - ease((age - build - hold) / decay));
@@ -138,6 +125,11 @@ export function mood(active) {
     const v = e.env * e.strength,
       hit = Math.exp(-e.age * 5) * e.strength;
     const up = (k, x) => (m[k] = Math.max(m[k], x));
+    const own = moments[e.effect];
+    if (own) {
+      for (const [k, x] of Object.entries(own.feel ?? {})) up(k, x * v);
+      for (const [k, x] of Object.entries(own.punch ?? {})) up(k, x * hit);
+    }
     if (e.effect === "Tears") up("cold", v * 0.85);
     if (e.effect === "Blood") up("red", v * 0.7);
     if (e.effect === "Fracture") {
@@ -724,9 +716,11 @@ const layers = {
   },
 };
 export function emotionLayer(g, e, at, palette) {
-  if (!layers[e.effect] || !(e.env * e.strength > 0.01)) return;
+  const v = e.env * e.strength;
+  if (!(v > 0.01)) return;
   g.save();
-  layers[e.effect](g, e, at, palette);
+  if (moments[e.effect]) moments[e.effect].paint(g, e, at, palette, v);
+  else layers[e.effect]?.(g, e, at, palette);
   g.restore();
 }
 
@@ -748,8 +742,9 @@ const inks = {
 };
 const advance = 78;
 export function inkWord(g, parts, x, y, colors, e, split) {
+  const own = moments[e.effect];
   const v = e.env * e.strength,
-    [tone, aura, reach] = inks[e.effect] ?? inks.Glow;
+    [tone, aura, reach] = inks[e.effect] ?? own?.ink ?? inks.Glow;
   const frame = Math.floor(e.age * 13);
   const swell =
     e.effect === "Heartbeat" ? 0.55 + 0.45 * Math.min(1, pulse(e.age)) : 1;
@@ -760,8 +755,9 @@ export function inkWord(g, parts, x, y, colors, e, split) {
         ? 0.42 * Math.exp(-e.age * 5.5) + 0.06 * v
         : e.effect === "Lightning"
           ? 0.3 * Math.exp(-e.age * 9)
-          : 0;
-  const start = x;
+          : (own?.corrupt ?? 0) * v;
+  const start = x,
+    total = parts.reduce((n, [, s]) => n + Array.from(s).length, 0);
   function pass(ghost) {
     x = start;
     let index = 0;
@@ -787,8 +783,15 @@ export function inkWord(g, parts, x, y, colors, e, split) {
           dx = (r(frame * 23 + 4) - 0.5) * 20 * kick;
           dy = (r(frame * 29 + 5) - 0.5) * 16 * kick;
         }
+        if (own?.letters) {
+          const [mx, my, seen = 1] = own.letters(e, v, index, r, frame, total);
+          dx = mx;
+          dy = my;
+          alpha = seen;
+        }
+        const hue = own?.tones ? own.tones[index % own.tones.length] : tone;
         const ink = tone
-          ? tint(base, tone, v * (role === 3 ? 0.55 : 0.86))
+          ? tint(base, hue, v * (role === 3 ? 0.55 : 0.86))
           : base;
         g.globalAlpha = alpha * (ghost ? 0.36 : 1);
         if (ghost) {
@@ -814,8 +817,7 @@ export function inkWord(g, parts, x, y, colors, e, split) {
     g.shadowBlur = 0;
   }
   g.save();
-  const width =
-    parts.reduce((n, [, s]) => n + Array.from(s).length, 0) * advance;
+  const width = total * advance;
   if (e.effect === "Fracture" && v > 0.03) {
     // The word parts along a jagged seam, holds, and settles back together.
     const gap = v * (0.35 + 0.65 * Math.exp(-e.age * 1.6));
