@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-BfvFifZU.js"></script>
+<script type="module" crossorigin src="./assets/index-Da4f_U8m.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
-<link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
+<link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-1MWYCKES.css">
+<link rel="stylesheet" crossorigin href="./assets/index-CCh9VugH.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -50,6 +50,17 @@
       </div>
       <div class="styles">
         <label
+          >Theme<select id="theme">
+            <option>Auto</option>
+            <option>Rose</option>
+            <option>Glacier</option>
+            <option>Amber</option>
+            <option>Orchid</option>
+            <option>Terminal</option>
+            <option>Paper</option>
+          </select></label
+        >
+        <label
           >Language<select id="lang">
             <option>JavaScript</option>
             <option>Python</option>
@@ -67,10 +78,28 @@
         <strong>Lyrics</strong><small id="count"></small
         ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
       </div>
+      <div class="tools">
+        <label><input type="checkbox" id="follow" />Shift following</label
+        ><label><input type="checkbox" id="snap" />Snap to beat</label
+        ><label><input type="number" id="bpm" min="30" max="300" /> BPM</label>
+      </div>
       <div id="rows"></div>
-      <button id="add"><i data-lucide="plus"></i>Add cue</button>
-      <p>Click a timestamp to seek. Use − / + to adjust by 0.1s.</p>
-      <button id="ai">Transcribe or align locally</button>
+      <div class="actions">
+        <button id="add"><i data-lucide="plus"></i>Add cue</button
+        ><button id="tap">Tap sync</button
+        ><button id="finish" hidden>Stop</button>
+      </div>
+      <p>
+        Tap a time to seek. Drag the slider or type seconds. “Now” sets the
+        start at the playhead. Tap sync starts playback. Tap again for each
+        line.
+      </p>
+      <button id="ai">Align vocals</button
+      ><button hidden id="cancelAI">Cancel</button
+      ><button id="undo" disabled>Undo timing</button>
+      <p id="modelInfo">
+        Local English AI · First use downloads a model. ! marks cues to check.
+      </p>
       <p id="status" role="status"></p>
     </section>
   </main>
@@ -79,11 +108,10 @@
     <h2>Change track</h2>
     <input type="file" id="file" accept=".mp3,.wav,.m4a" />
     <p>MP3, WAV or M4A · Audio stays on this device.</p>
-    <input id="link" placeholder="YouTube or Spotify track URL" /><button
-      id="embed"
-    >
-      Preview link
-    </button>
+    <input
+      id="link"
+      placeholder="YouTube, Spotify or direct audio URL"
+    /><button id="embed">Load link</button>
     <div id="player"></div>
     <p id="hint"></p>
     <button id="demo">Restore demo</button>
@@ -93,7 +121,7 @@
     <h2>Replace lyrics</h2>
     <textarea rows="9" placeholder="One lyric per line"></textarea>
     <p>
-      Start with evenly spaced cues. Use local alignment or adjust manually.
+      Paste plain lyrics or timestamped LRC lines. Align vocals uses your words.
     </p>
     <button class="hot" id="apply">Use lyrics</button>
   </dialog>
