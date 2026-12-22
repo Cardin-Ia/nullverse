@@ -101,7 +101,12 @@ Provider timeout is 180 seconds.
 
 POST /api/share stores an application/octet-stream body up to 24 MiB and
 returns { id, days }. POST /api/share/ID replaces it and DELETE removes it.
-All three need the owner code. GET /api/share/ID needs only the Pages origin.
+The reply also has key. Creating needs no authorization within the visitor
+limits (D1 table shares). Changing or removing needs Authorization Share KEY or
+the owner code. GET /api/share/ID needs only the Pages origin.
+
+POST /api/feel takes JSON { lines: [text] } and returns { picks: [[line, word,
+effect]] } from Gemini. Visitor checks are counted in the D1 table checks.
 The body is a four-byte length, the folded project as JSON, then the audio.
 KV can serve a removed song for up to a minute from its cache.
 

@@ -40,7 +40,8 @@ export function fold(p, precise = false) {
       );
       const extra = {};
       if (q.syntax) extra.s = q.syntax;
-      if (q.accents && Object.keys(q.accents).length) extra.a = q.accents;
+      const chosen = { ...q.felt, ...q.accents };
+      if (Object.keys(chosen).length) extra.a = chosen;
       if (precise && q.words?.some((w) => w.letters))
         extra.l = q.words.map((w) => w.letters?.map((v) => +v.toFixed(3)) ?? 0);
       if (Object.keys(extra).length) o.push(extra);
@@ -159,10 +160,14 @@ export async function fromHash(hash, options) {
 }
 
 // Hosted shares: a length, the folded project, then the recording as is.
+// A small picture written out as text, never an address to load.
+const cover = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,90000}={0,2}$/;
 export function pack(project, audio) {
   const head = new TextEncoder().encode(
     JSON.stringify({
       ...fold(project, true),
+      // Too big for a link, so only hosted songs carry their cover.
+      ...(cover.test(project.art) ? { i: project.art } : {}),
       ...(audio ? { t: audio.type } : {}),
     }),
   );
@@ -179,6 +184,7 @@ export async function unpack(blob, options) {
     throw Error("This Nullverse link is incomplete or damaged.");
   const data = JSON.parse(await blob.slice(4, 4 + n).text());
   const project = unfold(data, options);
+  if (typeof data.i === "string" && cover.test(data.i)) project.art = data.i;
   if (blob.size > 4 + n)
     project.media = blob.slice(
       4 + n,

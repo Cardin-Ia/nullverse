@@ -101,9 +101,16 @@
     </section>
     <section class="panel">
       <div class="track">
-        <div class="cover"><i data-lucide="audio-lines"></i></div>
+        <button class="cover" id="coverOpen" aria-label="Change cover art">
+          <i data-lucide="audio-lines"></i>
+        </button>
         <div class="info">
-          <strong id="title"></strong>
+          <div class="name">
+            <strong id="title"></strong
+            ><button id="detailsOpen" aria-label="Edit song name and cover">
+              <i data-lucide="pencil"></i>
+            </button>
+          </div>
           <div id="meta"></div>
         </div>
         <button id="change"><i data-lucide="repeat-2"></i>Change track</button>
@@ -154,9 +161,13 @@
           >Language<select id="lang">
             <option>JavaScript</option>
             <option>Mixed</option>
+            <option>TypeScript</option>
             <option>Python</option>
+            <option>Ruby</option>
             <option>Java</option>
             <option>C</option>
+            <option>HTML</option>
+            <option>Assembly</option>
           </select></label
         ><label
           >Motion<select id="motion">
@@ -206,8 +217,14 @@
       </div>
       <div class="punch">
         <label><input id="glow" type="checkbox" checked />Word effects</label
-        ><small>Choose accents in Word timing</small>
+        ><label
+          title="Gemini reads the lyrics and picks the words that carry emotion"
+          ><input id="aiWords" type="checkbox" />AI picks words</label
+        >
       </div>
+      <p id="aiNote">
+        AI sends the lyrics to Google Gemini. Change any word in Word timing.
+      </p>
       <div class="heading">
         <strong>Lyrics</strong><small id="count"></small
         ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
@@ -329,6 +346,42 @@
       ><button id="shareStop" hidden>Stop sharing</button>
     </div>
     <p role="status" id="shareStatus"></p>
+  </dialog>
+  <dialog id="details">
+    <button class="close" aria-label="Close">×</button>
+    <h2>Song name and cover</h2>
+    <label for="songNameInput">Song name</label>
+    <input
+      id="songNameInput"
+      autocomplete="off"
+      maxlength="160"
+      placeholder="Artist - Song"
+    />
+    <div class="coverHead">
+      <strong>Cover art</strong
+      ><button id="coverFind">Find covers for this name</button>
+    </div>
+    <div id="coverGrid"></div>
+    <p role="status" id="coverStatus"></p>
+    <div class="coverMore">
+      <button id="coverUpload">Use my own image</button
+      ><button id="coverNone">No cover</button
+      ><input
+        type="file"
+        id="coverFile"
+        accept="image/*"
+        aria-label="Cover image"
+        hidden
+      />
+    </div>
+    <p class="fine">
+      Covers come from Apple’s iTunes search. Only the song name is sent. The
+      Auto theme takes its colors from the cover.
+    </p>
+    <div class="actions">
+      <button id="detailsSave" class="hot">Save</button
+      ><button id="detailsCancel">Cancel</button>
+    </div>
   </dialog>
   <dialog id="album">
     <button class="close">×</button>

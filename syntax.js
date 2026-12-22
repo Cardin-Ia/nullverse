@@ -65,6 +65,139 @@ const forms = {
     Indexing: ["", "[", "]->", ";"],
     Declarations: ["struct ", " *", ";"],
   },
+  TypeScript: {
+    Conditionals: ["if (", ") ", "()"],
+    Assignments: ["const ", ": ", ";"],
+    Logic: ["type ", " = ", " | ", ";"],
+    Returns: ["return ", " as ", ";"],
+    Branches: ["", " extends ", " ? ", " : never"],
+    Bindings: ["let ", ": ", " = ", ";"],
+    Pipelines: ["(", ": ", ") => ", "()"],
+    Loops: ["{ [", " in ", "]: ", " }"],
+    Indexing: ["", "[", "]!.", ""],
+    Declarations: ["interface ", " extends ", " {}"],
+  },
+  Ruby: {
+    Conditionals: ["", " if ", "?"],
+    Assignments: ["@", " ||= ", ""],
+    Logic: ["", " && ", " || ", ""],
+    Returns: ["return ", " unless ", ""],
+    Branches: ["", " ? ", " : ", ""],
+    Bindings: ["", ", @", " = ", ""],
+    Pipelines: ["", ".map { |", "| ", " }"],
+    Loops: ["for ", " in ", " do ", " end"],
+    Indexing: ["", "[:", "]&.", ""],
+    Declarations: ["def ", "(", "); end"],
+  },
+  HTML: {
+    Conditionals: ['<a href="#', '">', "</a>"],
+    Assignments: ['<p class="', '" title="', '">'],
+    Logic: ['<input id="', '" name="', '" value="', '">'],
+    Returns: ['<label for="', '">', "</label>"],
+    Branches: ['<q cite="', '" lang="', '">', "</q>"],
+    Bindings: ["<div data-", '="', '" class="', '">'],
+    Pipelines: ["<h1><b>", "</b> <i>", "</i> ", "</h1>"],
+    Loops: ["<dt>", "</dt><dd>", "</dd><dd>", "</dd>"],
+    Indexing: ["<tr><td>", "</td><td>", "</td></tr>"],
+    Declarations: ['<svg id="', '" class="', '"/>'],
+  },
+  Assembly: {
+    Conditionals: ["cmp ", ", ", ""],
+    Assignments: ["", " equ ", ""],
+    Logic: ["and ", ", ", " | ", ""],
+    Returns: ["push [", " + ", "]"],
+    Branches: ["", ": jmp ", ".", ""],
+    Bindings: ["", ": db ", ", ", ""],
+    Pipelines: ["lea ", ", [", " + ", "]"],
+    Loops: ["", ": loop ", ""],
+    Indexing: ["add ", ", [", " * 8 + ", "]"],
+    Declarations: ["global ", ", ", ""],
+  },
+};
+// How each language writes the styles above that have no pattern of their own.
+// join: between words of one name. camelCase when empty.
+const slashes = [
+  ["// ", ""],
+  ["/* ", " */"],
+];
+const traits = {
+  JavaScript: {
+    join: "",
+    calls: ["", ".", "(", ")", "()"],
+    list: ["[", ", ", "]"],
+    quote: ["`", "`"],
+    notes: slashes,
+    single: ["await ", ""],
+    pipe: ["", " => ", ""],
+  },
+  Python: {
+    join: "_",
+    calls: ["", ".", "(", ")", "()"],
+    list: ["[", ", ", "]"],
+    quote: ["'", "'"],
+    notes: [["# ", ""]],
+    single: ["yield ", ""],
+    pipe: ["lambda ", ": ", ""],
+  },
+  Java: {
+    join: "",
+    calls: ["", ".", "(", ");", "();"],
+    list: ["List.of(", ", ", ");"],
+    quote: ['"', '";'],
+    notes: slashes,
+    single: ["throw ", ";"],
+    pipe: ["", " -> ", ";"],
+  },
+  C: {
+    join: "_",
+    calls: ["", "->", "(", ");", "();"],
+    list: ["{", ", ", "};"],
+    quote: ['"', '";'],
+    notes: slashes,
+    single: ["*", ";"],
+    pipe: ["(*", ")(", ");"],
+  },
+  TypeScript: {
+    join: "",
+    calls: ["", "!.", "(", ")", "()"],
+    list: ["[", ", ", "] as const"],
+    quote: ["`", "`"],
+    notes: slashes,
+    single: ["keyof ", ""],
+    pipe: ["(", ") => ", "()"],
+  },
+  Ruby: {
+    join: "_",
+    calls: ["", "&.", "(", ")", "!"],
+    list: ["[", ", ", "]"],
+    quote: ["%q(", ")"],
+    notes: [["# ", ""]],
+    single: ["puts ", ""],
+    pipe: ["", ".map(&:", ")"],
+    index: ["", "[:", "]"],
+  },
+  HTML: {
+    join: "-",
+    calls: ["<", " ", '="', '">', ">"],
+    list: ["<li>", " <li>", ""],
+    quote: ['title="', '"'],
+    notes: [["<!-- ", " -->"]],
+    single: ["<em>", "</em>"],
+    returns: ["<b>", "</b>"],
+    pipe: ["<b>", "</b> <i>", "</i>"],
+  },
+  Assembly: {
+    join: "_",
+    calls: ["mov ", ", [", " + ", "]", "]"],
+    alone: ["call ", ""],
+    list: ["db ", ", ", ""],
+    quote: ['db "', '", 0'],
+    notes: [["; ", ""]],
+    single: ["call ", ""],
+    returns: ["push ", ""],
+    pipe: ["lea ", ", [", "]"],
+    index: ["add ", ", [", "]"],
+  },
 };
 export function resolveStyle(mode, index) {
   if (mode !== "Mixed") return mode;
@@ -78,24 +211,17 @@ export function expression(text, lang, mode = "Calls", index = 0) {
   const style = resolveStyle(mode, index),
     words = text.match(/\S+/gu) || [],
     n = words.length;
-  const py = lang === "Python",
-    c = lang === "C",
-    java = lang === "Java",
-    snake = py || c;
+  const has = traits[lang],
+    camel = !has.join;
   const plain = style === "Comments" || style === "Strings";
-  let pattern = forms[lang]?.[style];
-  if (pattern && n === 2 && pattern.length === 4) {
+  let pattern = forms[lang][style];
+  if (pattern && n === 2 && pattern.length === 4)
     pattern =
       style === "Indexing"
-        ? ["", "[", "]"]
+        ? (has.index ?? ["", "[", "]"])
         : style === "Pipelines"
-          ? [
-              py ? "lambda " : c ? "(*" : "",
-              py ? ": " : c ? ")(" : java ? " -> " : " => ",
-              c ? ");" : java ? ";" : "",
-            ]
+          ? has.pipe
           : forms[lang].Conditionals;
-  }
   const groups = pattern ? pattern.length - 1 : 1;
   const cut = Math.max(2, Math.ceil(n / 2));
   const groupAt = (j) => Math.floor((j * groups) / n);
@@ -109,60 +235,60 @@ export function expression(text, lang, mode = "Calls", index = 0) {
       cap = false;
     const last = j === n - 1;
     if (plain) {
-      const block = !py && index % 2 === 1;
-      const quote = py ? "'" : lang === "JavaScript" ? "`" : '"';
       const comment = style === "Comments";
-      lead = j ? " " : comment ? (py ? "# " : block ? "/* " : "// ") : quote;
-      tail = last
-        ? comment
-          ? block
-            ? " */"
-            : ""
-          : quote + (java || c ? ";" : "")
-        : "";
+      const [open, close] = comment
+        ? has.notes[index % has.notes.length]
+        : has.quote;
+      lead = j ? " " : open;
+      tail = last ? close : "";
       role = comment ? 2 : 1;
     } else if (style === "Collections") {
-      lead = j ? ", " : c ? "{" : java ? "List.of(" : "[";
-      tail = last ? (c ? "};" : java ? ");" : "]") : "";
+      const [open, comma, close] = has.list;
+      lead = j ? comma : open;
+      tail = last ? close : "";
       role = j % 3;
     } else if (style === "Calls") {
+      const [first, dot, open, close, empty] = has.calls;
+      const alone = n === 1 && has.alone;
       lead = !j
-        ? ""
+        ? alone
+          ? alone[0]
+          : first
         : j === 1
-          ? c
-            ? "->"
-            : "."
+          ? dot
           : j === cut
-            ? "("
-            : snake
-              ? "_"
-              : "";
-      cap = (!snake && j !== 1 && j !== cut && j > 0) || (java && !j);
-      tail = last ? (n <= 2 ? "()" : ")") + (java || c ? ";" : "") : "";
+            ? open
+            : has.join;
+      cap = camel && (j > 1 ? j !== cut : !j && lang === "Java");
+      tail = last ? (alone ? alone[1] : n <= 2 ? empty : close) : "";
       role = !j ? 2 : j < cut ? 0 : 1;
     } else if (n === 1 || !pattern) {
-      lead =
+      const [open, close] =
         style === "Returns"
-          ? "return "
-          : py
-            ? "yield "
-            : java
-              ? "throw "
-              : c
-                ? "*"
-                : "await ";
-      tail = java || c ? ";" : "";
+          ? (has.returns ?? ["return ", has.single[1]])
+          : has.single;
+      lead = open;
+      tail = close;
       role = 1;
     } else {
       const group = groupAt(j),
         start = j === 0 || groupAt(j - 1) !== group;
-      lead = start ? pattern[group] : snake ? "_" : "";
-      cap =
-        (!snake && !start) ||
-        (java &&
-          start &&
-          (style === "Declarations" || (style === "Bindings" && group === 1)));
-      if (c && style === "Bindings" && !group) value = value.toUpperCase();
+      lead = start ? pattern[group] : has.join;
+      // Type names start with a capital.
+      const type =
+        (lang === "Java" &&
+          (style === "Declarations" ||
+            (style === "Bindings" && group === 1))) ||
+        (lang === "TypeScript" &&
+          pattern === forms[lang][style] &&
+          (style === "Declarations" ||
+            style === "Logic" ||
+            style === "Branches" ||
+            (group === 1 &&
+              ["Assignments", "Returns", "Bindings"].includes(style))));
+      cap = camel && (!start || type);
+      if (lang === "C" && style === "Bindings" && !group)
+        value = value.toUpperCase();
       tail = last ? pattern.at(-1) : "";
       role = [2, 0, 1][group];
     }

@@ -10,11 +10,21 @@ export async function artwork(blob) {
   const { parseBlob } = await import("music-metadata");
   let { common } = await parseBlob(blob, { skipPostHeaders: true });
   let pic = common.picture?.[0];
-  if (!pic) return null;
+  return pic ? swatch(new Blob([pic.data], { type: pic.format })) : null;
+}
+// A small square cover and the colors the Auto theme takes from it.
+export async function swatch(image) {
+  let full = await createImageBitmap(image),
+    side = Math.min(full.width, full.height);
   let img = await createImageBitmap(
-    new Blob([pic.data], { type: pic.format }),
-    { resizeWidth: 128, resizeHeight: 128 },
+    full,
+    (full.width - side) / 2,
+    (full.height - side) / 2,
+    side,
+    side,
+    { resizeWidth: 128, resizeHeight: 128, resizeQuality: "high" },
   );
+  full.close();
   let c = document.createElement("canvas");
   c.width = c.height = 128;
   let g = c.getContext("2d");
@@ -43,7 +53,8 @@ export async function artwork(blob) {
       )
       .join("");
   return {
-    url: c.toDataURL(),
+    grey: Math.max(...rgb) - Math.min(...rgb) < 28,
+    url: c.toDataURL("image/jpeg", 0.88),
     palette: [tint(0.48), tint(0.76), "#cee4ff", tint(-0.16)],
   };
 }

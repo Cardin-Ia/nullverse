@@ -3,7 +3,16 @@
 import { hash } from "./glyphs.js";
 import { palettes } from "./colors.js";
 
-export const languages = ["JavaScript", "Python", "Java", "C"];
+export const languages = [
+  "JavaScript",
+  "TypeScript",
+  "Python",
+  "Ruby",
+  "Java",
+  "C",
+  "HTML",
+  "Assembly",
+];
 export const motions = [
   "Macro Track",
   "Beat Snap",

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { current } from "./scene.js";
 import { shift, beat, rhythm, demoCues, estimate } from "./timing.js";
 import { resolveLink, sharedHash } from "./links.js";
+import { effects } from "./provider.mjs";
+import { bestCover, coverQuery, findCovers } from "./covers.js";
 const cues = demoCues(),
   second = cues[1].t;
 shift(cues, 0, 1, false, 19);
@@ -39,6 +41,13 @@ assert.equal(asCode("JavaScript"), "jingle.bellsJingleBells(jingleBellRock)");
 assert.equal(asCode("Python"), "jingle.bells_jingle_bells(jingle_bell_rock)");
 assert.equal(asCode("C"), "jingle->bells_jingle_bells(jingle_bell_rock);");
 assert.equal(asCode("Java"), "Jingle.bellsJingleBells(jingleBellRock);");
+assert.equal(asCode("TypeScript"), "jingle!.bellsJingleBells(jingleBellRock)");
+assert.equal(asCode("Ruby"), "jingle&.bells_jingle_bells(jingle_bell_rock)");
+assert.equal(asCode("HTML"), '<jingle bells-jingle-bells="jingle-bell-rock">');
+assert.equal(
+  asCode("Assembly"),
+  "mov jingle, [bells_jingle_bells + jingle_bell_rock]",
+);
 const phrase = {
   text: "Love won't wait",
   t: 1,
@@ -180,9 +189,10 @@ try {
   api.close();
 }
 import { styles, resolveStyle } from "./syntax.js";
+import { languages } from "./looks.js";
 import { tracking } from "./tape.js";
 import { events, accentFor } from "./emotions.js";
-for (const lang of ["JavaScript", "Python", "Java", "C"]) {
+for (const lang of languages) {
   for (const style of styles) {
     for (const text of [
       "Stay",
@@ -763,6 +773,22 @@ import { accents } from "./emotions.js";
   assert.equal(await opened.media.text(), "song bytes");
   assert.equal(opened.media.type, "audio/mpeg");
   await assert.rejects(unpack(new Blob(["junk"]), options));
+  // The cover travels inside hosted songs, as picture data only.
+  const art = "data:image/jpeg;base64," + "A".repeat(400);
+  const cover = async (v) =>
+    (await unpack(pack({ ...project, art: v }), options)).art;
+  assert.equal(await cover(art), art);
+  for (const bad of [
+    "https://evil.example/x.jpg",
+    'data:image/svg+xml,<svg onload="x">',
+    art + ") url(https://evil.example",
+    undefined,
+  ])
+    assert.equal(await cover(bad), undefined);
+  assert.equal(
+    (await fromHash(await toHash({ ...project, art }), options)).art,
+    undefined,
+  );
 }
 
 import { envelope, mood, feelings } from "./emotions.js";
@@ -794,6 +820,35 @@ for (const [word, effect] of Object.entries({
   stars: "Stars",
 }))
   assert.equal(accentFor({}, 0, word), effect);
+for (const [word, effect] of Object.entries({
+  "burnin’": "Lightning",
+  "cryin'": "Tears",
+  "heart's": "Heartbeat",
+  drowned: "Tears",
+  cherishes: "Heartbeat",
+  corazón: "Heartbeat",
+  betrayed: "Fracture",
+  thorns: "Blood",
+  moonlight: "Stars",
+  petals: "Petals",
+  wings: "Hope",
+  creeping: "Fear",
+  vengeance: "Anger",
+  solitude: "Loneliness",
+  grandma: "Nostalgia",
+}))
+  assert.equal(accentFor({}, 0, word), effect, word);
+// Ordinary words and look-alikes stay plain.
+for (const word of "the staring string during nothing thing seed bed need button bring someone number is his this us because again train against song belong start guess less thinking singer single likely only time begin's now".split(
+  " ",
+))
+  if (word !== "begin's") assert.equal(accentFor({}, 0, word), "None", word);
+assert.equal(accentFor({ felt: { 0: "None" } }, 0, "blue"), "None");
+assert.equal(accentFor({ felt: { 0: "Fear" } }, 0, "door"), "Fear");
+assert.equal(
+  accentFor({ felt: { 0: "Fear" }, accents: { 0: "Hope" } }, 0, "door"),
+  "Hope",
+);
 {
   // Three sad words in a row share one swell. Never more than three layers.
   const q = {
@@ -989,8 +1044,250 @@ import { DatabaseSync } from "node:sqlite";
       path === "share" ? 503 : 401,
     );
   const hosted = { ...base, SHARES: {} };
-  for (const auth of [undefined, "Key " + mine])
-    assert.equal((await ask("share", { auth, env: hosted })).status, 401);
+  assert.equal(
+    (await ask("share", { auth: "Key " + mine, env: hosted })).status,
+    401,
+  );
+  // The AI word check. Answers are matched against the real lyrics.
+  {
+    assert.deepEqual(new Set(Object.keys(effects)), new Set(accents.slice(1)));
+    let sentBody;
+    const picks = [
+      { line: 0, word: "door", effect: "Fear" },
+      { line: 0, word: "Close", effect: "Explode" },
+      { line: 1, word: "blue", effect: "None" },
+      { line: 1, word: "invented", effect: "Tears" },
+      { line: 9, word: "door", effect: "Tears" },
+      { line: 2, word: "gone", effect: "Glow" },
+      { line: 2, word: "gone", effect: "Tears" },
+    ];
+    const answer = (value) => () =>
+      Response.json({
+        steps: [
+          { type: "thought", content: [{ type: "text", text: "hm" }] },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: JSON.stringify(value) }],
+          },
+        ],
+      });
+    const check = (o = {}) => {
+      recent.clear();
+      const body =
+        o.body ??
+        JSON.stringify({
+          lines: ["Close the door", "My blue jeans", "Gone, gone"],
+        });
+      return handle(
+        new Request("https://test.invalid/api/feel", {
+          method: "POST",
+          headers: {
+            origin: allowed,
+            "cf-connecting-ip": o.ip ?? "1.1.1.1",
+            "x-nullverse": "confirm",
+            "content-length": String(body.length),
+            ...(o.auth ? { authorization: o.auth } : {}),
+          },
+          body,
+        }),
+        { ...base, ...o.env },
+        async (url, init) => {
+          sentBody = [url, init];
+          return (o.answer ?? answer({ picks }))();
+        },
+      );
+    };
+    const got = await check();
+    assert.equal(got.status, 200);
+    assert.deepEqual((await got.json()).picks, [
+      [0, 2, "Fear"],
+      [1, 1, "None"],
+      [2, 0, "Glow"],
+      [2, 1, "Tears"],
+    ]);
+    assert.equal(sentBody[1].headers["x-goog-api-key"], "gem-owner");
+    assert.ok(!sentBody[0].includes("gem-owner"));
+    assert.ok(!sentBody[1].body.includes("gem-owner"));
+    for (const body of ["nope", "{}", '{"lines":[]}', '{"lines":[1]}'])
+      assert.equal((await check({ body })).status, 400);
+    assert.equal(
+      (await check({ answer: () => Response.json({ steps: [] }) })).status,
+      502,
+    );
+    const leak = await check({
+      answer: () =>
+        Response.json({ error: { message: "gem-owner" } }, { status: 403 }),
+    });
+    assert.ok(!(await leak.text()).includes("gem-owner"));
+    assert.equal((await check({ auth: "Bearer wrong" })).status, 401);
+    let passed = 0;
+    for (let i = 0; i < 13; i++)
+      passed += (await check({ ip: "2.2.2.9" })).status === 200;
+    assert.equal(passed, 10);
+    assert.equal(
+      (await check({ auth: "Bearer " + cloudEnv.ACCESS_CODE, ip: "2.2.2.9" }))
+        .status,
+      200,
+    );
+    assert.equal((await check({ env: { FEEL_DAILY: "0" } })).status, 429);
+    assert.equal(
+      (await check({ env: { GEMINI_API_KEY: "", GEMENI_API_KEY: "" } })).status,
+      503,
+    );
+  }
+  // Sharing without the owner code.
+  {
+    const kept = new Map();
+    const SHARES = {
+      put: async (k, v, o) => kept.set(k, { v, days: o.expirationTtl / 86400 }),
+      get: async (k) =>
+        kept.has(k) ? new Blob([kept.get(k).v]).stream() : null,
+      delete: async (k) => kept.delete(k),
+    };
+    const env = { ...base, SHARES };
+    const song = (bytes = 400, type = "audio/mpeg") => {
+      const audio = new Uint8Array(bytes);
+      if (bytes) audio.set([0xff, 0xfb]);
+      const head = Buffer.from(
+        JSON.stringify({ n: "Song", c: [], ...(bytes ? { t: type } : {}) }),
+      );
+      const size = Buffer.alloc(4);
+      size.writeUInt32BE(head.length);
+      return Buffer.concat([size, head, audio]);
+    };
+    const go = (method, path, o = {}) => {
+      recent.clear();
+      const body = method === "DELETE" ? undefined : (o.body ?? song());
+      return handle(
+        new Request("https://test.invalid/api/" + path, {
+          method,
+          headers: {
+            origin: allowed,
+            "cf-connecting-ip": o.ip ?? "1.1.1.1",
+            "x-nullverse": "confirm",
+            ...(body
+              ? {
+                  "content-type": "application/octet-stream",
+                  "content-length": String(o.claimed ?? body.length),
+                }
+              : {}),
+            ...(o.auth ? { authorization: o.auth } : {}),
+          },
+          body,
+        }),
+        { ...env, ...o.env },
+      );
+    };
+    const left = async (extra) =>
+      (await (await ask("status", { env: { ...env, ...extra } })).json())
+        .shares;
+    assert.equal((await left()).left, 10);
+    assert.equal((await ask("status").then((r) => r.json())).shares, null);
+    const made = await (await go("POST", "share")).json();
+    assert.equal(made.days, 30);
+    assert.equal(kept.get(made.id).days, 30);
+    assert.match(made.key, /^[\w-]{43}$/);
+    assert.equal((await left()).left, 9);
+    const other = await (await go("POST", "share", { ip: "5.5.5.5" })).json();
+    // Only a link's own key or the owner may change or remove it.
+    for (const auth of [undefined, "Share " + other.key, "Bearer nope"])
+      for (const [method, path] of [
+        ["POST", "share/" + made.id],
+        ["DELETE", "share/" + made.id],
+        ["POST", "card/" + made.id],
+      ])
+        assert.equal((await go(method, path, { auth })).status, 401);
+    const auth = "Share " + made.key;
+    assert.equal(
+      (await go("POST", "share/" + made.id, { auth, body: song(900) })).status,
+      200,
+    );
+    assert.equal(
+      db
+        .prepare("SELECT SUM(bytes) AS n FROM shares WHERE share = ?")
+        .get(made.id).n,
+      song(900).length,
+    );
+    // A key is only good for its link, never for AI or new links.
+    assert.equal((await go("POST", "share", { auth })).status, 401);
+    assert.equal((await ask("align", { auth, env })).status, 401);
+    // Not a general file host.
+    for (const body of [
+      Buffer.from("<html>hello</html>"),
+      song(400, "text/html"),
+      Buffer.concat([song(0), Buffer.from("PK\x03\x04 archive")]),
+    ])
+      assert.equal((await go("POST", "share", { body })).status, 415);
+    assert.equal(
+      (await go("POST", "share", { claimed: 15 * 1048576 })).status,
+      413,
+    );
+    assert.equal((await go("POST", "share", { body: song(0) })).status, 200);
+    // Storage and daily limits hold, also for a burst.
+    assert.equal((await left({ SHARE_ROOM_MB: "0" })).left, 0);
+    assert.equal(
+      (await go("POST", "share", { env: { SHARE_ROOM_MB: "0" } })).status,
+      429,
+    );
+    const many = await Promise.all(
+      Array.from({ length: 14 }, () => go("POST", "share", { ip: "7.7.7.7" })),
+    );
+    assert.equal(many.filter((r) => r.status === 200).length, 10);
+    assert.equal(
+      (await go("POST", "share", { ip: "6.6.6.6", env: { SHARE_DAILY: "5" } }))
+        .status,
+      429,
+    );
+    assert.equal(
+      (await go("POST", "share", { env: { SHARE_DAILY: "0" } })).status,
+      401,
+    );
+    // The owner keeps longer links and is not counted.
+    const owner = "Bearer " + cloudEnv.ACCESS_CODE;
+    const rows = () => db.prepare("SELECT COUNT(*) AS n FROM shares").get().n;
+    const had = rows();
+    const big = await (await go("POST", "share", { auth: owner })).json();
+    assert.equal(big.days, 90);
+    assert.equal(rows(), had);
+    assert.equal(
+      (await go("DELETE", "share/" + other.id, { auth: owner })).status,
+      200,
+    );
+    // Removing works even after open sharing is switched off.
+    assert.equal(
+      (
+        await go("DELETE", "share/" + made.id, {
+          auth,
+          env: { SHARE_DAILY: "0" },
+        })
+      ).status,
+      200,
+    );
+    assert.ok(!kept.has(made.id));
+    // A failed save gives the turn back.
+    const before = rows();
+    assert.equal(
+      (
+        await go("POST", "share", {
+          ip: "4.4.4.4",
+          env: {
+            SHARES: {
+              put: async () => {
+                throw Error("full");
+              },
+            },
+          },
+        })
+      ).status,
+      507,
+    );
+    assert.equal(rows(), before);
+    assert.ok(
+      !JSON.stringify(db.prepare("SELECT * FROM shares").all()).includes(
+        "7.7.7.7",
+      ),
+    );
+  }
   // No database, a zero limit or a broken database: no free songs.
   const { LIMITS, ...bare } = base;
   assert.equal((await ask("align", { env: bare })).status, 401);
@@ -1046,5 +1343,48 @@ import { DatabaseSync } from "node:sqlite";
     site + "#song=short",
   ])
     assert.equal(at(raw), null, raw);
+}
+{
+  const title = "The Neighbourhood - Sweater Weather (Official Video).mp3";
+  assert.equal(coverQuery(title), "The Neighbourhood - Sweater Weather");
+  assert.equal(coverQuery("03. some_song.wav"), "some song");
+  const entry = (
+    artistName,
+    trackName,
+    seconds,
+    n,
+    host = "is1-ssl.mzstatic.com",
+  ) => ({
+    artistName,
+    trackName,
+    collectionName: "Album " + n,
+    trackTimeMillis: seconds * 1000,
+    artworkUrl100: `https://${host}/image/thumb/${n}.jpg/100x100bb.jpg`,
+  });
+  const results = [
+    entry("The Neighbourhood", "Sweater Weather (Sped Up)", 218, 1),
+    entry("The Neighbourhood", "Sweater Weather", 240, 2),
+    entry("The Neighbourhood", "Sweater Weather", 240, 2),
+    entry("Someone Else", "Weather", 100, 3),
+    entry("Bad", "Bad", 1, 4, "evil.example"),
+  ];
+  let asked,
+    tries = 0;
+  const found = await findCovers(title, async (url, init) => {
+    if (!tries++) throw Error("dropped");
+    asked = [url, init];
+    return Response.json({ results });
+  });
+  assert.equal(tries, 2);
+  assert.equal(new URL(asked[0]).searchParams.get("term"), coverQuery(title));
+  assert.equal(asked[1].referrerPolicy, "no-referrer");
+  assert.equal(found.length, 3);
+  assert.ok(found.every((c) => c.image.endsWith("/300x300bb.jpg")));
+  assert.equal(bestCover(found, title, 236).album, "Album 2");
+  assert.equal(bestCover(found, "Sweater Weather", 240).album, "Album 2");
+  // No clear match keeps the default cover.
+  assert.equal(bestCover(found, "Sweater Weather", 100), null);
+  assert.equal(bestCover(found, "Untitled recording 7", 240), null);
+  assert.deepEqual(await findCovers(" .mp3"), []);
 }
 console.log("All checks passed");

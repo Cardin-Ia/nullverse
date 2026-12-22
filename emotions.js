@@ -10,6 +10,7 @@ import {
   clear,
 } from "./glyphs.js";
 import { rain, discharge } from "./atmosphere.js";
+import { feelingOf } from "./feelings.js";
 
 export const accents = [
   "Auto",
@@ -34,41 +35,12 @@ export const feelings = {
   Fracture: "heartbreak",
   Heartbeat: "love",
 };
-const vocabulary = {
-  Tears:
-    "tear tears tearful rain cry cries crying cried sad sadness sorrow drown drowning goodbye blue weep weeping miss missed missing",
-  Blood:
-    "blood bloody bleeding bleed bled cut scar scars wound wounded pain hurts hurt knife crimson red",
-  Fracture:
-    "break breaks breaking broke broken heartbreak shattered shatter glass crack cracks falling lost loss crash apart",
-  Heartbeat:
-    "heart heartbeat hearts love loved loving kiss kisses pulse breathe breathing alive forever",
-  Lightning: "lightning electric shock thunder storm burn burning fire explode",
-  Petals:
-    "rose roses flower flowers blossom bloom spring beautiful beauty tender soft gentle",
-  Stars:
-    "stars star sky dream dreams dreaming moon night heaven shine sparkle light lights",
-  Anger:
-    "anger angry rage raging hate hated fury furious fight fighting scream screams screaming war destroy",
-  Loneliness:
-    "lonely alone loneliness lonesome empty nobody abandoned silence silent isolated",
-  Fear: "afraid scared fear fears scary terrified nightmare nightmares haunt haunted haunting ghost ghosts shadows darkness trembling",
-  Hope: "hope hopes hoping believe rise rising faith dawn sunrise tomorrow heal healing",
-  Nostalgia:
-    "remember remembered remembering memory memories yesterday childhood photograph photographs polaroid nostalgia reminisce",
-  Glow: "never gone die dead stay home warmth",
-};
-const lookup = new Map();
-for (const [effect, phrase] of Object.entries(vocabulary))
-  for (const word of phrase.split(" "))
-    if (!lookup.has(word)) lookup.set(word, effect);
 export function accentFor(q, i, raw) {
   if (q.accents?.[i]) return q.accents[i];
+  // Chosen by the optional AI check for this line.
+  if (q.felt?.[i]) return q.felt[i];
   if (q.punch?.includes(i)) return "Glow";
-  return (
-    lookup.get(raw.toLowerCase().replace(/[^a-z]/g, "")) ||
-    (/^[A-Z]{3,}\W*$|!$/.test(raw) ? "Glow" : "None")
-  );
+  return feelingOf(raw) || (/^[A-Z]{3,}\W*$|!$/.test(raw) ? "Glow" : "None");
 }
 
 // Seconds to build, to hold around a sung word, and to let go.

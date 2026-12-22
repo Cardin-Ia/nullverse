@@ -1,4 +1,10 @@
-import { provider, ProviderError, audioTypes, base64 } from "./provider.mjs";
+import {
+  provider,
+  feelings,
+  ProviderError,
+  audioTypes,
+  base64,
+} from "./provider.mjs";
 const origin = "https://cardin-ia.github.io";
 const size = 14 * 1024 * 1024;
 // Workers KV holds values up to 25 MiB. Shared songs expire on their own.
@@ -65,6 +71,133 @@ async function claim(env, address) {
   ]);
   return done[2].meta.changes ? id : null;
 }
+// Word checks send only text and cost far less than audio, so they have their
+// own count. FEEL_EACH and FEEL_DAILY change it. 0 leaves them to the owner.
+async function claimCheck(env, address) {
+  const each = whole(env.FEEL_EACH, 10),
+    daily = whole(env.FEEL_DAILY, 100),
+    { day, who } = await identity(env, address);
+  const done = await env.LIMITS.batch([
+    env.LIMITS.prepare(
+      "CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, day TEXT NOT NULL, who TEXT NOT NULL)",
+    ),
+    env.LIMITS.prepare("DELETE FROM checks WHERE day < ?1").bind(day),
+    env.LIMITS.prepare(
+      `INSERT INTO checks (id, day, who) SELECT ?1, ?2, ?3
+       WHERE (SELECT COUNT(*) FROM checks WHERE day = ?2) < ?4
+       AND (SELECT COUNT(*) FROM checks WHERE day = ?2 AND who = ?3) < ?5`,
+    ).bind(crypto.randomUUID(), day, who, daily, each),
+  ]);
+  return !!done[2].meta.changes;
+}
+async function readLines(request) {
+  if (!(Number(request.headers.get("content-length")) <= 60000)) return null;
+  try {
+    const { lines } = await request.json();
+    return Array.isArray(lines) &&
+      lines.length > 0 &&
+      lines.length <= 400 &&
+      lines.every((l) => typeof l === "string" && l.length <= 400)
+      ? lines
+      : null;
+  } catch {
+    return null;
+  }
+}
+// Sharing without the owner code. Uploads are counted in D1 and together stay
+// well inside the free storage, so visitors cannot use it all up.
+// SHARE_EACH and SHARE_DAILY change the daily counts. 0 turns this off.
+const openSize = 14 * 1024 * 1024,
+  openDays = 30;
+const openLimits = (env) => ({
+  each: whole(env.SHARE_EACH, 10),
+  daily: whole(env.SHARE_DAILY, 60),
+  room: whole(env.SHARE_ROOM_MB, 700) * 1024 * 1024,
+});
+const shareTable = `CREATE TABLE IF NOT EXISTS shares
+  (id TEXT PRIMARY KEY, share TEXT NOT NULL, day TEXT NOT NULL,
+   who TEXT NOT NULL, bytes INTEGER NOT NULL, until INTEGER NOT NULL)`;
+async function sharesLeft(env, address) {
+  const { each, daily, room } = openLimits(env),
+    { day, who } = await identity(env, address);
+  const [, count] = await env.LIMITS.batch([
+    env.LIMITS.prepare(shareTable),
+    env.LIMITS.prepare(
+      `SELECT COALESCE(SUM(day = ?1), 0) AS total,
+       COALESCE(SUM(day = ?1 AND who = ?2), 0) AS mine,
+       COALESCE(SUM(CASE WHEN until > ?3 THEN bytes ELSE 0 END), 0) AS used
+       FROM shares`,
+    ).bind(day, who, Date.now()),
+  ]);
+  const { total, mine, used } = count.results[0];
+  return {
+    each,
+    days: openDays,
+    megabytes: openSize / 1048576,
+    left: used >= room ? 0 : Math.max(0, Math.min(each - mine, daily - total)),
+  };
+}
+async function claimShare(env, address, share, bytes) {
+  const { each, daily, room } = openLimits(env),
+    { day, who } = await identity(env, address),
+    id = crypto.randomUUID(),
+    now = Date.now();
+  const done = await env.LIMITS.batch([
+    env.LIMITS.prepare(shareTable),
+    env.LIMITS.prepare("DELETE FROM shares WHERE until < ?1").bind(now),
+    // Who uploaded is only needed on the day itself.
+    env.LIMITS.prepare("UPDATE shares SET who = '' WHERE day < ?1").bind(day),
+    env.LIMITS.prepare(
+      `INSERT INTO shares (id, share, day, who, bytes, until)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6
+       WHERE (SELECT COUNT(*) FROM shares WHERE day = ?3) < ?7
+       AND (SELECT COUNT(*) FROM shares WHERE day = ?3 AND who = ?4) < ?8
+       AND (SELECT COALESCE(SUM(bytes), 0) FROM shares WHERE share <> ?2) + ?5 <= ?9`,
+    ).bind(
+      id,
+      share,
+      day,
+      who,
+      bytes,
+      now + openDays * 86400000,
+      daily,
+      each,
+      room,
+    ),
+  ]);
+  return done[3].meta.changes ? id : null;
+}
+// The key that lets whoever made a link change or remove it. Nothing to store.
+const shareKey = async (env, id) =>
+  base64(await digest(env.ACCESS_CODE + "|share|" + id))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .slice(0, 43);
+// Only Nullverse songs are accepted, so this is not a general file host.
+function isSong(bytes) {
+  try {
+    const n = new DataView(bytes.buffer).getUint32(0);
+    if (!n || n > 3e6 || 4 + n > bytes.length) return false;
+    const head = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        bytes.subarray(4, 4 + n),
+      ),
+    );
+    if (typeof head.n !== "string" || !Array.isArray(head.c)) return false;
+    const a = bytes.subarray(4 + n);
+    if (!a.length) return true;
+    const text = String.fromCharCode(...a.subarray(0, 8));
+    return (
+      Object.hasOwn(audioTypes, head.t) &&
+      (text.startsWith("ID3") ||
+        (a[0] === 0xff && (a[1] & 0xe0) === 0xe0) ||
+        text.startsWith("RIFF") ||
+        text.slice(4) === "ftyp")
+    );
+  } catch {
+    return false;
+  }
+}
 // A page per shared song. Chat apps never see what follows # in a link, so
 // this address carries the title and picture, then opens the song.
 const escaped = (s) =>
@@ -128,7 +261,7 @@ async function page(request, env, url, id, picture) {
   );
 }
 const cardSize = 700 * 1024;
-async function saveCard(request, env, id) {
+async function saveCard(request, env, id, days) {
   if (!(Number(request.headers.get("content-length")) <= cardSize)) return 413;
   let title, bytes;
   try {
@@ -141,7 +274,7 @@ async function saveCard(request, env, id) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return 415;
   try {
     await env.SHARES.put(id + ".card", bytes, {
-      expirationTtl: shareDays * 86400,
+      expirationTtl: days * 86400,
       metadata: { title, at: Date.now() },
     });
   } catch {
@@ -173,7 +306,7 @@ export async function handle(request, env, send = fetch) {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
   const route = url.pathname.match(
-    /^\/api\/(align|transcribe|status|share|card)(?:\/([\w-]{22}))?$/,
+    /^\/api\/(align|transcribe|feel|status|share|card)(?:\/([\w-]{22}))?$/,
   );
   const [, kind, id] = route ?? [];
   if (!route || url.search || (id && !["share", "card"].includes(kind)))
@@ -182,6 +315,7 @@ export async function handle(request, env, send = fetch) {
   const available = {
     align: configured && !!env.ELEVENLABS_API_KEY,
     transcribe: configured && !!(env.GEMINI_API_KEY || env.GEMENI_API_KEY),
+    feel: configured && !!(env.GEMINI_API_KEY || env.GEMENI_API_KEY),
     share: configured && !!env.SHARES,
     card: configured && !!env.SHARES,
   };
@@ -196,7 +330,11 @@ export async function handle(request, env, send = fetch) {
       configured && env.LIMITS
         ? await remaining(env, visitor).catch(() => null)
         : null;
-    return reply(200, { ...available, own: configured, free });
+    const shares =
+      available.share && env.LIMITS
+        ? await sharesLeft(env, visitor).catch(() => null)
+        : null;
+    return reply(200, { ...available, own: configured, free, shares });
   }
   if (!available[kind]) return reply(503, { error: "Connection unavailable." });
 
@@ -221,10 +359,29 @@ export async function handle(request, env, send = fetch) {
   const sent = request.headers.get("Authorization") || "";
   const own =
     kind === "align" ? /^Key ([\w-]{16,128})$/.exec(sent)?.[1] : undefined;
-  const guest = !sent && ["align", "transcribe"].includes(kind) && !!env.LIMITS;
+  const guest =
+    !sent && ["align", "transcribe", "feel"].includes(kind) && !!env.LIMITS;
+  // A link's own key, or a new link from anyone.
+  const linkKey = /^Share ([\w-]{43})$/.exec(sent)?.[1];
+  const open =
+    !!env.LIMITS &&
+    openLimits(env).each > 0 &&
+    openLimits(env).daily > 0 &&
+    ["share", "card"].includes(kind) &&
+    (id
+      ? !!linkKey &&
+        same(await digest(linkKey), await digest(await shareKey(env, id)))
+      : kind === "share" && !sent);
+  // Removing your own link works even when open sharing is off.
+  const removing =
+    request.method === "DELETE" &&
+    !!linkKey &&
+    same(await digest(linkKey), await digest(await shareKey(env, id)));
   if (
     !own &&
     !guest &&
+    !open &&
+    !removing &&
     !same(await digest(sent), await digest("Bearer " + env.ACCESS_CODE))
   )
     return (await limited("denied:" + visitor))
@@ -232,21 +389,53 @@ export async function handle(request, env, send = fetch) {
       : reply(401, { error: "Invalid Nullverse access code." });
   if (request.headers.get("x-nullverse") !== "confirm") return reply(403, {});
 
+  if (kind === "feel") {
+    const lines = await readLines(request);
+    if (!lines) return reply(400, { error: "Send up to 400 lyric lines." });
+    if (await limited(guest ? "feel:" + visitor : "owner")) return slow();
+    if (guest && !(await claimCheck(env, visitor).catch(() => false)))
+      return reply(429, {
+        error:
+          "No AI word checks left today. Built-in word effects still work.",
+      });
+    try {
+      return reply(200, { picks: await feelings(lines, env, send) });
+    } catch (e) {
+      return reply(502, {
+        error:
+          e instanceof ProviderError
+            ? e.message
+            : "Gemini could not be reached. Try again.",
+      });
+    }
+  }
   if (kind === "card") {
     if (!id) return reply(404, {});
-    if (await limited("card")) return slow();
-    return reply(await saveCard(request, env, id), {});
+    if (await limited(open ? "card:" + visitor : "card")) return slow();
+    return reply(
+      await saveCard(request, env, id, open ? openDays : shareDays),
+      {},
+    );
   }
   if (kind === "share") {
-    if (await limited("share")) return slow();
+    if (await limited(open || removing ? "share:" + visitor : "share"))
+      return slow();
     if (request.method === "DELETE") {
       await env.SHARES.delete(id);
       await env.SHARES.delete(id + ".card");
+      if (env.LIMITS)
+        await env.LIMITS.prepare("UPDATE shares SET bytes = 0 WHERE share = ?1")
+          .bind(id)
+          .run()
+          .catch(() => {});
       return reply(200, { removed: true });
     }
     const length = Number(request.headers.get("content-length"));
-    if (!length || length > shareSize)
-      return reply(413, { error: "Share a song up to 24 MB." });
+    const most = open ? openSize : shareSize;
+    if (!length || length > most)
+      return reply(413, {
+        error: "Share a song up to " + most / 1048576 + " MB.",
+      });
     if (request.headers.get("content-type") !== "application/octet-stream")
       return reply(415, {});
     const name =
@@ -255,17 +444,43 @@ export async function handle(request, env, send = fetch) {
         .replaceAll("+", "-")
         .replaceAll("/", "_")
         .slice(0, 22);
+    let body = request.body,
+      claimed;
+    if (open) {
+      body = new Uint8Array(await request.arrayBuffer());
+      if (body.length > openSize || !isSong(body))
+        return reply(415, { error: "This is not a Nullverse song." });
+      claimed = await claimShare(env, visitor, name, body.length).catch(
+        () => null,
+      );
+      if (!claimed)
+        return reply(429, {
+          error:
+            "No more songs can be shared today, or shared storage is full. Try again tomorrow.",
+        });
+    }
+    const days = open ? openDays : shareDays;
     try {
-      await env.SHARES.put(name, request.body, {
-        expirationTtl: shareDays * 86400,
-      });
+      await env.SHARES.put(name, body, { expirationTtl: days * 86400 });
+      if (claimed && id)
+        await env.LIMITS.prepare(
+          "UPDATE shares SET bytes = 0 WHERE share = ?1 AND id <> ?2",
+        )
+          .bind(name, claimed)
+          .run()
+          .catch(() => {});
     } catch {
+      if (claimed)
+        await env.LIMITS.prepare("DELETE FROM shares WHERE id = ?1")
+          .bind(claimed)
+          .run()
+          .catch(() => {});
       return reply(507, {
         error:
           "Free storage is full for now. Remove a shared song or try tomorrow.",
       });
     }
-    return reply(200, { id: name, days: shareDays });
+    return reply(200, { id: name, days, key: await shareKey(env, name) });
   }
 
   const length = Number(request.headers.get("content-length")),

@@ -21,7 +21,8 @@ let currentBlob,
   loading = false,
   version = 0;
 import { demoCues, beat, estimate, rhythm, shift } from "./timing";
-import { artwork, palettes } from "./colors";
+import { artwork, palettes, swatch } from "./colors";
+import { bestCover, coverQuery, findCovers } from "./covers";
 import { languageAt, paletteAt } from "./looks";
 import { resolveLink, sharedHash } from "./links";
 let job,
@@ -64,12 +65,14 @@ import {
   AudioLines,
   Repeat2,
   Share2,
+  Pencil,
   X,
 } from "lucide";
 import { draw, current } from "./scene";
 import { encode, compact } from "./encode";
 createIcons({
   icons: {
+    Pencil,
     Clipboard,
     ArrowUpFromLine,
     Plus,
@@ -260,8 +263,96 @@ function syncTools() {
     : "Transcribe with Gemini";
   ui.ai.classList.toggle("ready", !!services[words ? "align" : "transcribe"]);
 }
+// The AI word check. Off until ticked, then remembered in this browser and run
+// once for every new set of lyrics. The built-in list always works without it.
+const felt = new Map();
+let feelTimer,
+  asked = "";
+const remembered = (value) => {
+  try {
+    if (value === undefined) return localStorage.getItem("aiWords") === "1";
+    localStorage.setItem("aiWords", value ? "1" : "0");
+  } catch {
+    return false;
+  }
+};
+function feelSoon() {
+  clearTimeout(feelTimer);
+  if (ui.aiWords.checked && !guest) feelTimer = setTimeout(feel, 1800);
+}
+function applyFelt(picks) {
+  for (const q of cues) delete q.felt;
+  for (const [line, word, effect] of picks)
+    if (cues[line] && accents.includes(effect))
+      (cues[line].felt ??= {})[word] = effect;
+  dirty();
+  paint();
+}
+async function feel(byHand) {
+  if (guest || !services.feel || !buffer || tapIndex >= 0) return;
+  if (isDemo && !byHand) return;
+  const lines = cues.map((q) => q.text.trim().slice(0, 400)),
+    key = JSON.stringify(lines);
+  if (!lines.some(Boolean) || lines.length > 400) return;
+  if (felt.has(key)) {
+    if (byHand || !cues.some((q) => q.felt)) applyFelt(felt.get(key));
+    return;
+  }
+  if (!byHand && (asked === key || cues.some((q) => q.felt))) return;
+  asked = key;
+  ui.aiNote.textContent = "Gemini is reading the lyrics…";
+  try {
+    const res = await fetch(apiBase + "/api/feel", {
+      method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(65000),
+      body: JSON.stringify({ lines }),
+      headers: {
+        "x-nullverse": "confirm",
+        "content-type": "application/json",
+        ...(ownerCode ? { Authorization: "Bearer " + ownerCode } : {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(data.picks))
+      throw Error(data.error || "The AI word check is not available.");
+    felt.set(key, data.picks);
+    if (
+      !ui.aiWords.checked ||
+      key !== JSON.stringify(cues.map((q) => q.text.trim().slice(0, 400)))
+    )
+      return;
+    applyFelt(data.picks);
+    const n = data.picks.filter((p) => p[2] !== "None").length;
+    ui.aiNote.textContent =
+      "AI chose " +
+      n +
+      (n === 1 ? " word" : " words") +
+      ". Change any of them in Word timing.";
+  } catch (e) {
+    ui.aiNote.textContent =
+      e.name === "TypeError" || e.name === "TimeoutError"
+        ? "The AI word check could not be reached. Built-in word effects still work."
+        : e.message;
+  }
+}
+ui.aiWords.checked = remembered();
+ui.aiWords.onchange = () => {
+  remembered(ui.aiWords.checked);
+  if (ui.aiWords.checked) {
+    ui.glow.checked = true;
+    feel(true);
+  } else {
+    clearTimeout(feelTimer);
+    applyFelt([]);
+    ui.aiNote.textContent =
+      "AI sends the lyrics to Google Gemini. Change any word in Word timing.";
+  }
+};
 function rows() {
   dirty();
+  feelSoon();
   const from = +ui.tapFrom.value;
   ui.tapFrom.replaceChildren(
     ...cues.map((q, i) => new Option(i + 1 + " · " + q.text, i)),
@@ -327,6 +418,8 @@ function rows() {
       ui.tapFrom.options[i].text = i + 1 + " · " + q.text;
       delete q.punch;
       delete q.accents;
+      delete q.felt;
+      feelSoon();
       sample();
       ui.crash.options[i].text = i + 1 + " · " + q.text.slice(0, 35);
       dirty();
@@ -672,10 +765,12 @@ async function load(file, project) {
     );
     if (remote || !ui.dock.hidden) exitWeb();
     if (trackURL) URL.revokeObjectURL(trackURL);
-    cover = await artwork(blob).catch(() => null);
-    $(".cover").style.backgroundImage = cover ? "url(" + cover.url + ")" : "";
-    $(".cover").style.backgroundSize = "cover";
-    $(".cover svg").style.visibility = cover ? "hidden" : "visible";
+    setCover(
+      project?.art != null
+        ? storedCover(project)
+        : await artwork(blob).catch(() => null),
+      project?.art === "" ? "none" : project?.artBy,
+    );
     currentBlob = blob;
     projectID = project?.id;
     projectName = project?.name;
@@ -751,6 +846,7 @@ async function load(file, project) {
     crashable();
     if (!cover && project?.palette) cover = { palette: project.palette };
     theme();
+    autoCover(!project);
     if (!file) draw(canvas, 6.1, state());
     error(
       project
@@ -855,6 +951,158 @@ const service = (info) =>
       : info.href.includes("spotify")
         ? "Spotify"
         : "YouTube";
+// Who chose the cover: "auto" by name, "own" by the user, "none" removed it,
+// undefined when it came with the file or is still missing.
+let coverBy,
+  coverRun = 0;
+const storedCover = (p) =>
+  p?.art || p?.palette ? { url: p.art || undefined, palette: p.palette } : null;
+function setCover(next, by) {
+  coverRun++;
+  cover = next;
+  coverBy = by;
+  $(".cover").style.backgroundImage = next?.url ? "url(" + next.url + ")" : "";
+  $(".cover").style.backgroundSize = next?.url ? "cover" : "";
+  $(".cover svg").style.visibility = next?.url ? "hidden" : "visible";
+}
+async function fetchCover(image) {
+  const res = await fetch(image, {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) throw Error("That cover could not be loaded.");
+  const found = await swatch(await res.blob());
+  // A black and white cover would drain the whole page of color.
+  return found.grey ? { url: found.url } : found;
+}
+// Fills a missing cover. Keeps the colors a saved or shared song came with.
+async function autoCover(fresh) {
+  if (guest || isDemo || !buffer || (coverBy && coverBy !== "auto")) return;
+  if (cover?.url && coverBy !== "auto") return;
+  const run = ++coverRun,
+    title = ui.title.textContent;
+  try {
+    const best = bestCover(await findCovers(title), title, buffer.duration);
+    if (!best || run !== coverRun) return;
+    const found = await fetchCover(best.image);
+    if (run !== coverRun || title !== ui.title.textContent) return;
+    setCover(
+      fresh ? found : { url: found.url, palette: cover?.palette },
+      "auto",
+    );
+    theme();
+    if (projectID) dirty();
+  } catch {
+    /* The default cover stays. One can be chosen by hand. */
+  }
+}
+let picked,
+  picking = 0;
+const details = (text) => (ui.coverStatus.textContent = text);
+function mark(button, choice) {
+  picked = choice;
+  for (const b of document.querySelectorAll("#coverGrid button, #coverNone"))
+    b.setAttribute("aria-pressed", String(b === button));
+}
+async function searchCovers() {
+  const mine = ++picking,
+    name = ui.songNameInput.value;
+  ui.coverGrid.replaceChildren();
+  if (!coverQuery(name)) return details("Type a song name first.");
+  details("Looking for covers…");
+  try {
+    const found = await findCovers(name);
+    if (mine !== picking) return;
+    details(found.length ? "" : "No covers found. Try “Artist - Song”.");
+    for (const c of found.slice(0, 12)) {
+      const b = document.createElement("button"),
+        img = new Image();
+      b.title = c.artist + " · " + c.album;
+      img.alt = "Cover of " + c.album + " by " + c.artist;
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => b.remove();
+      img.src = c.image;
+      b.append(img);
+      b.setAttribute("aria-pressed", "false");
+      b.onclick = () => {
+        mark(b, () => fetchCover(c.image));
+        details(c.album + " · " + c.artist);
+      };
+      ui.coverGrid.append(b);
+    }
+  } catch (e) {
+    if (mine === picking)
+      details(
+        e.message.startsWith("The cover")
+          ? e.message
+          : "Could not reach the cover search. Try again.",
+      );
+  }
+}
+function openDetails() {
+  if (loading || !buffer) return;
+  audio.pause();
+  mark(null, undefined);
+  ui.songNameInput.value = ui.title.textContent;
+  ui.details.showModal();
+  if (isDemo) {
+    picking++;
+    ui.coverGrid.replaceChildren();
+    details("");
+  } else searchCovers();
+}
+ui.detailsOpen.onclick = ui.coverOpen.onclick = openDetails;
+ui.detailsCancel.onclick = () => ui.details.close();
+ui.details.addEventListener("close", () => picking++);
+ui.coverFind.onclick = searchCovers;
+ui.coverNone.onclick = () => {
+  mark(ui.coverNone, null);
+  details("The cover will be removed.");
+};
+ui.coverUpload.onclick = () => ui.coverFile.click();
+ui.coverFile.onchange = async () => {
+  const file = ui.coverFile.files[0];
+  ui.coverFile.value = "";
+  if (!file) return;
+  try {
+    const own = await swatch(file);
+    mark(null, async () => own);
+    details("Using " + file.name + ".");
+  } catch {
+    details("This image could not be read. Use a JPG or PNG.");
+  }
+};
+ui.songNameInput.onkeydown = (e) => {
+  if (e.key === "Enter") ui.detailsSave.click();
+};
+ui.detailsSave.onclick = async () => {
+  const name = ui.songNameInput.value.replace(/\s+/g, " ").trim(),
+    old = ui.title.textContent;
+  if (!name) return details("Type a song name first.");
+  ui.detailsSave.disabled = true;
+  try {
+    const next = picked ? await picked() : null;
+    if (!ui.details.open) return;
+    if (picked !== undefined) {
+      setCover(next, picked ? "own" : "none");
+      theme();
+    }
+    if (name !== old) {
+      ui.title.textContent = name;
+      if (!trackLink) ui.title.title = name;
+      // A name given in the Album on purpose is kept.
+      if (projectName === old) projectName = name;
+    }
+    ui.details.close();
+    if (name !== old || picked !== undefined) dirty();
+    if (name !== old && picked === undefined) autoCover(true);
+  } catch {
+    details("That cover could not be loaded. Choose another.");
+  } finally {
+    ui.detailsSave.disabled = false;
+  }
+};
 // Hiding only changes how the player looks. It stays loaded and in control.
 let tucked = false;
 function tuck(on) {
@@ -939,9 +1187,10 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     buffer = { duration: p.duration };
     grid = { bpm: project?.bpm ?? 120, origin: project?.origin ?? 0 };
     ui.bpm.value = grid.bpm;
-    cover = project?.palette ? { palette: project.palette } : null;
-    $(".cover").style.backgroundImage = "";
-    $(".cover svg").style.visibility = "visible";
+    setCover(
+      storedCover(project),
+      project?.art === "" ? "none" : project?.artBy,
+    );
     isDemo = false;
     trackLink = info.silent ? null : info;
     ui.title.textContent = project?.title || info.name;
@@ -970,6 +1219,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
         ? "Spotify controls its own speed and volume."
         : "";
     if (guest) return welcome();
+    if (!info.silent) autoCover(!project);
     if (project) return error(restored(project));
     if (!lyrics.trim()) return error("Connected. Now paste the lyrics.");
     try {
@@ -1220,6 +1470,8 @@ async function checkServices() {
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({})),
     );
+  ui.aiWords.closest("label").hidden = ui.aiNote.hidden = !services.feel;
+  feelSoon();
   ui.syncPaste.classList.toggle("hot", !!services.align);
   ui.apply.classList.toggle("hot", !services.align);
   if (!services.align) ui.apply.parentElement.prepend(ui.apply);
@@ -1406,7 +1658,8 @@ async function audioType(blob) {
     tag = (i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
   if (tag(0, "RIFF") && tag(8, "WAVE")) return "audio/wav";
   if (tag(4, "ftyp")) return "audio/mp4";
-  return "audio/mpeg";
+  const mp3 = tag(0, "ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+  return mp3 ? "audio/mpeg" : "";
 }
 ui.applyOffset.onclick = () => {
   endTap();
@@ -1456,6 +1709,8 @@ async function saveProject() {
     link: trackLink,
     origin: grid.origin,
     palette: cover?.palette,
+    art: cover?.url ?? (coverBy === "none" ? "" : undefined),
+    artBy: coverBy,
     hidePlayer: tucked,
     ...(hosted ? { hosted } : {}),
   };
@@ -1588,6 +1843,7 @@ function mode(on) {
   if (!on && guest) {
     guest = false;
     ui.begin.hidden = ui.guestKeep.hidden = true;
+    autoCover();
     document.body.classList.remove("guest");
     window.history.replaceState(null, "", location.pathname + location.search);
   }
@@ -1761,11 +2017,21 @@ function portable() {
       ui.theme.value === "Auto" && cover?.palette ? cover.palette : undefined,
     demo: isDemo,
     hidePlayer: tucked,
+    art: cover?.url,
     link: trackLink?.href,
     // Without the recording, the viewer cannot re-derive estimated words.
     cues: currentBlob && !isDemo && !trackLink ? now.cues : cues,
   };
 }
+// Anyone may share. Each link comes with its own key, kept in this browser.
+async function shareAuth() {
+  if (ownerCode) return { Authorization: "Bearer " + ownerCode };
+  if (hosted?.key) return { Authorization: "Share " + hosted.key };
+  if (services.shares?.each && !hosted) return {};
+  return (await unlock()) ? { Authorization: "Bearer " + ownerCode } : null;
+}
+const shareTerm = () =>
+  (ownerCode || !services.shares?.each ? 90 : services.shares.days) + " days";
 async function sendCard(id) {
   const title = ui.title.textContent.replace(
     /\.(mp3|m4a|wav|aac|flac|ogg|mp4)$/i,
@@ -1780,7 +2046,7 @@ async function sendCard(id) {
     headers: {
       "x-nullverse": "confirm",
       "content-type": "application/json",
-      Authorization: "Bearer " + ownerCode,
+      ...(await shareAuth()),
     },
   });
   return res.ok;
@@ -1804,9 +2070,12 @@ async function openShare(file, download) {
     ui.shareStop.hidden = !hosted;
   };
   const upload = async (audioFile) => {
-    if (!(await unlock())) return null;
-    const box = pack(portable(), audioFile);
-    if (box.size > 24 * 1024 * 1024) throw Error("This song is over 24 MB.");
+    const pass = await shareAuth();
+    if (!pass) return null;
+    const box = pack(portable(), audioFile),
+      most = ownerCode ? 24 : (services.shares?.megabytes ?? 24);
+    if (box.size > most * 1024 * 1024)
+      throw Error("This song is over " + most + " MB.");
     const res = await fetch(
       apiBase + "/api/share" + (hosted ? "/" + hosted.id : ""),
       {
@@ -1817,14 +2086,21 @@ async function openShare(file, download) {
         headers: {
           "x-nullverse": "confirm",
           "content-type": "application/octet-stream",
-          Authorization: "Bearer " + ownerCode,
+          ...pass,
         },
       },
     );
     if (res.status === 401) ownerCode = "";
     const made = await res.json().catch(() => ({}));
     if (!res.ok) throw Error(made.error || "Could not create the link.");
-    hosted = { id: made.id, days: made.days, at: Date.now() };
+    hosted = {
+      id: made.id,
+      days: made.days,
+      at: Date.now(),
+      key: made.key ?? hosted?.key,
+    };
+    if (services.shares && !ownerCode)
+      services.shares.left = Math.max(0, services.shares.left - 1);
     dirty();
     // The song already works. A missing picture should not lose the link.
     const pictured =
@@ -1848,7 +2124,12 @@ async function openShare(file, download) {
       const url = await upload(null);
       say("");
       if (url)
-        show(url, "Anyone with this link can watch it. It works for 90 days.");
+        show(
+          url,
+          "Anyone with this link can watch it. It works for " +
+            hosted.days +
+            " days.",
+        );
     });
   }
   const showLong = async () => {
@@ -1857,7 +2138,7 @@ async function openShare(file, download) {
     show(
       url,
       local
-        ? "No sound in this link. Your song is a file on this device and your server could not be reached to host it. Close this and try again, or use a YouTube or Spotify link."
+        ? "No sound in this link. Your song is a file on this device and the Nullverse server could not be reached to host it. Close this and try again, or use a YouTube or Spotify link."
         : isDemo
           ? "Anyone with this link can watch it, with sound."
           : "Anyone with this link can watch it. The song plays from " +
@@ -1898,7 +2179,9 @@ async function openShare(file, download) {
       ui.title.textContent +
       "” (" +
       megabytes +
-      " MB) is uploaded to your Nullverse server for 90 days. Anyone with the link can play it. Only share songs you are allowed to.";
+      " MB) is uploaded to the Nullverse server for " +
+      shareTerm() +
+      ". Anyone with the link can play it. Only share songs you are allowed to.";
     ui.shareMake.textContent = hosted
       ? "Update shared song"
       : "Upload song and create link";
@@ -1909,7 +2192,7 @@ async function openShare(file, download) {
         say("Uploading…");
         const heavy =
           currentBlob.size > 12 * 1048576 ||
-          (await audioType(currentBlob)) === "audio/wav";
+          ["audio/wav", ""].includes(await audioType(currentBlob));
         const url = await upload(
           heavy
             ? await compact(buffer)
@@ -1921,18 +2204,25 @@ async function openShare(file, download) {
         );
         say("");
         if (url)
-          show(url, "Anyone with this link can watch and listen for 90 days.");
+          show(
+            url,
+            "Anyone with this link can watch and listen for " +
+              hosted.days +
+              " days.",
+          );
       });
   } else if (!local && services.share) {
     ui.shareNote.textContent =
-      "Create a short link with a preview of this song. Anyone with it can watch for 90 days.";
+      "Create a short link with a preview of this song. Anyone with it can watch for " +
+      shareTerm() +
+      ".";
     ui.shareMake.textContent = hosted
       ? "Update short link"
       : "Create short link";
     ui.shareMake.hidden = false;
     ui.shareStop.hidden = !hosted;
     ui.shareMake.onclick = makeShort;
-    ui.shareShort.textContent = "Use the long link, no code needed";
+    ui.shareShort.textContent = "Use the long link instead";
     ui.shareShort.hidden = false;
     ui.shareShort.onclick = showLong;
   } else {
@@ -1940,14 +2230,15 @@ async function openShare(file, download) {
   }
   ui.shareStop.onclick = () =>
     busy(ui.shareStop, async () => {
-      if (!(await unlock())) return;
+      const pass = await shareAuth();
+      if (!pass) return;
       const res = await fetch(apiBase + "/api/share/" + hosted.id, {
         method: "DELETE",
         credentials: "omit",
         redirect: "error",
         headers: {
           "x-nullverse": "confirm",
-          Authorization: "Bearer " + ownerCode,
+          ...pass,
         },
       });
       if (res.status === 401) ownerCode = "";
@@ -2038,7 +2329,7 @@ const showShared = (project) =>
       });
 // Always a new Album entry. The shared original is never changed.
 async function keepShared(project) {
-  const { title, media, demo, link, cues, bpm, origin, palette } = project;
+  const { title, media, demo, link, cues, bpm, origin, palette, art } = project;
   if (!media && !demo && !link)
     throw Error("This link has no sound, so it cannot be added to Album.");
   const look = Object.fromEntries(
@@ -2059,6 +2350,8 @@ async function keepShared(project) {
     origin,
     link,
     palette,
+    art,
+    artBy: art && "own",
     hidePlayer: project.hidePlayer,
     ...look,
   }).catch((e) => {

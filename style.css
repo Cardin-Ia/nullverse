@@ -44,6 +44,7 @@ header strong img {
 }
 #accessCode,
 #sharedLink,
+#songNameInput,
 #keyValue {
   background: #101015;
   border: 1px solid var(--edge);
@@ -1444,4 +1445,95 @@ dialog .actions .hot {
     position: absolute;
     width: auto;
   }
+}
+
+.track .cover {
+  flex: none;
+  margin-left: 0;
+  padding: 0;
+  background-position: center;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.name strong {
+  min-width: 0;
+}
+.track #detailsOpen {
+  flex: none;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: #b7b3c1;
+}
+.track #detailsOpen:hover {
+  color: var(--hot);
+}
+#detailsOpen svg {
+  width: 15px;
+  height: 15px;
+}
+#details label {
+  display: block;
+  margin-bottom: 8px;
+}
+.coverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+.coverHead button,
+.coverMore button {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+#coverGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+#coverGrid button {
+  padding: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: #101015;
+}
+#coverGrid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#coverGrid [aria-pressed="true"],
+#coverNone[aria-pressed="true"] {
+  border-color: var(--hot);
+}
+#coverStatus {
+  min-height: 1.4em;
+  margin: 10px 0;
+}
+.coverMore {
+  display: flex;
+  gap: 8px;
+}
+.fine {
+  font-size: 12px;
+}
+
+.punch {
+  flex-wrap: wrap;
+}
+#aiNote {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.punch label[hidden],
+#aiNote[hidden] {
+  display: none;
 }
