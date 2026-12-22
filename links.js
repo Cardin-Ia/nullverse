@@ -39,3 +39,26 @@ export function resolveLink(raw) {
     return { audio: u.href };
   throw Error(wrong);
 }
+// A Nullverse share link in any of its forms, as the part after #. Null for
+// other links. home: this page, server: the Worker origin or "".
+export function sharedHash(raw, home, server) {
+  let u;
+  try {
+    u = new URL(raw.trim().replace(/^(?!https?:\/\/)/i, "https://"));
+  } catch {
+    return null;
+  }
+  if (u.username || u.password) return null;
+  const page = u.pathname.match(/^\/s\/([\w-]{22})\/?$/);
+  if (server && u.origin === server && page) return "#song=" + page[1];
+  const own = [
+    new URL(home),
+    new URL("https://cardin-ia.github.io/nullverse/"),
+  ];
+  const folder = (v) => v.replace(/(index\.html)?$/, "").replace(/\/$/, "");
+  return own.some(
+    (o) => o.origin === u.origin && folder(o.pathname) === folder(u.pathname),
+  ) && /^#(play=[\w-]{10,200000}|song=[\w-]{22})$/.test(u.hash)
+    ? u.hash
+    : null;
+}

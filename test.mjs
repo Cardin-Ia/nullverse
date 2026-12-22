@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { current } from "./scene.js";
 import { shift, beat, rhythm, demoCues, estimate } from "./timing.js";
-import { resolveLink } from "./links.js";
+import { resolveLink, sharedHash } from "./links.js";
 const cues = demoCues(),
   second = cues[1].t;
 shift(cues, 0, 1, false, 19);
@@ -1014,5 +1014,31 @@ import { DatabaseSync } from "node:sqlite";
       "1.1.1.1",
     ),
   );
+}
+{
+  const home = "http://127.0.0.1:5173/",
+    server = "https://w.example",
+    id = "A_-".repeat(7) + "b",
+    site = "https://cardin-ia.github.io/nullverse/";
+  const at = (raw) => sharedHash(raw, home, server);
+  for (const raw of [
+    server + "/s/" + id,
+    "w.example/s/" + id + "?x=1",
+    site + "#song=" + id,
+    " " + site.slice(0, -1) + "#song=" + id + "\n",
+    home + "#song=" + id,
+  ])
+    assert.equal(at(raw), "#song=" + id, raw);
+  assert.equal(at(site + "#play=abcdefghijkl"), "#play=abcdefghijkl");
+  for (const raw of [
+    "",
+    "https://youtu.be/u6MvE6nypdA",
+    "https://evil.example/s/" + id,
+    "https://evil.example/nullverse/#song=" + id,
+    "https://cardin-ia.github.io/calyx/#song=" + id,
+    site,
+    site + "#song=short",
+  ])
+    assert.equal(at(raw), null, raw);
 }
 console.log("All checks passed");

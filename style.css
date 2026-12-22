@@ -43,6 +43,7 @@ header strong img {
   display: block;
 }
 #accessCode,
+#sharedLink,
 #keyValue {
   background: #101015;
   border: 1px solid var(--edge);
@@ -1389,4 +1390,24 @@ dialog .actions .hot {
   border: 0;
   background: none;
   text-decoration: underline;
+}
+.shared {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.shared label {
+  display: block;
+  margin-bottom: 8px;
+}
+.shared .actions {
+  margin-top: 10px;
+}
+.shared p:empty {
+  display: none;
+}
+#guestKeep {
+  margin-left: auto;
+  margin-right: 8px;
 }

@@ -23,7 +23,7 @@ let currentBlob,
 import { demoCues, beat, estimate, rhythm, shift } from "./timing";
 import { artwork, palettes } from "./colors";
 import { languageAt, paletteAt } from "./looks";
-import { resolveLink } from "./links";
+import { resolveLink, sharedHash } from "./links";
 let job,
   grid,
   cover,
@@ -636,6 +636,10 @@ ui.source.onclose = () => {
   ui.hint.textContent = "";
   if (!loading) linked = null;
 };
+const restored = (project) =>
+  project.id
+    ? "Project restored."
+    : "Shared song opened. Choose Save project to keep your copy.";
 async function load(file, project) {
   if (loading) return;
   if (projectID && saveTimer) await saveProject();
@@ -677,7 +681,7 @@ async function load(file, project) {
     hosted = project?.hosted ?? null;
     trackLink = project?.link ?? (file ? linked : null);
     linked = null;
-    ui.saved.textContent = project ? "Saved" : "";
+    ui.saved.textContent = project?.id ? "Saved" : "";
     buffer = decoded;
     grid = rhythm(buffer);
     isDemo = project?.demo ?? !file;
@@ -744,11 +748,12 @@ async function load(file, project) {
     rows();
     if (project) ui.crash.value = project.crash;
     crashable();
+    if (!cover && project?.palette) cover = { palette: project.palette };
     theme();
     if (!file) draw(canvas, 6.1, state());
     error(
       project
-        ? "Project restored."
+        ? restored(project)
         : file
           ? retained.length
             ? "Web timings retained. Check the recording offset."
@@ -932,7 +937,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
         ? "Spotify controls its own speed and volume."
         : "";
     if (guest) return welcome();
-    if (project) return error("Project restored.");
+    if (project) return error(restored(project));
     if (!lyrics.trim()) return error("Connected. Now paste the lyrics.");
     try {
       const kind = useLyrics(lyrics);
@@ -990,6 +995,11 @@ ui.link.oninput = async () => {
   ui.linkTitle.hidden = true;
   ui.linkTitle.value = "";
   let found;
+  if (sharedIn(ui.link.value)) {
+    ui.hint.textContent =
+      "Nullverse link. It already has its lyrics and timing.";
+    return;
+  }
   try {
     found = resolveLink(ui.link.value);
   } catch {
@@ -1014,6 +1024,21 @@ ui.embed.onclick = async () => {
   const raw = ui.link.value.trim(),
     lyrics = ui.linkLyrics.value;
   if (!raw) return void (ui.hint.textContent = "Paste a song link first.");
+  if (sharedIn(raw)) {
+    ui.embed.disabled = true;
+    await useShared(
+      raw,
+      (text) => (ui.hint.textContent = text),
+      async (project) => {
+        if (raw !== ui.link.value.trim() || !ui.source.open) return;
+        ui.link.value = "";
+        ui.source.close();
+        await showShared(project);
+      },
+    );
+    ui.embed.disabled = false;
+    return;
+  }
   ui.embed.disabled = true;
   ui.hint.textContent = "Checking link…";
   try {
@@ -1397,6 +1422,7 @@ async function saveProject() {
     crash: ui.crash.value,
     link: trackLink,
     origin: grid.origin,
+    palette: cover?.palette,
     ...(hosted ? { hosted } : {}),
   };
   try {
@@ -1507,6 +1533,7 @@ async function listAlbum() {
 }
 ui.library.onclick = async () => {
   audio.pause();
+  ui.sharedStatus.textContent = "";
   ui.album.showModal();
   if (saveTimer) await saveProject();
   await listAlbum();
@@ -1526,7 +1553,7 @@ function mode(on) {
     : "Code-style karaoke";
   if (!on && guest) {
     guest = false;
-    ui.begin.hidden = true;
+    ui.begin.hidden = ui.guestKeep.hidden = true;
     document.body.classList.remove("guest");
     window.history.replaceState(null, "", location.pathname + location.search);
   }
@@ -1915,52 +1942,127 @@ function welcome() {
     audio.play().catch(error);
   };
 }
+async function fetchShared(hash) {
+  const names = (select) => Array.from(select.options, (o) => o.value);
+  const options = {
+    lang: names(ui.lang),
+    syntax: names(ui.syntax),
+    motion: names(ui.motion),
+    effects: names(ui.effects),
+    theme: names(ui.theme),
+    syntaxes: styles,
+    accents,
+  };
+  let project;
+  if (hash.startsWith("#play=")) project = await fromHash(hash, options);
+  else {
+    const id = hash.slice(6);
+    if (!/^[\w-]{22}$/.test(id) || !apiBase)
+      throw Error("This Nullverse link is incomplete or damaged.");
+    const res = await fetch(apiBase + "/api/share/" + id, {
+      credentials: "omit",
+      redirect: "error",
+    });
+    if (!res.ok)
+      throw Error(
+        (await res.json().catch(() => ({}))).error ||
+          "This shared song could not be opened.",
+      );
+    project = await unpack(await res.blob(), options);
+  }
+  const { link, direct } = project;
+  project.link = link ? { href: link, direct, name: project.title } : null;
+  return project;
+}
+const showShared = (project) =>
+  project.media || project.demo
+    ? load(project.media, project)
+    : connect(project.link ?? { silent: true, name: project.title }, {
+        project,
+      });
+// Always a new Album entry. The shared original is never changed.
+async function keepShared(project) {
+  const { title, media, demo, link, cues, bpm, origin, palette } = project;
+  if (!media && !demo && !link)
+    throw Error("This link has no sound, so it cannot be added to Album.");
+  const look = Object.fromEntries(
+    ["lang", "syntax", "motion", "effects", "theme", "glow", "crash"].map(
+      (k) => [k, project[k]],
+    ),
+  );
+  await album("put", {
+    id: crypto.randomUUID(),
+    type: "Project",
+    name: title,
+    title,
+    media: media ?? (demo ? await (await fetch("./gone.mp3")).blob() : null),
+    cues: structuredClone(cues),
+    updated: Date.now(),
+    demo,
+    bpm,
+    origin,
+    link,
+    palette,
+    ...look,
+  }).catch((e) => {
+    throw Error(storageError(e));
+  });
+}
+const sharedIn = (raw) => sharedHash(raw, here, apiBase);
+async function useShared(raw, say, use) {
+  const hash = sharedIn(raw);
+  if (!hash) return say("Paste a Nullverse share link.");
+  ui.sharedOpen.disabled = ui.sharedKeep.disabled = true;
+  say("Opening…");
+  try {
+    await use(await fetchShared(hash));
+  } catch (e) {
+    say(readable(e));
+  } finally {
+    ui.sharedOpen.disabled = ui.sharedKeep.disabled = false;
+  }
+}
+const albumSay = (text) => (ui.sharedStatus.textContent = text);
+ui.sharedOpen.onclick = () =>
+  useShared(ui.sharedLink.value, albumSay, async (project) => {
+    if (!ui.album.open) return;
+    ui.album.close();
+    await showShared(project);
+  });
+ui.sharedKeep.onclick = () =>
+  useShared(ui.sharedLink.value, albumSay, async (project) => {
+    await keepShared(project);
+    ui.sharedLink.value = "";
+    albumSay("Added “" + project.title + "”.");
+    await listAlbum();
+  });
+ui.sharedLink.onkeydown = (e) => {
+  if (e.key === "Enter") ui.sharedOpen.click();
+};
 async function openLink() {
   document.body.classList.add("guest", "karaoke");
   guest = true;
   ui.playingTitle.textContent = "Opening…";
   try {
-    const names = (select) => Array.from(select.options, (o) => o.value);
-    const options = {
-      lang: names(ui.lang),
-      syntax: names(ui.syntax),
-      motion: names(ui.motion),
-      effects: names(ui.effects),
-      theme: names(ui.theme),
-      syntaxes: styles,
-      accents,
+    const project = await fetchShared(location.hash);
+    ui.guestKeep.hidden = !project.media && !project.demo && !project.link;
+    ui.guestKeep.onclick = async () => {
+      ui.guestKeep.disabled = true;
+      ui.guestKeep.textContent = "Adding…";
+      try {
+        await keepShared(project);
+        ui.guestKeep.textContent = "In your Album";
+      } catch (e) {
+        ui.guestKeep.disabled = false;
+        ui.guestKeep.textContent = "Could not add. Try again";
+        error(readable(e));
+      }
     };
-    let project;
-    if (location.hash.startsWith("#play="))
-      project = await fromHash(location.hash, options);
-    else {
-      const id = location.hash.slice(6);
-      if (!/^[\w-]{22}$/.test(id) || !apiBase)
-        throw Error("This Nullverse link is incomplete or damaged.");
-      const res = await fetch(apiBase + "/api/share/" + id, {
-        credentials: "omit",
-        redirect: "error",
-      });
-      if (!res.ok)
-        throw Error(
-          (await res.json().catch(() => ({}))).error ||
-            "This shared song could not be opened.",
-        );
-      project = await unpack(await res.blob(), options);
-    }
-    const { media, link, direct, palette: colors } = project;
-    project.link = link ? { href: link, direct, name: project.title } : null;
-    if (media || project.demo) {
-      await load(media, project);
-      if (colors && !cover) cover = { palette: colors };
-      theme();
-      welcome();
-    } else
-      await connect(project.link ?? { silent: true, name: project.title }, {
-        project,
-      });
+    await showShared(project);
+    if (project.media || project.demo) welcome();
   } catch (e) {
     guest = false;
+    ui.guestKeep.hidden = true;
     document.body.classList.remove("guest", "karaoke");
     window.history.replaceState(null, "", location.pathname + location.search);
     await load();
