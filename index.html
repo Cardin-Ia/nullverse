@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-BrQzu3Js.js"></script>
+<script type="module" crossorigin src="./assets/index-DY-b8Kcd.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-i07z_BUC.css">
+<link rel="stylesheet" crossorigin href="./assets/index-CGY9JG-O.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -114,6 +114,11 @@
           </select></label
         >
       </div>
+      <div class="syntaxPick">
+        <label>Code style<select id="syntax"></select></label
+        ><label>Selected lyric<select id="lineSyntax"></select></label>
+      </div>
+      <code id="sample"></code>
       <label id="crashControl" hidden
         >Crash at cue<select id="crash"></select
       ></label>
@@ -127,12 +132,16 @@
           <option>Smoke</option>
           <option>Embers</option>
           <option>Storm</option>
+          <option>Aurora</option>
+          <option>Snow</option>
+          <option>Fireflies</option>
+          <option>Bokeh</option>
           <option>Off</option></select
         ><button id="wordSync">Word timing</button>
       </div>
       <div class="punch">
-        <label><input id="glow" type="checkbox" checked />Word glow</label
-        ><small>Mark a word with ✦ in Word timing</small>
+        <label><input id="glow" type="checkbox" checked />Word effects</label
+        ><small>Choose accents in Word timing</small>
       </div>
       <div class="heading">
         <strong>Lyrics</strong><small id="count"></small
@@ -200,7 +209,8 @@
     <select id="wordLine" aria-label="Line to time"></select>
     <p>
       Play the line and tap each word as you hear it. Edit seconds for finer
-      control. The first word moves the line start.
+      control. The first word moves the line start. Choose Auto for keyword
+      effects or assign an effect to a word.
     </p>
     <div class="wordTools">
       <button id="listenLine">Replay line</button
