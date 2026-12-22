@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-C86jy0UE.js"></script>
+<script type="module" crossorigin src="./assets/index-g7JJkDmc.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-BCIlAcbG.css">
+<link rel="stylesheet" crossorigin href="./assets/index-BAR3Viw2.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -267,6 +267,36 @@
       />
       <div class="actions">
         <button class="hot" value="unlock">Unlock</button
+        ><button formnovalidate value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="connect">
+    <form method="dialog">
+      <h2>Use AI sync</h2>
+      <button class="hot" id="freeSong" value="free" formnovalidate></button>
+      <p id="freeNone">No free songs left today. More at midnight UTC.</p>
+      <label for="keyValue" id="keyLabel"></label>
+      <input
+        id="keyValue"
+        type="password"
+        autocomplete="off"
+        maxlength="128"
+        required
+      />
+      <p id="keyHelp">
+        Your key goes through the Nullverse server to ElevenLabs. It is not
+        saved and is forgotten when you reload.
+        <a
+          href="https://elevenlabs.io/app/settings/api-keys"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Get a key ↗</a
+        >
+        The site owner can enter the access code here instead.
+      </p>
+      <div class="actions">
+        <button id="keyUse" value="key">Continue</button
         ><button formnovalidate value="cancel">Cancel</button>
       </div>
     </form>
