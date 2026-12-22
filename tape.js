@@ -21,8 +21,10 @@ export function tracking(t) {
     jitter: (noise(frame) - 0.5) * (3 + burst * 25),
   };
 }
-export function tapeOverlay(g, { frame, burst, y, band }) {
+// `amount` lets a nostalgic word borrow a worn-tape look without the full effect.
+export function tapeOverlay(g, { frame, burst, y, band }, amount = 1) {
   g.save();
+  g.globalAlpha = amount;
   g.fillStyle = "#00000038";
   for (let j = 0; j < 1920; j += 7) g.fillRect(0, j, 1080, 2);
   const v = g.createLinearGradient(0, y - band, 0, y + band * 0.25);
@@ -47,10 +49,12 @@ export function tapeOverlay(g, { frame, burst, y, band }) {
           ? 850 + noise(seed) * 230
           : 1890 + noise(seed) * 24;
     if (row < 0 || row + h > 1920) continue;
-    const off = (noise(seed + 179) - 0.5) * (k === 0 ? 24 : 12 + burst * 80);
+    const off =
+      (noise(seed + 179) - 0.5) * (k === 0 ? 24 : 12 + burst * 80) * amount;
+    g.globalAlpha = 1;
     g.drawImage(g.canvas, 0, row, 1080, h, off, row, 1080, h);
   }
-  for (let j = 0; j < 60 + burst * 170; j++) {
+  for (let j = 0; j < (60 + burst * 170) * amount; j++) {
     const seed = frame * 330 + j;
     g.globalAlpha = 0.15 + noise(seed + 17) * 0.5;
     g.fillStyle = j % 4 ? "#deeefc" : "#ed88a3";

@@ -1,4 +1,6 @@
-// Run with Vault bindings. No credentials enter Vite or the source tree.
+// Deploys the Worker and its owner code. Provider keys are optional here. Add
+// them later in the Cloudflare dashboard and this script leaves them alone.
+// No credentials enter Vite or the source tree.
 import {
   mkdtempSync,
   writeFileSync,
@@ -11,12 +13,13 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 const env = process.env;
-const bindings = {
-  ELEVENLABS_API_KEY: env.ELEVENLABS_API_KEY,
-  GEMINI_API_KEY: env.GEMINI_API_KEY || env.GEMENI_API_KEY,
-};
+const bindings = Object.fromEntries(
+  Object.entries({
+    ELEVENLABS_API_KEY: env.ELEVENLABS_API_KEY,
+    GEMINI_API_KEY: env.GEMINI_API_KEY || env.GEMENI_API_KEY,
+  }).filter(([, value]) => value),
+);
 const required = {
-  ...bindings,
   CLOUDFLARE_API_TOKEN: env.CLOUDFLARE_API_TOKEN,
   CLOUDFLARE_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID,
 };
@@ -38,7 +41,7 @@ try {
   writeFileSync(path, JSON.stringify(bindings), { mode: 0o600 });
   const result = spawnSync(
     "node_modules/.bin/wrangler",
-    ["deploy", "--secrets-file", path],
+    ["deploy", "--keep-vars", "--secrets-file", path],
     { stdio: "inherit", env: { ...env, WRANGLER_SEND_METRICS: "false" } },
   );
   if (result.status !== 0) throw Error("Deployment failed");

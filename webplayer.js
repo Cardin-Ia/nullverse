@@ -9,7 +9,7 @@ function sdk(spotify) {
     const script = document.createElement("script");
     const timeout = setTimeout(() => {
       delete libraries[callback];
-      reject(Error("Player timed out. Allow embeds or upload the track."));
+      reject(Error("Player timed out. Allow embeds or add the song file."));
     }, 15000);
     window[callback] = (api) => {
       clearTimeout(timeout);
@@ -18,7 +18,7 @@ function sdk(spotify) {
     script.onerror = () => {
       clearTimeout(timeout);
       delete libraries[callback];
-      reject(Error("Player blocked. Allow embeds or upload the track."));
+      reject(Error("Player blocked. Allow embeds or add the song file."));
     };
     script.src = spotify
       ? "https://open.spotify.com/embed/iframe-api/v1"
@@ -26,7 +26,70 @@ function sdk(spotify) {
     document.head.append(script);
   }));
 }
-export async function webPlayer(info, mount, ready, fail) {
+// A clock without sound, for shared visuals whose song stays private.
+export function silentPlayer(duration) {
+  let at = 0,
+    from = 0,
+    rate = 1,
+    timer;
+  const now = () => performance.now() / 1000;
+  const player = {
+    duration,
+    paused: true,
+    muted: false,
+    volume: 1,
+    get currentTime() {
+      return Math.min(duration, this.paused ? at : at + (now() - from) * rate);
+    },
+    set currentTime(v) {
+      at = v;
+      from = now();
+      if (!this.paused) finish();
+      this.onseeked?.();
+    },
+    get ended() {
+      return this.currentTime >= duration - 0.01;
+    },
+    get playbackRate() {
+      return rate;
+    },
+    set playbackRate(v) {
+      at = this.currentTime;
+      from = now();
+      rate = v;
+      if (!this.paused) finish();
+    },
+    async play() {
+      if (this.ended) at = 0;
+      from = now();
+      this.paused = false;
+      finish();
+      this.onplay?.();
+    },
+    pause() {
+      if (this.paused) return;
+      at = this.currentTime;
+      this.paused = true;
+      clearTimeout(timer);
+      this.onpause?.();
+    },
+    destroy() {
+      this.pause();
+    },
+  };
+  function finish() {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        player.pause();
+        player.onended?.();
+      },
+      ((duration - player.currentTime) / rate) * 1000,
+    );
+  }
+  return player;
+}
+export async function webPlayer(info, mount, ready, fail, primed) {
   if (info.direct) {
     const source = new Audio();
     source.preload = "metadata";
@@ -37,9 +100,7 @@ export async function webPlayer(info, mount, ready, fail) {
       ready(source);
     };
     source.onerror = () =>
-      fail(
-        "The browser cannot play this URL. Choose a direct audio file or upload it.",
-      );
+      fail("The browser cannot play this URL. Choose the song file instead.");
     source.destroy = () => {
       source.pause();
       source.removeAttribute("src");
@@ -92,6 +153,9 @@ export async function webPlayer(info, mount, ready, fail) {
     set muted(v) {
       if (!spotify) v ? controller.mute() : controller.unMute();
     },
+    get volume() {
+      return spotify ? 1 : (controller?.getVolume?.() ?? 100) / 100;
+    },
     set volume(v) {
       if (!spotify) controller.setVolume(v * 100);
     },
@@ -119,9 +183,9 @@ export async function webPlayer(info, mount, ready, fail) {
     }
   }
   setTimeout(() => {
-    if (!started && !destroyed)
+    if (!started && !destroyed && !(spotify && controller))
       fail(
-        "No playback clock yet. Press play in the embed, or upload if the provider blocks playback.",
+        "The player did not answer. Press play inside it, or add the song file.",
       );
   }, 16000);
   if (spotify) {
@@ -134,6 +198,9 @@ export async function webPlayer(info, mount, ready, fail) {
       },
       (c) => {
         controller = c;
+        c.addListener("ready", () => {
+          if (!started && !destroyed) primed?.(player);
+        });
         c.addListener("playback_update", ({ data }) => {
           if (destroyed) return;
           position = data.position / 1000;
@@ -162,7 +229,7 @@ export async function webPlayer(info, mount, ready, fail) {
         onPlaybackRateChange: (e) => player.onrate?.(e.data),
         onError: () =>
           fail(
-            "YouTube blocked playback or the video is unavailable. Try another track or upload audio.",
+            "YouTube blocked playback or the video is unavailable. Try another link or add the song file.",
           ),
       },
     });

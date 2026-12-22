@@ -85,7 +85,9 @@ button,
 a,
 select,
 textarea,
-#link {
+#link,
+#linkTitle,
+#shareURL {
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -159,7 +161,7 @@ dialog {
 .stage small:first-letter {
   color: var(--hot);
 }
-.stage small:last-child {
+.stage small:last-of-type {
   left: auto;
   right: 18px;
 }
@@ -244,7 +246,9 @@ label {
 }
 select,
 textarea,
-#link {
+#link,
+#linkTitle,
+#shareURL {
   display: block;
   width: 100%;
   margin-top: 8px;
@@ -253,8 +257,7 @@ textarea,
   font-size: 20px;
   margin-bottom: 14px;
 }
-.heading button,
-#ai {
+.heading button {
   background: none;
   border: none;
   color: #ccc9d3;
@@ -312,10 +315,6 @@ textarea,
 p {
   line-height: 1.55;
 }
-#ai {
-  color: #ff8096;
-  padding: 0;
-}
 #status:empty {
   display: none;
 }
@@ -332,7 +331,9 @@ dialog::backdrop {
   float: right;
 }
 textarea,
-#link {
+#link,
+#linkTitle,
+#shareURL {
   cursor: text;
   margin-bottom: 12px;
 }
@@ -468,8 +469,7 @@ input {
   width: 80px;
 }
 .adjust button,
-.row button:first-child,
-#ai {
+.row button:first-child {
   color: var(--hot);
 }
 .active {
@@ -486,7 +486,6 @@ input {
     radial-gradient(#ffffff0d 1px, transparent 1px) 0 0/16px 16px,
     #121217;
 }
-#ai,
 #undo {
   display: inline-block;
   padding: 9px;
@@ -496,13 +495,6 @@ input {
 }
 button:disabled {
   opacity: 0.55;
-}
-#player iframe {
-  height: 210px;
-  margin-bottom: 14px;
-}
-#player a {
-  display: inline-block;
 }
 #link {
   font-size: 15px;
@@ -519,9 +511,6 @@ button:disabled {
 }
 .styles label {
   min-width: 0;
-}
-#modelInfo {
-  font-size: 12px;
 }
 #status {
   color: var(--hot);
@@ -610,8 +599,7 @@ article div {
 .offset button,
 #choices button,
 article button,
-#saveVideo,
-#upload {
+#saveVideo {
   font-size: 13px;
   padding: 7px 11px;
 }
@@ -655,8 +643,7 @@ article strong {
 article button:first-child {
   color: var(--hot);
 }
-#saveVideo,
-#upload {
+#saveVideo {
   margin-top: 12px;
 }
 #crashControl {
@@ -836,7 +823,6 @@ body.karaoke {
     font-size: 12px;
   }
 }
-.mix,
 .punch,
 .pick {
   display: flex;
@@ -844,27 +830,6 @@ body.karaoke {
   gap: 10px;
   font-size: 13px;
   color: #c5c2cf;
-}
-.mix {
-  padding: 0 16px 14px;
-  align-self: center;
-  width: min(100%, 720px);
-}
-.mix label {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.mix input {
-  width: 0;
-  flex: 1;
-  min-width: 36px;
-}
-.mix button {
-  min-width: 58px;
-  padding: 6px;
 }
 .pick {
   margin: 10px 0;
@@ -919,14 +884,6 @@ body.karaoke {
   margin: 6px;
   font-size: 12px;
 }
-#service {
-  display: block;
-  margin-top: 8px;
-}
-#jsonOpen {
-  padding: 9px;
-  font-size: 13px;
-}
 #backTap {
   color: var(--hot);
 }
@@ -943,10 +900,6 @@ a {
   }
 }
 @media (max-width: 480px) {
-  .mix {
-    gap: 6px;
-    padding: 0 10px 10px;
-  }
   .actions button {
     padding: 8px;
   }
@@ -1001,5 +954,424 @@ a {
   }
   #wordList input {
     width: 77px;
+  }
+}
+
+/* Playback controls */
+#volumeBox,
+#speedBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+#volumeBox {
+  --level: 100%;
+}
+.transport #mute,
+.transport #speed {
+  height: 36px;
+  min-width: 36px;
+  padding: 0 7px;
+  border-radius: 9px;
+  color: #d9d6e0;
+}
+.transport #mute:hover,
+.transport #speed:hover,
+.transport #speed[aria-expanded="true"] {
+  background: #ffffff12;
+  color: white;
+}
+.transport #mute svg {
+  width: 20px;
+  height: 20px;
+}
+.transport #speed {
+  font: 600 13px "IBM Plex Mono";
+  min-width: 48px;
+}
+.reveal {
+  width: 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  transition:
+    width 0.24s cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 0.16s,
+    visibility 0s 0.24s;
+}
+.open > .reveal {
+  width: 92px;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+#volume {
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  width: 80px;
+  height: 36px;
+  margin: 0 6px;
+  cursor: pointer;
+}
+#volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--hot) var(--level),
+    #ffffff33 var(--level)
+  );
+}
+#volume::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--hot) var(--level),
+    #ffffff33 var(--level)
+  );
+}
+#volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 5px #0008;
+}
+#volume::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+}
+#speedMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 156px;
+  padding: 6px;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  background: #1b1b23f5;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 44px #000b;
+  z-index: 20;
+  animation: rise 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.transport #speedMenu button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 9px;
+  border-radius: 8px;
+  color: #cfccd8;
+  font: 500 13px "IBM Plex Mono";
+  white-space: nowrap;
+}
+.transport #speedMenu button:hover,
+.transport #speedMenu button:focus {
+  background: #ffffff12;
+  color: white;
+  outline: none;
+}
+#speedMenu svg {
+  width: 15px;
+  height: 15px;
+  visibility: hidden;
+}
+.transport #speedMenu [aria-checked="true"] {
+  color: var(--hot);
+}
+#speedMenu [aria-checked="true"] svg {
+  visibility: visible;
+}
+:focus-visible {
+  outline: 2px solid var(--hot);
+  outline-offset: 2px;
+}
+.wave:has(:focus-visible) {
+  outline: 2px solid var(--hot);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* The menu rises out of the player, and the notice sticks inside the panel. */
+.screen {
+  overflow: visible;
+}
+.panel {
+  overflow: clip;
+}
+.modebar {
+  border-radius: 17px 17px 0 0;
+}
+@media (hover: none), (max-width: 540px) {
+  .transport #mute,
+  .transport #speed {
+    height: 44px;
+    min-width: 44px;
+  }
+  .reveal {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 188px;
+    height: 52px;
+    padding: 0 12px;
+    border: 1px solid #ffffff1a;
+    border-radius: 12px;
+    background: #1b1b23f5;
+    box-shadow: 0 16px 44px #000b;
+    z-index: 20;
+    transform: translateY(6px);
+    transition:
+      opacity 0.16s,
+      transform 0.16s,
+      visibility 0s 0.16s;
+  }
+  .open > .reveal {
+    width: 188px;
+    transform: none;
+  }
+  #volume {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+  }
+  #volume::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+  }
+  #volume::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  .transport #speedMenu button {
+    padding: 12px 9px;
+  }
+}
+
+/* Sync lyrics */
+.sync {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #1b1b22;
+}
+.syncHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+#service {
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+#service.on {
+  color: #8fd6a4;
+}
+.syncTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.syncTools > *,
+#cancelAI {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  #ai {
+    flex-basis: 100%;
+  }
+}
+#ai.ready {
+  color: var(--hot);
+}
+#cancelAI {
+  margin-top: 8px;
+}
+.sync .tip {
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+#status {
+  margin: 10px 0 0;
+}
+#status.fresh {
+  position: sticky;
+  top: 8px;
+  z-index: 10;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--hot) 13%, #17171e);
+  box-shadow: 0 8px 26px #0009;
+}
+
+/* Dialogs */
+dialog h2 {
+  margin-top: 0;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 4px 0 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  flex: none;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: #aba9b6;
+}
+.or:before,
+.or:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+#file {
+  width: 100%;
+}
+#hint:empty,
+#shareStatus:empty,
+#pasteHelp:empty {
+  display: none;
+}
+#hint,
+#shareStatus {
+  color: var(--hot);
+}
+dialog .actions {
+  flex-wrap: wrap;
+}
+dialog .actions .hot {
+  flex: 1;
+}
+#shareMake {
+  width: 100%;
+}
+#shareURL {
+  font: 12px "IBM Plex Mono";
+  text-overflow: ellipsis;
+}
+.shareMore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.shareMore button {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+/* Opening a shared link */
+#begin {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  padding: 24px;
+  background: radial-gradient(circle, #050309a6 0, #050309e6 75%);
+  color: white;
+}
+#begin {
+  backdrop-filter: blur(5px);
+}
+#begin:hover {
+  filter: none;
+}
+#begin svg {
+  width: 74px;
+  height: 74px;
+  padding: 23px;
+  border-radius: 50%;
+  background: var(--hot);
+  color: #150810;
+  fill: currentColor;
+  transition: transform 0.2s;
+}
+#begin:hover svg {
+  transform: scale(1.06);
+}
+#begin strong {
+  font-size: 22px;
+  max-width: 20ch;
+  overflow-wrap: anywhere;
+}
+#begin span {
+  color: #c4c0ce;
+  font-size: 14px;
+}
+.guest #begin {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  #begin svg,
+  #speedMenu {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Songs from a web player have no waveform, so the seek bar is a thin line. */
+.screen:has(#dock:not([hidden])) .wave svg {
+  top: 18px;
+  height: 6px;
+  border-radius: 6px;
+}
+/* The lyrics stay larger than the video beside them. YouTube needs 200px. */
+.karaoke .screen #dock iframe {
+  height: 200px;
+}
+.karaoke .screen:has(#dock:not([hidden])) canvas {
+  height: 100%;
+}
+.karaoke #dock p:empty {
+  display: none;
+}
+@media (min-width: 851px) {
+  .karaoke #dock {
+    position: absolute;
+    right: 18px;
+    bottom: 92px;
+    width: 356px;
+    border-radius: 14px;
+    z-index: 6;
   }
 }

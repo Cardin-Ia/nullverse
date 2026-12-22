@@ -12,5 +12,12 @@
       "namespace_id": "48517",
       "simple": { "limit": 6, "period": 60 },
     },
+    {
+      "name": "READS",
+      "namespace_id": "48518",
+      "simple": { "limit": 60, "period": 60 },
+    },
   ],
+  // Created on first deploy. Free plan storage stops at 1 GB, it never bills.
+  "kv_namespaces": [{ "binding": "SHARES" }],
 }

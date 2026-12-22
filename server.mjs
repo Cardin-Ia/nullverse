@@ -3,11 +3,12 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { provider } from "./provider.mjs";
+import { provider, ProviderError } from "./provider.mjs";
 const host = "127.0.0.1:4389";
 const types = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".html": "text/html",
   ".css": "text/css",
   ".js": "text/javascript",
@@ -30,7 +31,7 @@ export function backend(env = process.env, send = fetch) {
     const path = req.url;
     if (
       req.method === "GET" &&
-      /^\/(?:index\.html|gone\.mp3|nullverse\.svg|touch\.png|assets\/[\w.-]+)?$/.test(
+      /^\/(?:index\.html|gone\.mp3|nullverse\.svg|touch\.png|preview\.jpg|assets\/[\w.-]+)?$/.test(
         path,
       )
     ) {
@@ -82,11 +83,10 @@ export function backend(env = process.env, send = fetch) {
       reply(200, await provider(kind, file, text, env, send));
     } catch (e) {
       reply(502, {
-        error: /^(Provider HTTP \d+|No word timestamps returned)$/.test(
-          e.message,
-        )
-          ? e.message
-          : "Provider request failed. Check connection and server configuration.",
+        error:
+          e instanceof ProviderError
+            ? e.message
+            : "Provider request failed. Check connection and server configuration.",
       });
     } finally {
       busy = false;

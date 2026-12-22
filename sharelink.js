@@ -1,0 +1,187 @@
+// A project folded into a link. Lyrics, timing and look travel in the address
+// itself. Browsers never send the part after # to a server.
+import { resolveLink } from "./links.js";
+const cs = (t) => Math.round(t * 100);
+async function pipe(data, stream) {
+  return new Uint8Array(
+    await new Response(
+      new Blob([data]).stream().pipeThrough(stream),
+    ).arrayBuffer(),
+  );
+}
+const looks = ["lang", "syntax", "motion", "effects", "theme"];
+
+export function fold(p, precise = false) {
+  return {
+    v: 1,
+    n: p.title.slice(0, 200),
+    d: cs(p.duration),
+    b: [p.bpm, cs(p.origin)],
+    s: looks.map((k) => p[k]),
+    g: p.glow ? 1 : 0,
+    x: +p.crash,
+    ...(p.palette ? { p: p.palette } : {}),
+    ...(p.link ? { l: p.link } : {}),
+    ...(p.demo ? { m: 1 } : {}),
+    c: p.cues.map((q) => {
+      const o = [cs(q.t), q.text];
+      // Durations and gaps in hundredths, so numbers stay short.
+      let at = cs(q.t);
+      o.push(
+        q.words
+          ? q.words.flatMap((w) => {
+              const start = cs(w.start),
+                pair = [start - at, cs(w.end) - start];
+              at = start;
+              return pair;
+            })
+          : 0,
+      );
+      const extra = {};
+      if (q.syntax) extra.s = q.syntax;
+      if (q.accents && Object.keys(q.accents).length) extra.a = q.accents;
+      if (precise && q.words?.some((w) => w.letters))
+        extra.l = q.words.map((w) => w.letters?.map((v) => +v.toFixed(3)) ?? 0);
+      if (Object.keys(extra).length) o.push(extra);
+      return o;
+    }),
+  };
+}
+const number = (v, low, high) => {
+  if (typeof v !== "number" || !(v >= low && v <= high)) throw Error("range");
+  return v;
+};
+const text = (v, max) => {
+  if (typeof v !== "string") throw Error("text");
+  return v.slice(0, max);
+};
+// Links come from strangers. Rebuild every field instead of trusting it.
+export function unfold(o, options) {
+  try {
+    if (o?.v !== 1 || !Array.isArray(o.c) || !o.c.length || o.c.length > 1500)
+      throw Error("shape");
+    const duration = number(o.d / 100, 0.1, 36000);
+    const out = {
+      title: text(o.n, 200),
+      duration,
+      bpm: number(o.b[0], 30, 300),
+      origin: number(o.b[1] / 100, -60, 60),
+      glow: !!o.g,
+      demo: !!o.m,
+      crash: String(number(o.x, 0, 1500)),
+    };
+    looks.forEach((k, i) => {
+      out[k] = options[k].includes(o.s[i]) ? o.s[i] : options[k][0];
+    });
+    if (
+      Array.isArray(o.p) &&
+      o.p.length === 4 &&
+      o.p.every((c) => /^#[0-9a-f]{6}$/i.test(c))
+    )
+      out.palette = o.p;
+    if (o.l) {
+      const link = resolveLink(text(o.l, 2000));
+      out.link = link.href ?? link.audio;
+      out.direct = !!link.audio;
+    }
+    let last = -1;
+    out.cues = o.c.map(([t, words, times, extra]) => {
+      const q = { t: number(t / 100, 0, duration), text: text(words, 600) };
+      if (q.t < last) throw Error("order");
+      last = q.t;
+      const count = q.text.match(/\S+/gu)?.length ?? 0;
+      if (Array.isArray(times) && times.length === count * 2 && count) {
+        let at = t;
+        q.words = Array.from({ length: count }, (_, i) => {
+          at += number(times[i * 2], -5, 360000);
+          return {
+            start: at / 100,
+            end: (at + number(times[i * 2 + 1], 0, 360000)) / 100,
+          };
+        });
+      }
+      if (options.syntaxes.includes(extra?.s)) q.syntax = extra.s;
+      for (const [i, a] of Object.entries(extra?.a ?? {}))
+        if (/^\d{1,3}$/.test(i) && options.accents.includes(a))
+          (q.accents ??= {})[i] = a;
+      if (q.words && Array.isArray(extra?.l))
+        q.words.forEach((w, i) => {
+          const l = extra.l[i];
+          if (
+            Array.isArray(l) &&
+            l.length < 60 &&
+            l.every((v) => typeof v === "number" && v >= 0 && v <= 1)
+          )
+            w.letters = l;
+        });
+      return q;
+    });
+    return out;
+  } catch {
+    throw Error("This Nullverse link is incomplete or damaged.");
+  }
+}
+
+export async function toHash(project) {
+  const bytes = await pipe(
+    JSON.stringify(fold(project)),
+    new CompressionStream("deflate-raw"),
+  );
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return (
+    "#play=" +
+    btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+  );
+}
+export async function fromHash(hash, options) {
+  const code = hash.slice(6);
+  if (!/^[\w-]{10,200000}$/.test(code))
+    throw Error("This Nullverse link is incomplete or damaged.");
+  let data;
+  try {
+    const raw = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
+    data = JSON.parse(
+      new TextDecoder().decode(
+        await pipe(
+          Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+          new DecompressionStream("deflate-raw"),
+        ),
+      ),
+    );
+  } catch {
+    throw Error("This Nullverse link is incomplete or damaged.");
+  }
+  return unfold(data, options);
+}
+
+// Hosted shares: a length, the folded project, then the recording as is.
+export function pack(project, audio) {
+  const head = new TextEncoder().encode(
+    JSON.stringify({
+      ...fold(project, true),
+      ...(audio ? { t: audio.type } : {}),
+    }),
+  );
+  const size = new Uint8Array(4);
+  new DataView(size.buffer).setUint32(0, head.length);
+  return new Blob([size, head, ...(audio ? [audio] : [])], {
+    type: "application/octet-stream",
+  });
+}
+export async function unpack(blob, options) {
+  const head = await blob.slice(0, 4).arrayBuffer();
+  const n = head.byteLength === 4 ? new DataView(head).getUint32(0) : 0;
+  if (!n || n > 3e6 || 4 + n > blob.size)
+    throw Error("This Nullverse link is incomplete or damaged.");
+  const data = JSON.parse(await blob.slice(4, 4 + n).text());
+  const project = unfold(data, options);
+  if (blob.size > 4 + n)
+    project.media = blob.slice(
+      4 + n,
+      blob.size,
+      /^audio\/[\w.+-]{1,30}$/.test(data.t) ? data.t : "audio/mpeg",
+    );
+  return project;
+}

@@ -1,17 +1,12 @@
 import { expression } from "./syntax.js";
 export { expression } from "./syntax.js";
-import { events, emotionLayer } from "./emotions.js";
+import { events, emotionLayer, mood, grade, inkWord } from "./emotions.js";
 import { tracking, tapeOverlay } from "./tape.js";
-import { lightField } from "./atmosphere.js";
-import { atmosphere } from "./atmosphere.js";
-const clamp = (x) => Math.min(1, Math.max(0, x));
+import { atmosphere, foreground } from "./atmosphere.js";
+import { clamp, ease, mix, hash, tint } from "./glyphs.js";
 export function current(cues, t) {
   return cues.findLastIndex((q) => q.t <= t);
 }
-const ease = (x) => {
-  x = clamp(x);
-  return x * x * (3 - 2 * x);
-};
 function crashPanel(g, dt) {
   const pulse = 1 - ease((dt - 0.56) / 0.26);
   g.save();
@@ -36,6 +31,15 @@ function crashPanel(g, dt) {
   g.fillRect(56, 240, 800 * ease(dt / 0.7), 9);
   g.restore();
 }
+// Sung timing covers letters and digits. Code punctuation rides along.
+function spread(letters, chars) {
+  let k = -1;
+  const out = chars.map((ch) => {
+    if (/[\p{L}\p{N}]/u.test(ch)) k++;
+    return letters[Math.max(0, k)];
+  });
+  return k === letters.length - 1 && letters[0] === 0 ? out : null;
+}
 export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
   const tokens = expression(q.text, lang, q.syntax || syntax, index);
   const parts = [];
@@ -53,11 +57,12 @@ export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
     const progress = clamp(elapsed / (span * 0.78));
     const chars = Array.from(value);
     let distance = 1 + chars.length * progress;
-    if (w.letters?.length === chars.length) {
+    const letters = w.letters && spread(w.letters, chars);
+    if (letters) {
       const phase = elapsed / span;
-      const k = w.letters.findLastIndex((at) => at <= phase);
-      const a = w.letters[k],
-        b = w.letters[k + 1] ?? 1;
+      const k = letters.findLastIndex((at) => at <= phase);
+      const a = letters[k],
+        b = letters[k + 1] ?? 1;
       distance = 1 + k + clamp((phase - a) / Math.max(0.001, b - a));
     }
     const count = Math.min(chars.length, Math.floor(distance));
@@ -67,12 +72,20 @@ export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
   }
   return { parts, position, wi, elapsed };
 }
-const mix = (a, b, f) => a + (b - a) * f;
+// When the shared plane starts traveling to the next baseline.
+function travel(cues, i, end, beat) {
+  const q = cues[i],
+    lastStart = q.words?.at(-1)?.start ?? q.t;
+  return Math.max(
+    0.001,
+    Math.min(0.52, beat * 0.76, (end - q.t) * 0.38, (end - lastStart) * 0.56),
+  );
+}
 function camera(q, t, end, lang, syntax, index) {
   const frame = typed(q, t, end, lang, syntax, index);
   return { ...frame, x: Math.min(-356, 255 - 78 * frame.position) };
 }
-function ink(g, parts, x, y, palette, split) {
+function ink(g, parts, x, y, colors, split) {
   for (const [role, s] of parts) {
     if (!s) continue;
     if (split > 0.5) {
@@ -84,7 +97,7 @@ function ink(g, parts, x, y, palette, split) {
       g.fillText(s, x + split, y + 2);
       g.restore();
     }
-    g.fillStyle = role === 3 ? "#fff2e9" : palette[role];
+    g.fillStyle = colors[role];
     g.fillText(s, x, y);
     x += Array.from(s).length * 78;
   }
@@ -144,16 +157,20 @@ export function draw(
     prism = effects === "Prism",
     tape = effects === "Tape";
   const pulses = fx && emphasis ? events(cues, i, t) : [];
-  const power = pulses.length ? Math.exp(-pulses[0].age * 4.6) : 0;
-  const vcr = tape ? tracking(t) : null;
-  const split = prism ? 4 + power * 9 : tape ? 2.6 + vcr.burst * 9 : 0;
-  const flare = fx ? Math.min(1, hit + tension * 0.7 + power * 0.95) : 0;
-  // Move through a shared text plane. The next baseline arrives at the vocal onset.
-  const lastStart = q.words?.at(-1)?.start ?? q.t;
-  const window = Math.max(
-    0.001,
-    Math.min(0.52, beat * 0.76, (end - q.t) * 0.38, (end - lastStart) * 0.56),
+  const feel = mood(pulses);
+  if (quiet) feel.kick = feel.shake = feel.pull = 0;
+  const power = Math.min(1, feel.kick);
+  const vcr = tape || feel.tape > 0.02 ? tracking(t) : null;
+  const wear = tape ? 1 : feel.tape * 0.55;
+  const split =
+    feel.split +
+    (prism ? 4 + power * 9 : tape ? 2.6 + vcr.burst * 9 : wear * 2.2);
+  const flare = fx ? Math.min(1, hit + tension * 0.7 + power * 0.6) : 0;
+  const colors = [...palette.slice(0, 3), "#fff2e9"].map((c) =>
+    pulses.length ? grade(c, feel) : c,
   );
+  // Move through a shared text plane. The next baseline arrives at the vocal onset.
+  const window = travel(cues, i, end, beat);
   const slide = next ? ease(1 - (end - t) / window) : 0;
   const arc = Math.sin(slide * Math.PI);
   const x = mix(frame.x, -356, slide);
@@ -173,32 +190,90 @@ export function draw(
     0.12 * tension -
     arc * (quiet ? 0.08 : 0.27) -
     (i === cues.length - 1 ? 0.12 * ease(age / 1.5) : 0);
+  const step = 238;
+  const scale = zoom * (1 + 0.052 * feel.kick) * (1 - 0.15 * feel.pull);
+  const angle = tilt + 0.055 * arc + feel.shake * 0.021 * Math.sin(t * 47);
+  const px =
+    540 +
+    Math.sin(t * 139) * tension * 11 +
+    (vcr?.jitter ?? 0) * wear +
+    feel.shake * 26 * Math.sin(t * 61 + 1);
+  const py = 940 + feel.shake * 20 * Math.sin(t * 53);
   const bg = g.createLinearGradient(0, 0, 800, 1920);
-  bg.addColorStop(0, palette[3]);
-  bg.addColorStop(0.55, "#100c12");
-  bg.addColorStop(1, "#040509");
+  // The room takes on the feeling too, far below the brightness of the type.
+  const room = (c) => {
+    c = tint(c, "#06131f", feel.cold * 0.6);
+    c = tint(c, "#2b0710", feel.red * 0.75);
+    c = tint(c, "#2a1016", feel.rose * 0.45);
+    c = tint(c, "#2c2118", feel.faded * 0.65);
+    c = tint(c, "#24160d", feel.warm * 0.5);
+    return tint(c, "#020306", feel.hush * 0.85);
+  };
+  bg.addColorStop(0, room(palette[3]));
+  bg.addColorStop(0.55, room("#100c12"));
+  bg.addColorStop(1, room("#040509"));
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1920);
-  atmosphere(g, t, effects, power, pulses[0]?.effect);
-  g.save();
-  lightField(g, t, effects);
-  for (const pulse of pulses) emotionLayer(g, pulse);
+  atmosphere(g, t, effects, palette, feel.hush);
+  for (const pulse of pulses) {
+    // Matter leaves from where the word was sung. Once the line moves on, the
+    // anchor stays in the room instead of racing off with the text plane.
+    const k = pulse.line,
+      line = cues[k],
+      until = cues[k + 1]?.t ?? duration;
+    const parts = expression(line.text, lang, line.syntax || syntax, k);
+    const still = Math.min(
+      t,
+      until - (cues[k + 1] ? travel(cues, k, until, beat) : 0),
+    );
+    const at0 =
+      camera(line, Math.max(line.t, still), until, lang, syntax, k).x +
+      parts
+        .slice(0, pulse.word)
+        .reduce((n, p) => n + Array.from(p.lead + p.value + p.tail).length, 0) *
+        78;
+    const token = parts[pulse.word];
+    const span = Array.from(token.lead + token.value + token.tail).length * 78;
+    const rise = (i - k + slide) * step * 0.55;
+    const place = (x) => px + x * scale * Math.cos(angle);
+    const mid = at0 + span / 2;
+    emotionLayer(
+      g,
+      pulse,
+      {
+        x: place(mid),
+        y: py + mid * scale * Math.sin(angle) - rise,
+        left: place(at0),
+        right: place(at0 + span),
+        text: line.text.match(/\S+/gu)?.[pulse.word] ?? "",
+      },
+      palette,
+    );
+  }
   if (pulses.length) {
+    const shield = Math.max(...pulses.map((e) => e.env * e.strength));
     const mask = g.createLinearGradient(0, 750, 0, 1130);
     mask.addColorStop(0, "#09081000");
     mask.addColorStop(0.5, "#0908107a");
     mask.addColorStop(1, "#09081000");
+    g.save();
+    g.globalAlpha = Math.min(1, shield * 1.4);
     g.fillStyle = mask;
     g.fillRect(0, 750, 1080, 380);
+    g.restore();
   }
-  g.translate(540 + Math.sin(t * 139) * tension * 11 + (vcr?.jitter ?? 0), 940);
-  g.rotate(tilt + 0.055 * arc);
-  const impact = quiet ? 1 : 1 + 0.052 * power;
-  g.scale(zoom * impact, zoom * impact);
-  const step = 238;
+  g.save();
+  g.translate(px, py);
+  g.rotate(angle);
+  g.scale(scale, scale);
   const glow = g.createLinearGradient(-900, 0, 900, 0);
   glow.addColorStop(0, "#ff431900");
-  glow.addColorStop(0.55, "rgba(255,67,22," + (0.1 + flare * 0.45) + ")");
+  glow.addColorStop(
+    0.55,
+    "rgba(255,67,22," +
+      (0.1 + flare * 0.45) * (1 - 0.8 * Math.max(feel.hush, feel.cold)) +
+      ")",
+  );
   glow.addColorStop(1, "#ff990000");
   g.fillStyle = glow;
   g.fillRect(-1000, -88, 2000, 176);
@@ -231,7 +306,7 @@ export function draw(
       b.scale(0.2, 0.2);
       b.font = g.font;
       b.textBaseline = "middle";
-      ink(b, parts, x + 1000, 110, palette, 0);
+      ink(b, parts, x + 1000, 110, colors, 0);
       b.restore();
       g.save();
       g.globalAlpha = ease(depth) / (1 + 1.8 * depth);
@@ -241,28 +316,28 @@ export function draw(
     if (k === i) {
       g.save();
       g.globalAlpha = 1 - ease(depth);
-      if (power > 0.05) {
-        const tail = parts.slice(-3),
-          before = parts.slice(0, -3);
-        const edge = ink(g, before, x, y, palette, 0);
-        g.shadowColor =
-          pulses[0]?.effect === "Blood"
-            ? "#ff0929"
-            : pulses[0]?.effect === "Tears" ||
-                effects === "Storm" ||
-                effects === "Rain"
-              ? "#90cfff"
-              : "#ff922b";
-        g.shadowBlur = power * 48;
-        cursor = ink(g, tail, edge, y, palette, split);
-      } else cursor = ink(g, parts, x, y, palette, split);
+      // A frightened line loses signal for a few frames at a time.
+      if (feel.flicker > 0.02) {
+        const f = Math.floor(t * 12);
+        g.globalAlpha *=
+          1 - feel.flicker * (hash(f * 97 + 5) < 0.16 ? 0.5 : 0.14 * hash(f));
+      }
+      if (feel.hush) g.globalAlpha *= 1 - 0.28 * feel.hush;
+      cursor = x;
+      for (let j = 0; j < parts.length; j += 3) {
+        const word = parts.slice(j, j + 3),
+          e = pulses.find((e) => e.line === i && e.word === j / 3);
+        cursor = e
+          ? inkWord(g, word, cursor, y, colors, e, split)
+          : ink(g, word, cursor, y, colors, split);
+      }
       g.restore();
     }
     if (k === i) {
       g.save();
       const cx = mix(cursor + 6 - (x - frame.x), -350, slide);
       g.shadowColor = "#ff3616";
-      g.shadowBlur = fx ? 48 + flare * 54 : 0;
+      g.shadowBlur = fx ? (48 + flare * 54) * (1 - 0.6 * feel.hush) : 0;
       g.fillStyle = "#ff352b";
       g.globalAlpha = 0.9 + 0.1 * Math.cos(t * 11);
       g.fillRect(cx, -74, 43, 148);
@@ -274,20 +349,40 @@ export function draw(
     }
   }
   g.restore();
+  foreground(g, t, effects, palette, feel.hush);
+  if (feel.flicker > 0.02) {
+    // Displaced scan strips. Narrow, brief and never across the whole frame.
+    const f = Math.floor(t * 12);
+    for (let j = 0; j < 5; j++) {
+      const r = (k) => hash(f * 131 + j * 17 + k);
+      if (r(1) > feel.flicker * 0.55) continue;
+      const h = 6 + r(2) * 46,
+        y = 640 + r(3) * 560;
+      g.drawImage(g.canvas, 0, y, 1080, h, (r(4) - 0.5) * 70, y, 1080, h);
+    }
+  }
   if (fx) {
     g.save();
     g.scale(2, 2);
     g.translate(-Math.floor(t * 24) % 180, (-Math.floor(t * 24) * 37) % 180);
-    g.globalAlpha = tape ? 0.093 : 0.035;
+    g.globalAlpha = mix(0.035, 0.093, wear);
     g.fillStyle = g.createPattern(grain(), "repeat");
     g.fillRect(0, 0, 740, 1160);
     g.restore();
-    if (vcr) tapeOverlay(g, vcr);
-    const shade = g.createRadialGradient(540, 940, 340, 540, 940, 1090);
+    if (vcr) tapeOverlay(g, vcr, wear);
+    const shade = g.createRadialGradient(
+      540,
+      940,
+      340 - 120 * feel.hush,
+      540,
+      940,
+      1090 - 260 * feel.hush,
+    );
     shade.addColorStop(0, "#00000000");
-    shade.addColorStop(1, "#000000a8");
+    shade.addColorStop(1, "rgba(0,0,0," + (0.66 + 0.26 * feel.hush) + ")");
     g.fillStyle = shade;
     g.fillRect(0, 0, 1080, 1920);
   }
+  g.globalAlpha = 1;
   if (fault && dt >= 0 && dt < 0.82) crashPanel(g, dt);
 }

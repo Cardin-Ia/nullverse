@@ -1,8 +1,12 @@
-import { provider } from "./provider.mjs";
-import { timingSafeEqual } from "node:crypto";
+import { provider, ProviderError, audioTypes } from "./provider.mjs";
+import { timingSafeEqual, createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 const origin = "https://cardin-ia.github.io";
 const size = 14 * 1024 * 1024;
+// Workers KV holds values up to 25 MiB. Shared songs expire on their own.
+const shareSize = 24 * 1024 * 1024,
+  shareDays = 90;
+const digest = (s) => createHash("sha256").update(s).digest();
 export async function handle(request, env, send = fetch) {
   const url = new URL(request.url);
   const allowed = request.headers.get("origin") === origin;
@@ -14,7 +18,7 @@ export async function handle(request, env, send = fetch) {
   if (allowed)
     Object.assign(headers, {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers":
         "Authorization, Content-Type, X-Nullverse",
       "Access-Control-Max-Age": "600",
@@ -23,23 +27,80 @@ export async function handle(request, env, send = fetch) {
   if (!allowed) return reply(403, { error: "Origin denied." });
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
-  const kind = url.pathname.slice(5);
-  if (!/^\/api\/(align|transcribe|status)$/.test(url.pathname) || url.search)
-    return reply(404, {});
+  const route = url.pathname.match(
+    /^\/api\/(align|transcribe|status|share)(?:\/([\w-]{22}))?$/,
+  );
+  const [, kind, id] = route ?? [];
+  if (!route || url.search || (id && kind !== "share")) return reply(404, {});
   const configured = !!env.ACCESS_CODE && env.ACCESS_CODE.length >= 32;
   const available = {
     align: configured && !!env.ELEVENLABS_API_KEY,
     transcribe: configured && !!(env.GEMINI_API_KEY || env.GEMENI_API_KEY),
+    share: configured && !!env.SHARES,
   };
-  if (kind === "status" && request.method === "GET")
-    return reply(200, available);
-  if (request.method !== "POST" || kind === "status") return reply(405, {});
+  const visitor = request.headers.get("cf-connecting-ip") || "unknown";
+  const limited = async (key, bucket = env.REQUESTS) =>
+    bucket && !(await bucket.limit({ key })).success;
+  const slow = () =>
+    reply(429, { error: "Too many attempts. Please wait a minute." });
+  if (kind === "status")
+    return request.method === "GET" ? reply(200, available) : reply(405, {});
   if (!available[kind]) return reply(503, { error: "Connection unavailable." });
-  const expected = Buffer.from("Bearer " + env.ACCESS_CODE);
-  const actual = Buffer.from(request.headers.get("Authorization") || "");
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
-    return reply(401, { error: "Invalid Nullverse access code." });
+
+  // Anyone holding a link may open it. The address is a 128-bit random name.
+  if (kind === "share" && request.method === "GET" && id) {
+    if (await limited("open:" + visitor, env.READS)) return slow();
+    const body = await env.SHARES.get(id, "stream");
+    if (!body)
+      return reply(404, {
+        error: "This shared song has expired or was removed.",
+      });
+    return new Response(body, {
+      headers: { ...headers, "Content-Type": "application/octet-stream" },
+    });
+  }
+  if (
+    request.method !== "POST" &&
+    !(kind === "share" && request.method === "DELETE" && id)
+  )
+    return reply(405, {});
+
+  const presented = digest(request.headers.get("Authorization") || "");
+  if (!timingSafeEqual(presented, digest("Bearer " + env.ACCESS_CODE)))
+    return (await limited("denied:" + visitor))
+      ? slow()
+      : reply(401, { error: "Invalid Nullverse access code." });
   if (request.headers.get("x-nullverse") !== "confirm") return reply(403, {});
+
+  if (kind === "share") {
+    if (await limited("share")) return slow();
+    if (request.method === "DELETE") {
+      await env.SHARES.delete(id);
+      return reply(200, { removed: true });
+    }
+    const length = Number(request.headers.get("content-length"));
+    if (!length || length > shareSize)
+      return reply(413, { error: "Share a song up to 24 MB." });
+    if (request.headers.get("content-type") !== "application/octet-stream")
+      return reply(415, {});
+    const name =
+      id ??
+      Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
+        "base64url",
+      );
+    try {
+      await env.SHARES.put(name, request.body, {
+        expirationTtl: shareDays * 86400,
+      });
+    } catch {
+      return reply(507, {
+        error:
+          "Free storage is full for now. Remove a shared song or try tomorrow.",
+      });
+    }
+    return reply(200, { id: name, days: shareDays });
+  }
+
   const length = Number(request.headers.get("content-length"));
   if (!length || length > size + 128 * 1024)
     return reply(413, { error: "Send an audio file up to 14 MB." });
@@ -47,9 +108,7 @@ export async function handle(request, env, send = fetch) {
     !/^multipart\/form-data;/i.test(request.headers.get("content-type") || "")
   )
     return reply(415, {});
-  const { success } = await env.REQUESTS.limit({ key: "owner" });
-  if (!success)
-    return reply(429, { error: "Too many attempts. Please wait a minute." });
+  if (await limited("owner")) return slow();
   let form;
   try {
     form = await request.formData();
@@ -62,7 +121,7 @@ export async function handle(request, env, send = fetch) {
     !(audio instanceof File) ||
     !audio.size ||
     audio.size > size ||
-    !/^audio\/(mpeg|mp3|mp4|m4a|x-m4a|wav|wave|x-wav)$/i.test(audio.type)
+    !(audio.type.toLowerCase() in audioTypes)
   )
     return reply(400, { error: "Upload MP3, M4A or WAV audio." });
   if (
@@ -78,9 +137,12 @@ export async function handle(request, env, send = fetch) {
     return reply(200, data);
   } catch (e) {
     return reply(502, {
-      error: /^Provider HTTP \d+$/.test(e.message)
-        ? e.message
-        : "Could not retrieve timed words. Check the provider and try again.",
+      error:
+        e instanceof ProviderError
+          ? e.message
+          : e?.name === "TimeoutError"
+            ? "The provider took longer than three minutes. Try again."
+            : "Could not retrieve timed words. Try again.",
     });
   }
 }

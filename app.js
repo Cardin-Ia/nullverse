@@ -1,7 +1,11 @@
-import { accents, accentFor } from "./emotions.js";
+import { accents, accentFor, feelings } from "./emotions.js";
 import { styles, expression, resolveStyle } from "./syntax.js";
-import { webPlayer } from "./webplayer.js";
+import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
+import { fit, sung, loudness } from "./vocalfit";
+import { parseLRC, isLabel, findTiming, songName } from "./autotime";
+import { toHash, fromHash, pack, unpack } from "./sharelink";
+import { playbackControls } from "./controls";
 import { album, storageError, shareFile } from "./album";
 let currentBlob,
   projectID,
@@ -10,6 +14,9 @@ let currentBlob,
   trackLink,
   replayEnd,
   saveTimer,
+  hosted = null,
+  pending = null,
+  guest = false,
   loading = false,
   version = 0;
 import { demoCues, beat, estimate, rhythm, shift } from "./timing";
@@ -40,19 +47,26 @@ import {
   createElement,
   Play,
   Pause,
-  Volume2,
-  VolumeX,
   Clipboard,
   ArrowUpFromLine,
   Plus,
   AudioLines,
   Repeat2,
+  Share2,
   X,
 } from "lucide";
 import { draw, current } from "./scene";
-import { encode } from "./encode";
+import { encode, compact } from "./encode";
 createIcons({
-  icons: { Clipboard, ArrowUpFromLine, Plus, AudioLines, Repeat2 },
+  icons: {
+    Clipboard,
+    ArrowUpFromLine,
+    Plus,
+    AudioLines,
+    Repeat2,
+    Share2,
+    Play,
+  },
 });
 const $ = (s) => document.querySelector(s),
   ui = Object.fromEntries(
@@ -192,6 +206,8 @@ ui.syntax.onchange =
     };
 ui.play.onclick = () => {
   replayEnd = null;
+  // Spotify reports its length only once playback starts.
+  if (pending) return void pending.play().catch(error);
   audio.paused ? audio.play().catch(error) : audio.pause();
 };
 audio.onplay = () => {
@@ -203,29 +219,32 @@ audio.onpause = () => {
   paint();
 };
 audio.onpause();
-function volume() {
-  ui.mute.replaceChildren(createElement(audio.muted ? VolumeX : Volume2));
-}
-volume();
-ui.volume.oninput = () => {
-  audio.volume = +ui.volume.value;
-  audio.muted = false;
-  volume();
-};
-ui.speed.oninput = () => {
-  audio.playbackRate = +ui.speed.value;
-  ui.normal.textContent = ui.speed.value + "×";
-};
-ui.normal.onclick = () => {
-  ui.speed.value = 1;
-  ui.speed.oninput();
-};
-ui.mute.onclick = () => {
-  audio.muted = !audio.muted;
-  volume();
-};
+const monitor = playbackControls(
+  {
+    box: ui.volumeBox,
+    mute: ui.mute,
+    slider: ui.volume,
+    rate: ui.speed,
+    menu: ui.speedMenu,
+  },
+  () => audio,
+);
+let noticeTimer;
 function error(e) {
   ui.status.textContent = e.message || String(e);
+  // Stays in view while scrolling, then settles under Sync lyrics.
+  ui.status.classList.add("fresh");
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => ui.status.classList.remove("fresh"), 9000);
+}
+function syncTools() {
+  const words = cues.some((q) => q.text.trim());
+  ui.choices.hidden = isDemo || words;
+  ui.ai.hidden = !ui.choices.hidden;
+  ui.ai.textContent = words
+    ? "Align with ElevenLabs"
+    : "Transcribe with Gemini";
+  ui.ai.classList.toggle("ready", !!services[words ? "align" : "transcribe"]);
 }
 function rows() {
   dirty();
@@ -240,11 +259,8 @@ function rows() {
   );
   ui.crash.value =
     selected && +selected < cues.length ? selected : String(cues.length - 1);
-  ui.choices.hidden = isDemo || cues.some((c) => c.text.trim());
+  syncTools();
   revision++;
-  ui.ai.textContent = cues.some((q) => q.text.trim())
-    ? "Align with ElevenLabs"
-    : "Gemini 3.5 Transcribe";
   last = -2;
   ui.rows.replaceChildren();
   ui.count.textContent = cues.length + " CUES";
@@ -298,15 +314,12 @@ function rows() {
       delete q.punch;
       delete q.accents;
       sample();
-      ui.choices.hidden = cues.some((c) => c.text.trim());
       ui.crash.options[i].text = i + 1 + " · " + q.text.slice(0, 35);
       dirty();
       delete q.words;
       q.review = true;
       r.classList.add("review");
-      ui.ai.textContent = cues.some((q) => q.text.trim())
-        ? "Align with ElevenLabs"
-        : "Gemini 3.5 Transcribe";
+      syncTools();
       paint();
     };
     function move(t, drag = false) {
@@ -320,6 +333,7 @@ function rows() {
         ui.follow.checked,
         buffer.duration,
       );
+      q.fixed = true;
       revision++;
       if (audio.paused) seek(q.t);
       else paint();
@@ -428,6 +442,7 @@ ui.tap.onclick = () => {
     cues[i].t = Math.max(floor, t);
     delete cues[i].words;
     cues[i].review = false;
+    cues[i].fixed = true;
     for (
       let j = i + 1;
       j < cues.length && cues[j].t < cues[j - 1].t + 0.03;
@@ -441,7 +456,7 @@ ui.tap.onclick = () => {
     tapIndex++;
     rows();
     if (tapIndex === cues.length)
-      error("Last line marked. Undo tap to retry, or Done to finish.");
+      error("Last line marked. Undo tap to retry, or Stop to finish.");
   }
   updateTap();
 };
@@ -480,23 +495,31 @@ ui.add.onclick = () => {
   rows();
   ui.rows.children[cues.indexOf(q)].children[1].focus();
 };
-function manual(lines) {
+// Accepts Gliss JSON, LRC or plain lines. Returns how the times were set.
+function useLyrics(raw) {
+  const text = raw.trim();
+  if (!text) return null;
+  if (/^(?:\{|\[\s*[{[])/.test(text)) {
+    replaceTimed(text);
+    return "timed";
+  }
+  const lrc = parseLRC(text);
+  if (lrc) {
+    const timed = lrc.filter((q) => q.t < buffer.duration && q.text);
+    if (!timed.length) throw Error("No LRC lines fall inside this track.");
+    ui.tapFrom.value = "0";
+    remember();
+    cues = timed.map((q) => ({ ...q, review: false }));
+    rows();
+    error("Imported " + cues.length + " LRC lines.");
+    return "timed";
+  }
+  const all = text.split(/\r?\n/).filter((x) => x.trim()),
+    lines = all.filter((x) => !isLabel(x)),
+    skipped = all.length - lines.length;
+  if (!lines.length) return null;
   ui.tapFrom.value = "0";
   remember();
-  const lrc = lines.map((x) => x.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/));
-  if (lrc.every(Boolean)) {
-    cues = lrc
-      .map((m) => ({ t: +m[1] * 60 + +m[2], text: m[3], review: true }))
-      .filter((q) => q.t < buffer.duration && q.text)
-      .sort((a, b) => a.t - b.t);
-    if (!cues.length) {
-      cues = history.pop();
-      return error("No LRC lines in this track.");
-    }
-    rows();
-    return error("Imported LRC times.");
-  }
-
   cues = lines.map((text, i) => ({
     text,
     t: Math.max(
@@ -512,31 +535,78 @@ function manual(lines) {
   }));
   rows();
   error(
-    "! Review estimated timing. Use Tap sync or import JSON to time the lines.",
+    (skipped ? "Left out " + skipped + " section labels. " : "") +
+      "Lines are spaced evenly for now. Use Tap sync, Gliss JSON or AI to time them.",
+  );
+  return "estimated";
+}
+// Web players hide their audio, so look for published line times instead.
+async function timeByTitle() {
+  const rev = revision,
+    link = trackLink,
+    lines = sung(cues);
+  if (!lines.length) return;
+  error("Looking for line timing…");
+  let found = null,
+    offline = false;
+  try {
+    found = await findTiming({
+      title: ui.title.textContent,
+      lines,
+      duration: buffer.duration,
+    });
+  } catch {
+    offline = true;
+  }
+  if (rev !== revision || trackLink !== link) return;
+  if (!found)
+    return error(
+      (offline
+        ? "Could not reach LRCLIB."
+        : "No published timing matches these lyrics.") +
+        " Lines are spaced evenly. Use Tap sync, or add the song file for AI.",
+    );
+  remember();
+  cues = found.cues;
+  rows();
+  const check = cues.filter((q) => q.review).length;
+  error(
+    "Timed " +
+      cues.length +
+      " lines from a published version." +
+      (check ? " Check " + check + " marked !." : "") +
+      (found.off > 2.5
+        ? " That version is " +
+          Math.round(found.off) +
+          " seconds different in length."
+        : "") +
+      " If lines run early or late, use Shift all.",
   );
 }
 ui.paste.onclick = () => {
-  $("textarea").value = cues.map((q) => q.text).join("\n");
+  ui.lyricText.value = cues.map((q) => q.text).join("\n");
   endTap();
   ui.words.showModal();
 };
 ui.syncPaste.onclick = () => {
-  if (!$("textarea").value.trim()) return;
+  if (!ui.lyricText.value.trim()) return;
   if (!services.align || !currentBlob) {
-    ui.pasteHelp.textContent =
-      "ElevenLabs needs the private server and uploaded audio. Choose Use lyrics to time manually.";
+    ui.pasteHelp.textContent = currentBlob
+      ? "ElevenLabs is not connected yet. Choose Use lyrics to time them another way."
+      : "ElevenLabs needs the song file. Choose Use lyrics, then add the file or use Tap sync.";
     return;
   }
   ui.apply.click();
   ui.ai.click();
 };
 ui.apply.onclick = () => {
-  let lines = $("textarea")
-    .value.split("\n")
-    .filter((x) => x.trim());
-  if (lines.length) {
-    manual(lines);
+  try {
+    const kind = useLyrics(ui.lyricText.value);
+    if (!kind) return;
     ui.words.close();
+    if (kind === "estimated" && remote && !currentBlob) timeByTitle();
+  } catch (e) {
+    ui.pasteHelp.textContent = readable(e);
   }
 };
 document
@@ -548,9 +618,8 @@ ui.change.onclick = () => {
   ui.source.showModal();
 };
 ui.source.onclose = () => {
-  ui.player.replaceChildren();
-  ui.link.value = "";
-  ui.useWeb.hidden = ui.upload.hidden = true;
+  ui.link.value = ui.linkTitle.value = ui.linkLyrics.value = "";
+  ui.linkTitle.hidden = true;
   ui.hint.textContent = "";
   if (!loading) linked = null;
 };
@@ -592,14 +661,15 @@ async function load(file, project) {
     currentBlob = blob;
     projectID = project?.id;
     projectName = project?.name;
+    hosted = project?.hosted ?? null;
     trackLink = project?.link ?? (file ? linked : null);
     linked = null;
-    ui.generate.textContent = "Transcribe with Gemini";
     ui.saved.textContent = project ? "Saved" : "";
     buffer = decoded;
     grid = rhythm(buffer);
     isDemo = project?.demo ?? !file;
     if (isDemo) grid = { bpm: 76, origin: 0.13 };
+    else if (Number.isFinite(project?.origin)) grid.origin = project.origin;
     ui.bpm.value = grid.bpm;
     ui.theme.value = "Auto";
     ui.tapFrom.value = "0";
@@ -669,34 +739,54 @@ async function load(file, project) {
         : file
           ? retained.length
             ? "Web timings retained. Check the recording offset."
-            : "Audio loaded. Choose Gemini or Paste my lyrics."
+            : "Song loaded. Paste the lyrics, or transcribe them with Gemini."
           : "",
     );
   } catch (e) {
-    ui.choices.hidden = isDemo || cues.some((q) => q.text.trim());
+    syncTools();
     error("Cannot decode this track. Try WAV. " + e.message);
   } finally {
     loading = false;
     $(".panel").inert = false;
     ui.library.disabled = false;
-    ui.save.disabled = !currentBlob;
     ui.change.disabled = false;
-    ui.publish.disabled = !currentBlob;
+    ui.save.disabled = ui.publish.disabled = ui.shareOpen.disabled = !buffer;
     ui.playback.disabled = ui.play.disabled = !buffer;
   }
 }
-ui.file.onchange = () => {
+ui.file.onchange = async () => {
   if (ui.file.files.length) {
     if (!linked && !currentBlob) linked = trackLink;
-    load(ui.file.files[0]);
+    const lyrics = ui.linkLyrics.value;
+    await load(ui.file.files[0]);
+    if (lyrics.trim() && currentBlob && !isDemo)
+      try {
+        useLyrics(lyrics);
+      } catch (e) {
+        error(readable(e));
+      }
   }
   ui.file.value = "";
 };
 ui.demo.onclick = () => load();
-ui.publish.onclick = async () => {
+ui.publish.onclick = () => {
   audio.pause();
-  ui.result.showModal();
   ui.done.hidden = true;
+  if (currentBlob) return render();
+  $("progress").hidden = true;
+  ui.progress.textContent = "";
+  ui.silent.hidden = false;
+  ui.result.showModal();
+};
+ui.exportSilent.onclick = () => render();
+ui.addSong.onclick = () => {
+  ui.result.close();
+  linked = trackLink;
+  ui.file.click();
+};
+async function render() {
+  ui.silent.hidden = true;
+  if (!ui.result.open) ui.result.showModal();
   let bar = $("progress");
   bar.hidden = false;
   bar.value = 0;
@@ -717,220 +807,251 @@ ui.publish.onclick = async () => {
     ui.result.querySelector("button").disabled = false;
     ui.result.oncancel = null;
   }
-};
+}
 ui.result.onclose = () => $("video").pause();
 await document.fonts.load('500 48px "IBM Plex Mono"');
 let remote = null;
-function mediaControls() {
-  const limited = !!audio.spotify;
-  for (const el of [ui.speed, ui.normal, ui.volume, ui.mute])
-    el.disabled = limited;
-  ui.speed.step = audio instanceof HTMLAudioElement ? ".05" : ".25";
-  if (!limited) {
-    ui.speed.oninput();
-    ui.volume.oninput();
-  }
-}
 function exitWeb() {
   remote?.destroy();
-  remote = null;
+  remote = pending = null;
   ui.dock.hidden = true;
   ui.dock.replaceChildren();
   audio = localAudio;
-  mediaControls();
+  monitor.attach();
 }
-ui.useWeb.onclick = async () => {
-  if (!linked) return;
-  const info = linked;
+function connecting(on) {
+  // Change track stays reachable, so a stuck player can be left at any time.
+  for (const el of $(".panel").children)
+    if (!el.matches(".track")) el.inert = on;
+  ui.save.disabled = ui.publish.disabled = ui.shareOpen.disabled = on;
+  ui.playback.disabled = ui.seek.disabled = on;
+}
+const service = (info) =>
+  info.silent
+    ? "No sound"
+    : info.direct
+      ? "Web audio"
+      : info.href.includes("spotify")
+        ? "Spotify"
+        : "YouTube";
+async function connect(info, { lyrics = "", lookup = true, project } = {}) {
   if (projectID && saveTimer) await saveProject();
-  ui.player.replaceChildren();
   ui.source.close();
   audio.pause();
   endTap();
+  job?.abort();
   if (remote || !ui.dock.hidden) exitWeb();
-  ui.dock.hidden = false;
+  const who = service(info),
+    before = [ui.title.textContent, ui.meta.textContent];
+  ui.title.textContent = info.name;
+  ui.meta.textContent = "Connecting to " + who + "…";
+  connecting(true);
   const mount = document.createElement("div"),
     hint = document.createElement("p"),
     upload = document.createElement("button");
-  upload.textContent = "Upload audio";
+  upload.textContent = "Add song file";
   upload.onclick = () => {
     linked = info;
     ui.file.click();
   };
-  hint.textContent = "Loading web player… Press play in the embed to connect.";
-  ui.dock.replaceChildren(mount, hint, upload);
-  ui.dock.scrollIntoView({ block: "center" });
+  hint.textContent = "Loading " + who + "…";
+  ui.dock.hidden = !!info.silent;
+  ui.dock.replaceChildren(mount, hint, ...(guest ? [] : [upload]));
+  if (!guest) ui.dock.scrollIntoView({ block: "center" });
+  const here = () => hint.isConnected;
   const fail = (msg) => {
-    if (hint.isConnected) hint.textContent = msg;
+    if (!here()) return;
+    hint.textContent = msg;
+    if (audio !== localAudio) return;
+    // Nothing connected. The previous local song is still loaded.
+    if (currentBlob) [ui.title.textContent, ui.meta.textContent] = before;
+    else ui.meta.textContent = "Not connected";
+    if (!pending) connecting(false);
+    ui.play.disabled = !buffer && !pending;
+    error(msg);
+  };
+  const ready = (p) => {
+    if (!here()) return;
+    pending = null;
+    connecting(false);
+    localAudio.pause();
+    clearTimeout(saveTimer);
+    currentBlob = null;
+    projectID = project?.id;
+    projectName = project?.name;
+    hosted = project?.hosted ?? null;
+    audio = p;
+    for (const key of ["onplay", "onpause", "onseeked", "onended"])
+      audio[key] = localAudio[key];
+    audio.onrate = (v) => monitor.reported(v);
+    monitor.attach(!!p.spotify);
+    buffer = { duration: p.duration };
+    grid = { bpm: project?.bpm ?? 120, origin: project?.origin ?? 0 };
+    ui.bpm.value = grid.bpm;
+    cover = project?.palette ? { palette: project.palette } : null;
+    $(".cover").style.backgroundImage = "";
+    $(".cover svg").style.visibility = "visible";
+    isDemo = false;
+    trackLink = info.silent ? null : info;
+    ui.title.textContent = project?.title || info.name;
+    ui.title.title = info.href || "";
+    ui.meta.textContent = who + " · " + clock(buffer.duration);
+    ui.end.textContent = clock(buffer.duration);
+    ui.seek.max = buffer.duration;
+    $(".wave svg").removeAttribute("style");
+    history = [];
+    ui.undo.disabled = true;
+    ui.tapFrom.value = "0";
+    ui.play.disabled = ui.playback.disabled = false;
+    ui.crash.replaceChildren();
+    cues = project?.cues ?? [{ t: 0, text: "", review: true }];
+    if (project) restore(project);
+    rows();
+    if (project) ui.crash.value = project.crash;
+    ui.crashControl.hidden = ui.motion.value !== "Editor Crash";
+    theme();
+    audio.onpause();
+    ui.saved.textContent = projectID ? "Saved" : "";
+    const clipped = p.spotify && p.duration < 31;
+    hint.textContent = clipped
+      ? "Spotify only plays a 30-second clip here. Sign in to Spotify in this browser and load it again, or use a YouTube link."
+      : p.spotify
+        ? "Spotify controls its own speed and volume."
+        : "";
+    if (guest) return welcome();
+    if (project) return error("Project restored.");
+    if (!lyrics.trim()) return error("Connected. Now paste the lyrics.");
+    try {
+      const kind = useLyrics(lyrics);
+      if (clipped) error(hint.textContent);
+      else if (kind === "estimated" && lookup) timeByTitle();
+    } catch (e) {
+      error(readable(e));
+    }
   };
   try {
-    const player = await webPlayer(
-      info,
-      mount,
-      (p) => {
-        if (!hint.isConnected) return;
-        localAudio.pause();
-        job?.abort();
-        clearTimeout(saveTimer);
-        currentBlob = projectID = projectName = null;
-        audio = p;
-        for (const key of ["onplay", "onpause", "onseeked", "onended"])
-          audio[key] = localAudio[key];
-        audio.onrate = (v) => {
-          ui.speed.value = v;
-          ui.normal.textContent = v + "×";
-        };
-        buffer = { duration: p.duration };
-        grid = { bpm: 120, origin: 0 };
-        ui.bpm.value = 120;
-        cover = null;
-        $(".cover").style.backgroundImage = "";
-        $(".cover svg").style.visibility = "visible";
-        isDemo = false;
-        trackLink = info;
-        ui.title.textContent = info.name;
-        ui.meta.textContent = "Web player · " + clock(buffer.duration);
-        ui.end.textContent = clock(buffer.duration);
-        ui.seek.max = buffer.duration;
-        $(".wave svg").removeAttribute("style");
-        cues = [{ t: 0, text: "", review: true }];
-        history = [];
-        ui.undo.disabled = true;
-        ui.save.disabled = ui.publish.disabled = true;
-        ui.tapFrom.value = "0";
-        ui.speed.value = "1";
-        ui.normal.textContent = "1×";
-        mediaControls();
-        rows();
-        theme();
-        audio.onpause();
-        ui.saved.textContent = "Preview only";
-        error(
-          "Paste lyrics or import JSON to use Tap sync. Export, AI and Album need uploaded audio.",
-        );
-        hint.textContent =
-          (info.direct
-            ? "Browser audio · preview only."
-            : p.spotify
-              ? "Spotify controls speed, volume and preview length."
-              : "YouTube sets available speeds.") + " Upload audio to export.";
-      },
-      fail,
-    );
-    if (!hint.isConnected) player?.destroy();
-    else remote = player;
+    const player = info.silent
+      ? silentPlayer(project.duration)
+      : await webPlayer(info, mount, ready, fail, (p) => {
+          if (!here() || audio === p) return;
+          pending = p;
+          ui.play.disabled = false;
+          ui.meta.textContent = "Press play to connect " + who;
+          hint.textContent = "Press play to connect " + who + ".";
+          if (guest) welcome();
+        });
+    if (!here()) return player?.destroy();
+    remote = player;
+    if (info.silent) ready(player);
   } catch (e) {
     fail(e.message);
   }
-};
-await load();
-ui.upload.onclick = () => ui.file.click();
-ui.link.addEventListener("paste", () => setTimeout(() => ui.embed.click(), 0));
-ui.link.oninput = () => {
-  linked = null;
-  ui.player.replaceChildren();
-  ui.useWeb.hidden = ui.upload.hidden = true;
-  ui.hint.textContent = ui.link.value
-    ? "Press Load link to check this URL."
-    : "";
+}
+function restore(project) {
+  ui.glow.checked = project.glow ?? true;
+  ui.syntax.value = project.syntax ?? "Calls";
+  ui.effects.value = project.effects ?? "Cinema";
+  for (const k of ["lang", "motion", "theme"]) ui[k].value = project[k];
+}
+let titled = 0;
+async function songTitle(href) {
+  const endpoint = href.includes("spotify")
+    ? "https://open.spotify.com/oembed?url="
+    : "https://www.youtube.com/oembed?format=json&url=";
+  const r = await fetch(endpoint + encodeURIComponent(href), {
+    credentials: "omit",
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok) throw Error("unavailable");
+  const { title: full = "", author_name = "" } = await r.json();
+  const title = songName(full);
+  // Music channels put the artist in the channel name.
+  const artist = author_name.replace(/ - Topic$|VEVO$/i, "").trim();
+  return / - Topic$/.test(author_name) && !title.includes(" - ")
+    ? artist + " - " + title
+    : title;
+}
+ui.link.oninput = async () => {
+  const mine = ++titled;
+  ui.hint.textContent = "";
+  ui.linkTitle.hidden = true;
+  ui.linkTitle.value = "";
+  let found;
+  try {
+    found = resolveLink(ui.link.value);
+  } catch {
+    return;
+  }
+  if (!found.href) return;
+  if (found.href.includes("spotify"))
+    ui.hint.textContent =
+      "Spotify plays the full song only when you are signed in to Spotify in this browser. YouTube links work for everyone.";
+  ui.linkTitle.hidden = false;
+  try {
+    const name = await songTitle(found.href);
+    if (mine === titled && !ui.linkTitle.value) ui.linkTitle.value = name;
+  } catch {
+    /* The title can be typed by hand. */
+  }
 };
 ui.link.onkeydown = (e) => {
   if (e.key === "Enter") ui.embed.click();
 };
 ui.embed.onclick = async () => {
-  ui.player.replaceChildren();
+  const raw = ui.link.value.trim(),
+    lyrics = ui.linkLyrics.value;
+  if (!raw) return void (ui.hint.textContent = "Paste a song link first.");
   ui.embed.disabled = true;
-  linked = null;
-  ui.useWeb.hidden = ui.upload.hidden = true;
   ui.hint.textContent = "Checking link…";
-  const raw = ui.link.value;
   try {
-    let { audio: direct, src, href } = resolveLink(ui.link.value);
-    if (direct) {
-      ui.hint.textContent = "Downloading audio…";
-      const response = await fetch(direct, {
-        credentials: "omit",
-        signal: AbortSignal.timeout(60000),
-      }).catch(() => null);
-      if (raw !== ui.link.value || !ui.source.open) return;
-      if (!response?.ok) {
-        if (!response) {
-          linked = {
-            direct: true,
-            href: direct,
-            name: new URL(direct).pathname.split("/").pop() || "Web audio",
-          };
-          ui.useWeb.hidden = false;
-          throw Error(
-            "Download blocked. Try playback in the web player, or upload for export.",
-          );
-        }
-        throw Error(
-          "Audio unavailable (HTTP " +
-            response.status +
-            "). Check the URL or upload the recording.",
-        );
-      }
-      if (
-        !/^audio\//i.test(response.headers.get("content-type") || "") &&
-        !/\.(mp3|wav|m4a)$/i.test(new URL(direct).pathname)
-      )
-        throw Error(
-          "This URL returned a page rather than an audio file. Upload the track instead.",
-        );
-      const blob = await response.blob();
-      if (raw !== ui.link.value || !ui.source.open) return;
-      await load(
-        new File([blob], new URL(direct).pathname.split("/").pop(), {
-          type: response.headers.get("content-type") || "audio/mpeg",
-        }),
+    const { audio: direct, href } = resolveLink(raw);
+    const still = () => raw === ui.link.value.trim() && ui.source.open;
+    if (!direct) {
+      const name =
+        ui.linkTitle.value.trim() ||
+        (await songTitle(href).catch(() => "")) ||
+        (href.includes("spotify") ? "Spotify song" : "YouTube song");
+      if (!still()) return;
+      return await connect(
+        { name, href },
+        { lyrics, lookup: ui.lookup.checked },
       );
-      return;
     }
-    ui.useWeb.hidden = false;
-    let iframe = document.createElement("iframe");
-    iframe.src = src;
-    iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
-    iframe.title = "Official preview";
-    iframe.referrerPolicy = "strict-origin-when-cross-origin";
-    let open = document.createElement("a");
-    open.href = href;
-    open.target = "_blank";
-    open.rel = "noopener";
-    open.textContent =
-      "Open on " + (href.includes("spotify") ? "Spotify" : "YouTube");
-    ui.player.append(iframe, open);
-    ui.upload.hidden = false;
-    const info = (linked = {
-      name:
-        (href.includes("spotify") ? "Spotify · " : "YouTube · ") +
-        href.split(/[=/]/).pop(),
-      href,
-    });
-    const label = document.createElement("p");
-    label.textContent = info.name;
-    ui.player.prepend(label);
-    const endpoint = href.includes("spotify")
-      ? "https://open.spotify.com/oembed?url="
-      : "https://www.youtube.com/oembed?format=json&url=";
-    fetch(endpoint + encodeURIComponent(href), { credentials: "omit" })
-      .then((r) => r.json())
-      .then((m) => {
-        if (m.title) {
-          label.textContent = info.name = m.title;
-          if (trackLink === info) {
-            ui.title.textContent = m.title;
-            dirty();
-          }
-        }
-      })
-      .catch(() => {});
-
-    ui.hint.textContent =
-      "Choose Use web player to sync lyrics with the official player. Some tracks restrict playback. Export and AI need authorized audio.";
+    ui.hint.textContent = "Downloading audio…";
+    const file = new URL(direct).pathname.split("/").pop() || "Web audio";
+    const response = await fetch(direct, {
+      credentials: "omit",
+      signal: AbortSignal.timeout(60000),
+    }).catch(() => null);
+    if (!still()) return;
+    // Hosts may refuse downloads yet still allow playback.
+    if (!response)
+      return await connect(
+        { direct: true, href: direct, name: file },
+        { lyrics, lookup: ui.lookup.checked },
+      );
+    if (!response.ok)
+      throw Error(
+        "Audio unavailable (HTTP " +
+          response.status +
+          "). Check the link or choose the song file.",
+      );
+    if (
+      !/^audio\//i.test(response.headers.get("content-type") || "") &&
+      !/\.(mp3|wav|m4a)$/i.test(new URL(direct).pathname)
+    )
+      throw Error("This link opens a page, not a song. Choose the song file.");
+    const blob = await response.blob();
+    if (!still()) return;
+    await load(
+      new File([blob], file, {
+        type: response.headers.get("content-type") || "audio/mpeg",
+      }),
+    );
+    if (lyrics.trim()) useLyrics(lyrics);
   } catch (e) {
-    ui.upload.hidden = false;
-    ui.hint.textContent = e.message;
+    if (ui.source.open) ui.hint.textContent = readable(e);
+    else error(readable(e));
   } finally {
     ui.embed.disabled = false;
   }
@@ -962,36 +1083,40 @@ async function unlock() {
   ownerCode = value;
   return true;
 }
-const services =
-  localServer || remoteServer
-    ? await fetch(apiBase + "/api/status", {
+const services = {};
+function readable(e) {
+  return e instanceof SyntaxError
+    ? "Invalid JSON. Paste the complete Gliss output."
+    : e.message || String(e);
+}
+async function checkServices() {
+  if (localServer || remoteServer)
+    Object.assign(
+      services,
+      await fetch(apiBase + "/api/status", {
         credentials: "omit",
         redirect: "error",
         signal: AbortSignal.timeout(6000),
       })
         .then((r) => (r.ok ? r.json() : {}))
-        .catch(() => ({}))
-    : {};
-if (!services.align) {
-  ui.syncPaste.classList.remove("hot");
-  ui.apply.classList.add("hot");
-  ui.apply.parentElement.prepend(ui.apply);
+        .catch(() => ({})),
+    );
+  ui.syncPaste.classList.toggle("hot", !!services.align);
+  ui.apply.classList.toggle("hot", !services.align);
+  if (!services.align) ui.apply.parentElement.prepend(ui.apply);
+  ui.service.textContent =
+    services.align && services.transcribe
+      ? "AI ready"
+      : services.align
+        ? "ElevenLabs ready"
+        : services.transcribe
+          ? "Gemini ready"
+          : "AI not connected";
+  ui.service.classList.toggle("on", !!(services.align || services.transcribe));
+  syncTools();
 }
-ui.service.textContent =
-  [
-    services.align ? "ElevenLabs ready" : "ElevenLabs offline",
-    services.transcribe ? "Gemini ready" : "Gemini offline",
-  ].join(" · ") +
-  (!services.align || !services.transcribe
-    ? " · AI requires the private server."
-    : "");
 function replaceTimed(data, strict = false) {
-  const result = importTiming(
-    data,
-    buffer.duration,
-    cues.map((q) => q.text),
-    strict,
-  );
+  const result = importTiming(data, buffer.duration, sung(cues), strict);
   endTap();
   remember();
   cues = result;
@@ -1020,61 +1145,84 @@ ui.jsonApply.onclick = () => {
     ui.jsonPanel.close();
     ui.jsonText.value = "";
   } catch (e) {
-    ui.jsonError.textContent =
-      e instanceof SyntaxError
-        ? "Invalid JSON. Paste the complete Gliss output."
-        : e.message;
+    ui.jsonError.textContent = readable(e);
   }
 };
+async function consent({ title, text, fixed }) {
+  ui.consentTitle.textContent = title;
+  ui.consentText.textContent = text;
+  ui.keepRow.hidden = !fixed;
+  ui.keepText.textContent =
+    "Keep my " + fixed + " corrected " + (fixed === 1 ? "line" : "lines");
+  ui.keepFixed.checked = true;
+  ui.consent.returnValue = "";
+  ui.consent.showModal();
+  await new Promise((done) =>
+    ui.consent.addEventListener("close", done, { once: true }),
+  );
+  return ui.consent.returnValue === "send";
+}
 ui.ai.onclick = async () => {
   if (job) return;
-  const lines = cues.map((q) => q.text.trim()).filter(Boolean);
+  const lines = sung(cues);
   const kind = lines.length ? "align" : "transcribe",
-    name = lines.length ? "ElevenLabs" : "Google Gemini 3.5 Transcribe";
+    name = lines.length ? "ElevenLabs" : "Gemini 3.5 Transcribe";
   if (!currentBlob)
-    return error("Web player only. Upload authorized audio to use AI.");
-  if (!services[kind]) {
-    error(
-      name +
-        " requires the private Nullverse server. Use Tap sync or Gliss JSON here.",
-    );
-    ui.status.scrollIntoView({ block: "nearest" });
-    return;
-  }
-  if (
-    currentBlob.size > 14 * 1024 * 1024 ||
-    (!lines.length && buffer.duration > 1800)
-  )
-    return error("Use up to 14 MB of audio and 30 minutes for Gemini.");
-  if (!(await unlock()) || job) return;
-  if (
-    !confirm(
-      "Send " +
-        ui.title.textContent +
-        (lines.length ? " and its pasted lyrics" : "") +
-        " to " +
+    return error(
+      service(trackLink) +
+        " does not share its audio. Add the song file to use " +
         name +
-        (remoteServer ? " via the Nullverse Cloudflare Worker" : "") +
-        "? The provider may use your quota. Only continue if authorized.",
-    )
-  )
-    return;
+        ".",
+    );
+  if (!services[kind])
+    return error(
+      name + " is not connected yet. Use Tap sync or Gliss JSON for now.",
+    );
+  if (!lines.length && buffer.duration > 1800)
+    return error("Gemini can time up to 30 minutes of audio.");
+  if (!(await unlock()) || job) return;
+  const fixed = lines.length ? cues.filter((q) => q.fixed).length : 0;
+  const agreed = await consent({
+    title: "Send to " + name + "?",
+    text:
+      "This sends “" +
+      ui.title.textContent +
+      "”" +
+      (lines.length ? " and its lyrics" : "") +
+      " to " +
+      name +
+      (remoteServer ? " through your Nullverse server" : "") +
+      ". It may use your " +
+      (lines.length ? "ElevenLabs" : "Google") +
+      " quota. Only send recordings you are allowed to share.",
+    fixed,
+  });
+  if (!agreed || job) return;
   endTap();
   audio.pause();
-  const rev = revision;
+  const rev = revision,
+    keep = ui.keepFixed.checked;
   job = new AbortController();
   ui.ai.disabled = ui.generate.disabled = true;
   ui.cancelAI.hidden = false;
   ui.cancelAI.onclick = () => job?.abort();
-  error("Waiting for " + name + "…");
   try {
-    const body = new FormData();
-    const mime = currentBlob.type || "audio/mpeg";
+    let media = currentBlob;
+    if (media.size > 13.9 * 1024 * 1024) {
+      error("Making a smaller copy to send…");
+      media = await compact(buffer);
+      if (media.size > 13.9 * 1024 * 1024)
+        throw Error("This recording is too long to send.");
+    }
+    job.signal.throwIfAborted();
+    error("Waiting for " + name + "…");
+    const body = new FormData(),
+      type = await audioType(media);
     body.append(
       "audio",
-      currentBlob.slice(0, currentBlob.size, mime),
+      media.slice(0, media.size, type),
       "song." +
-        (mime.includes("wav") ? "wav" : mime.includes("mp4") ? "m4a" : "mp3"),
+        { "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav" }[type],
     );
     if (lines.length) body.append("lyrics", lines.join("\n"));
     const res = await fetch(apiBase + "/api/" + kind, {
@@ -1089,24 +1237,49 @@ ui.ai.onclick = async () => {
       signal: job.signal,
     });
     if (res.status === 401) ownerCode = "";
-    const result = await res.json();
-    if (!res.ok) throw Error(result.error || "Request failed");
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(result.error || "The server did not answer.");
     if (rev !== revision)
-      return error("Edits made during processing. Existing lyrics kept.");
-    replaceTimed(result, !!lines.length);
+      return error("You edited the lyrics while waiting, so they were kept.");
+    const timed = fit(result, {
+      duration: buffer.duration,
+      cues,
+      silent: loudness(buffer),
+      keep,
+    });
+    remember();
+    cues = timed;
+    ui.tapFrom.value = "0";
+    rows();
+    seek(cues[0].t);
+    const check = cues.filter((q) => q.review).length;
+    error(
+      (lines.length ? "Aligned " : "Transcribed ") +
+        cues.length +
+        (cues.length === 1 ? " line." : " lines.") +
+        (check
+          ? " " + check + " marked ! need a listen."
+          : lines.length
+            ? ""
+            : " Read them through before exporting."),
+    );
   } catch (e) {
     if (rev === revision)
-      error(
-        job.signal.aborted
-          ? "Cancelled."
-          : name + " failed. " + e.message + " Retry or paste lyrics.",
-      );
+      error(job.signal.aborted ? "Cancelled." : readable(e));
   } finally {
     job = null;
     ui.ai.disabled = ui.generate.disabled = false;
     ui.cancelAI.hidden = true;
   }
 };
+// Phones often report no type, or a wrong one. Read the first bytes instead.
+async function audioType(blob) {
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
+    tag = (i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (tag(0, "RIFF") && tag(8, "WAVE")) return "audio/wav";
+  if (tag(4, "ftyp")) return "audio/mp4";
+  return "audio/mpeg";
+}
 ui.applyOffset.onclick = () => {
   endTap();
   const d = ui.offset.valueAsNumber / 1000;
@@ -1129,7 +1302,7 @@ function dirty() {
   if (projectID) saveTimer = setTimeout(saveProject, 400);
 }
 async function saveProject() {
-  if (!currentBlob) return;
+  if (!currentBlob && !(remote && trackLink)) return;
   clearTimeout(saveTimer);
   saveTimer = null;
   const id = projectID || crypto.randomUUID(),
@@ -1153,10 +1326,12 @@ async function saveProject() {
     theme: ui.theme.value,
     crash: ui.crash.value,
     link: trackLink,
+    origin: grid.origin,
+    ...(hosted ? { hosted } : {}),
   };
   try {
     await album("put", item);
-    if (item.media === currentBlob) {
+    if (item.media === currentBlob && item.link === trackLink) {
       projectID = id;
       projectName = item.name;
       if (stamp === version) ui.saved.textContent = "Saved";
@@ -1173,8 +1348,9 @@ function showFile(file, name = ui.title.textContent, stored = false) {
   $("video").src = download.href = renderURL = URL.createObjectURL(file);
   download.download = stored ? name + ".mp4" : "nullverse.mp4";
   ui.done.hidden = false;
-  ui.progress.textContent = name + " · 1080 × 1920 · H.264 / AAC";
-  ui.share.onclick = () => shareFile(file, download);
+  ui.progress.textContent = name + " · 1080 × 1920 MP4";
+  ui.share.hidden = stored;
+  ui.share.onclick = () => openShare(file, download);
   ui.saveVideo.hidden = stored;
   ui.saveVideo.disabled = false;
   ui.videoStatus.textContent = "";
@@ -1215,8 +1391,12 @@ async function listAlbum() {
       open.textContent = item.type === "Video" ? "Play" : "Open";
       open.onclick = async () => {
         ui.album.close();
-        if (item.type === "Project") await load(item.media, item);
+        if (item.type === "Project")
+          await (item.media
+            ? load(item.media, item)
+            : connect(item.link, { project: item }));
         else {
+          ui.silent.hidden = true;
           ui.result.showModal();
           $("progress").hidden = true;
           showFile(item.media, item.name, true);
@@ -1266,11 +1446,21 @@ ui.library.onclick = async () => {
 function mode(on) {
   document.body.classList.toggle("karaoke", on);
   ui.playback.setAttribute("aria-pressed", String(on));
-  ui.playback.textContent = on ? "Exit playback" : "Playback Mode";
+  ui.playback.textContent = !on
+    ? "Playback Mode"
+    : guest
+      ? "Open in studio"
+      : "Exit playback";
   ui.playingTitle.textContent = on
     ? ui.title.textContent
     : "Code-style karaoke";
-  if (on) {
+  if (!on && guest) {
+    guest = false;
+    ui.begin.hidden = true;
+    document.body.classList.remove("guest");
+    window.history.replaceState(null, "", location.pathname + location.search);
+  }
+  if (on && !guest) {
     replayEnd = null;
     if (audio.ended) seek(0);
     audio.play().catch((e) => {
@@ -1291,7 +1481,8 @@ ui.playback.onclick = () => {
 document.addEventListener("keydown", (e) => {
   if (
     !document.body.classList.contains("karaoke") ||
-    e.target.matches("input,select")
+    e.defaultPrevented ||
+    e.target.closest("input,select,#volumeBox,#speedBox,dialog")
   )
     return;
   if (e.key === "Escape") mode(false);
@@ -1343,9 +1534,14 @@ function wordRows() {
         max + 0.02,
         t + Math.max(0.04, w.end - w.start),
       );
-      if (j) updated[j - 1].end = Math.min(updated[j - 1].end, t);
-      else q.t = t;
+      // Sung letter rhythm belongs to the old span.
+      delete updated[j].letters;
+      if (j) {
+        updated[j - 1].end = Math.min(updated[j - 1].end, t);
+        delete updated[j - 1].letters;
+      } else q.t = t;
       q.words = updated;
+      q.fixed = true;
       rows();
       wordRows();
       paint();
@@ -1359,7 +1555,17 @@ function wordRows() {
     effect.setAttribute("aria-label", "Effect for " + name.textContent);
     const auto = accentFor({ ...q, accents: null }, j, tokens[j] || "");
     effect.replaceChildren(
-      ...accents.map((v) => new Option(v === "Auto" ? "Auto · " + auto : v, v)),
+      ...accents.map(
+        (v) =>
+          new Option(
+            v === "Auto"
+              ? "Auto · " + auto
+              : feelings[v]
+                ? v + " · " + feelings[v]
+                : v,
+            v,
+          ),
+      ),
     );
     effect.value = q.accents?.[j] || "Auto";
     effect.onchange = () => {
@@ -1402,3 +1608,264 @@ ui.wordPanel.onclose = () => {
   audio.pause();
   replayEnd = null;
 };
+
+// Sharing. The link itself carries the lyrics, timing and look. Only a song
+// that lives on this device ever needs hosting, and only after a clear yes.
+const here = location.origin + location.pathname;
+function portable() {
+  const now = state();
+  return {
+    title: ui.title.textContent,
+    duration: buffer.duration,
+    bpm: grid.bpm,
+    origin: grid.origin,
+    lang: ui.lang.value,
+    syntax: ui.syntax.value,
+    motion: ui.motion.value,
+    effects: ui.effects.value,
+    theme: ui.theme.value,
+    glow: ui.glow.checked,
+    crash: ui.crash.value,
+    palette:
+      ui.theme.value === "Auto" && cover?.palette ? cover.palette : undefined,
+    demo: isDemo,
+    link: trackLink?.href,
+    // Without the recording, the viewer cannot re-derive estimated words.
+    cues: currentBlob && !isDemo && !trackLink ? now.cues : cues,
+  };
+}
+async function openShare(file, download) {
+  const say = (text) => (ui.shareStatus.textContent = text);
+  const local = !!currentBlob && !isDemo && !trackLink;
+  audio.pause();
+  say("");
+  if (!cues.some((q) => q.text.trim())) return error("Add lyrics first.");
+  const show = (url, note) => {
+    ui.shareReady.hidden = false;
+    ui.shareMake.hidden = true;
+    ui.shareURL.value = url;
+    ui.shareNote.textContent = note;
+    ui.shareSend.hidden = !navigator.share;
+    ui.shareCopy.classList.toggle("hot", !navigator.share);
+    ui.shareShort.hidden = !services.share || url.includes("#song=");
+    ui.shareStop.hidden = !hosted;
+  };
+  const upload = async (audioFile) => {
+    if (!(await unlock())) return null;
+    const box = pack(portable(), audioFile);
+    if (box.size > 24 * 1024 * 1024) throw Error("This song is over 24 MB.");
+    const res = await fetch(
+      apiBase + "/api/share" + (hosted ? "/" + hosted.id : ""),
+      {
+        method: "POST",
+        credentials: "omit",
+        redirect: "error",
+        body: box,
+        headers: {
+          "x-nullverse": "confirm",
+          "content-type": "application/octet-stream",
+          Authorization: "Bearer " + ownerCode,
+        },
+      },
+    );
+    if (res.status === 401) ownerCode = "";
+    const made = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(made.error || "Could not create the link.");
+    hosted = { id: made.id, days: made.days, at: Date.now() };
+    dirty();
+    return here + "#song=" + made.id;
+  };
+  const busy = async (button, work) => {
+    button.disabled = true;
+    try {
+      await work();
+    } catch (e) {
+      say(readable(e));
+    } finally {
+      button.disabled = false;
+    }
+  };
+  ui.shareReady.hidden = ui.shareMake.hidden = true;
+  ui.shareShort.hidden = ui.shareStop.hidden = true;
+  ui.shareVideo.hidden = !file;
+  ui.shareVideo.onclick = () => shareFile(file, download);
+  ui.sharePanel.showModal();
+  if (local && services.share) {
+    const megabytes = (currentBlob.size / 1048576).toFixed(1);
+    ui.shareNote.textContent =
+      "To let others hear it, “" +
+      ui.title.textContent +
+      "” (" +
+      megabytes +
+      " MB) is uploaded to your Nullverse server for 90 days. Anyone with the link can play it. Only share songs you are allowed to.";
+    ui.shareMake.textContent = hosted
+      ? "Update shared song"
+      : "Upload song and create link";
+    ui.shareMake.hidden = false;
+    ui.shareStop.hidden = !hosted;
+    ui.shareMake.onclick = () =>
+      busy(ui.shareMake, async () => {
+        say("Uploading…");
+        const heavy =
+          currentBlob.size > 12 * 1048576 ||
+          (await audioType(currentBlob)) === "audio/wav";
+        const url = await upload(
+          heavy
+            ? await compact(buffer)
+            : currentBlob.slice(
+                0,
+                currentBlob.size,
+                await audioType(currentBlob),
+              ),
+        );
+        say("");
+        if (url)
+          show(url, "Anyone with this link can watch and listen for 90 days.");
+      });
+  } else {
+    const url = here + (await toHash(portable()));
+    show(
+      url,
+      local
+        ? "This link plays the lyrics and visuals without sound, because the song is a file on your device. Load the song from YouTube or Spotify to share it with sound."
+        : isDemo
+          ? "Anyone with this link can watch it, with sound."
+          : "Anyone with this link can watch it. The song plays from " +
+            service(trackLink) +
+            (audio.spotify
+              ? ". People who are not signed in to Spotify hear a 30-second clip."
+              : "."),
+    );
+    if (url.length > 1900)
+      say(
+        "This link is " +
+          url.length.toLocaleString() +
+          " characters. Some apps cut long links, so test it first.",
+      );
+  }
+  ui.shareShort.onclick = () =>
+    busy(ui.shareShort, async () => {
+      say("Shortening…");
+      const url = await upload(null);
+      say("");
+      if (url) show(url, "This short link works for 90 days.");
+    });
+  ui.shareStop.onclick = () =>
+    busy(ui.shareStop, async () => {
+      if (!(await unlock())) return;
+      const res = await fetch(apiBase + "/api/share/" + hosted.id, {
+        method: "DELETE",
+        credentials: "omit",
+        redirect: "error",
+        headers: {
+          "x-nullverse": "confirm",
+          Authorization: "Bearer " + ownerCode,
+        },
+      });
+      if (res.status === 401) ownerCode = "";
+      if (!res.ok) throw Error("Could not remove it. Try again.");
+      hosted = null;
+      dirty();
+      ui.shareReady.hidden = ui.shareStop.hidden = true;
+      say("Removed. The link stops working within a minute.");
+    });
+}
+ui.shareOpen.onclick = () => openShare();
+ui.shareCopy.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(ui.shareURL.value);
+    ui.shareStatus.textContent = "Link copied.";
+  } catch {
+    ui.shareURL.select();
+    ui.shareStatus.textContent = "Copy the selected link.";
+  }
+};
+ui.shareSend.onclick = async () => {
+  try {
+    await navigator.share({
+      title: ui.title.textContent,
+      url: ui.shareURL.value,
+    });
+  } catch (e) {
+    if (e.name !== "AbortError") ui.shareCopy.click();
+  }
+};
+
+// Opening someone else's link. One tap starts it, since browsers block sound
+// until then.
+function welcome() {
+  mode(true);
+  const first = cues.find((q) => q.text.trim());
+  if (!pending && buffer && first)
+    draw(canvas, Math.min(buffer.duration, first.t + 1.4), state());
+  ui.begin.hidden = false;
+  ui.begin.querySelector("strong").textContent = ui.title.textContent;
+  ui.begin.querySelector("span").textContent = pending
+    ? "Tap, then press play in Spotify if it asks"
+    : "Tap to play";
+  ui.begin.onclick = () => {
+    if (pending) return void pending.play().catch(error);
+    ui.begin.hidden = true;
+    seek(0);
+    audio.play().catch(error);
+  };
+}
+async function openLink() {
+  document.body.classList.add("guest", "karaoke");
+  guest = true;
+  ui.playingTitle.textContent = "Opening…";
+  try {
+    const names = (select) => Array.from(select.options, (o) => o.value);
+    const options = {
+      lang: names(ui.lang),
+      syntax: names(ui.syntax),
+      motion: names(ui.motion),
+      effects: names(ui.effects),
+      theme: names(ui.theme),
+      syntaxes: styles,
+      accents,
+    };
+    let project;
+    if (location.hash.startsWith("#play="))
+      project = await fromHash(location.hash, options);
+    else {
+      const id = location.hash.slice(6);
+      if (!/^[\w-]{22}$/.test(id) || !apiBase)
+        throw Error("This Nullverse link is incomplete or damaged.");
+      const res = await fetch(apiBase + "/api/share/" + id, {
+        credentials: "omit",
+        redirect: "error",
+      });
+      if (!res.ok)
+        throw Error(
+          (await res.json().catch(() => ({}))).error ||
+            "This shared song could not be opened.",
+        );
+      project = await unpack(await res.blob(), options);
+    }
+    const { media, link, direct, palette: colors } = project;
+    project.link = link ? { href: link, direct, name: project.title } : null;
+    if (media || project.demo) {
+      await load(media, project);
+      if (colors && !cover) cover = { palette: colors };
+      theme();
+      welcome();
+    } else
+      await connect(project.link ?? { silent: true, name: project.title }, {
+        project,
+      });
+  } catch (e) {
+    guest = false;
+    document.body.classList.remove("guest", "karaoke");
+    window.history.replaceState(null, "", location.pathname + location.search);
+    await load();
+    error(e);
+  }
+}
+addEventListener("hashchange", () => {
+  if (/^#(?:play|song)=/.test(location.hash)) location.reload();
+});
+const checked = checkServices();
+if (/^#(?:play|song)=/.test(location.hash)) await openLink();
+else await load();
+await checked;

@@ -1,5 +1,14 @@
 export function resolveLink(raw) {
-  const u = new URL(raw.trim().replace(/^(?!https?:\/\/)/i, "https://"));
+  const wrong =
+    "Use a Spotify track link, a YouTube video link, or a direct link to an MP3, WAV or M4A file.";
+  const uri = raw.trim().match(/^spotify:track:([a-zA-Z0-9]{22})$/);
+  if (uri) raw = "https://open.spotify.com/track/" + uri[1];
+  let u;
+  try {
+    u = new URL(raw.trim().replace(/^(?!https?:\/\/)/i, "https://"));
+  } catch {
+    throw Error(wrong);
+  }
   if (u.protocol !== "https:" || u.username || u.password)
     throw Error("Use an HTTPS link.");
   let host = u.hostname.replace(/^(www|m|music)\./, ""),
@@ -28,7 +37,5 @@ export function resolveLink(raw) {
     !host.endsWith("spotify.link")
   )
     return { audio: u.href };
-  throw Error(
-    "Use a full Spotify track or YouTube video link, or a direct HTTPS MP3, WAV or M4A file.",
-  );
+  throw Error(wrong);
 }

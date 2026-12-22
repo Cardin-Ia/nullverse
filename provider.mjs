@@ -1,52 +1,118 @@
 import { Buffer } from "node:buffer";
+// Names both services accept, whatever the browser called the file.
+export const audioTypes = {
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/mp4": "m4a",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/wav": "wav",
+  "audio/wave": "wav",
+  "audio/x-wav": "wav",
+};
+const names = { align: "ElevenLabs", transcribe: "Gemini" };
+// Only these sentences reach the browser. Provider text never does.
+export class ProviderError extends Error {}
+async function refuse(kind, response) {
+  const who = names[kind];
+  let code = "";
+  try {
+    const body = JSON.parse((await response.text()).slice(0, 4000));
+    code = String(body?.detail?.status ?? body?.error?.status ?? "");
+  } catch {
+    /* The status code is enough. */
+  }
+  const status = response.status;
+  if (
+    /quota|RESOURCE_EXHAUSTED/i.test(code) ||
+    status === 429 ||
+    status === 402
+  )
+    throw new ProviderError(
+      who + " has no quota left or is limiting requests. Try again later.",
+    );
+  if (status === 401 || status === 403 || /API_KEY|PERMISSION/i.test(code))
+    throw new ProviderError(
+      who + " refused the saved API key. Check the key and its permissions.",
+    );
+  if (status === 404)
+    throw new ProviderError(who + " no longer offers this model.");
+  if (status < 500)
+    throw new ProviderError(who + " could not process this recording.");
+  throw new ProviderError(who + " is temporarily unavailable. Try again.");
+}
 export async function provider(kind, file, text, env, send = fetch) {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("text", text);
-  const alignment = kind === "align";
-  const response = alignment
-    ? await send("https://api.elevenlabs.io/v1/forced-alignment", {
-        method: "POST",
-        headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
-        body: form,
-        signal: AbortSignal.timeout(180000),
-      })
-    : await send(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
+  const ext = audioTypes[file.type.toLowerCase()] ?? "mp3";
+  const signal = AbortSignal.timeout(180000);
+  let response;
+  if (kind === "align") {
+    const form = new FormData();
+    form.append("file", file, "song." + ext);
+    form.append("text", text);
+    response = await send("https://api.elevenlabs.io/v1/forced-alignment", {
+      method: "POST",
+      headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
+      body: form,
+      signal,
+    });
+  } else {
+    // The audio is spliced in as text, so it is never escaped or copied twice.
+    const [before, after] = JSON.stringify({
+      model: "gemini-3.5-transcribe",
+      store: false,
+      input: [
         {
-          method: "POST",
-          headers: {
-            "x-goog-api-key": env.GEMINI_API_KEY || env.GEMENI_API_KEY,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "gemini-3.5-transcribe",
-            store: false,
-            input: [
-              {
-                type: "audio",
-                mime_type: file.type,
-                data: Buffer.from(await file.arrayBuffer()).toString("base64"),
-              },
-            ],
-            generation_config: {
-              transcription_config: {
-                mode: { type: "verbatim", timestamp_granularities: ["word"] },
-              },
-            },
-          }),
-          signal: AbortSignal.timeout(180000),
+          type: "audio",
+          mime_type: { mp3: "audio/mp3", m4a: "audio/m4a", wav: "audio/wav" }[
+            ext
+          ],
+          data: "@",
         },
-      );
-  if (!response.ok) throw Error("Provider HTTP " + response.status);
+      ],
+      generation_config: {
+        transcription_config: {
+          mode: { type: "verbatim", timestamp_granularities: ["word"] },
+        },
+      },
+    }).split("@");
+    response = await send(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": env.GEMINI_API_KEY || env.GEMENI_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: new Blob([
+          before,
+          Buffer.from(await file.arrayBuffer()).toString("base64"),
+          after,
+        ]),
+        signal,
+      },
+    );
+  }
+  if (!response.ok) await refuse(kind, response);
   const data = await response.json();
-  if (alignment) return { words: data.words };
+  if (kind === "align") {
+    const span = ({ text, start, end, loss }) => ({ text, start, end, loss });
+    return {
+      words: (data.words ?? []).map(span),
+      characters: (data.characters ?? []).map(({ text, start, end }) => [
+        text,
+        start,
+        end,
+      ]),
+      loss: data.loss,
+    };
+  }
   const parts = (data.steps ?? [])
     .filter((s) => s.type === "model_output")
     .flatMap((s) => s.content ?? []);
   const words = [...parts, ...(data.outputs ?? [])]
     .flatMap((p) => p.annotations ?? [])
     .filter((a) => a.type === "word_info");
-  if (!words.length) throw Error("No word timestamps returned");
+  if (!words.length)
+    throw new ProviderError("Gemini found no timed words in this recording.");
   return { words };
 }

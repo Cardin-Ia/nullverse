@@ -104,10 +104,11 @@ const api = backend(
         words: gliss.words.map(({ word, ...w }) => ({ ...w, text: word })),
       });
     }
-    const body = JSON.parse(opts.body);
+    const body = JSON.parse(await new Response(opts.body).text());
     assert.equal(body.model, "gemini-3.5-transcribe");
     assert.equal(body.store, false);
     assert.equal(body.input[0].data, "YWJj");
+    assert.equal(body.input[0].mime_type, "audio/mp3");
     assert.equal(opts.headers["x-goog-api-key"], "test-only");
     return Response.json({
       steps: [
@@ -313,3 +314,452 @@ for (const route of ["transcribe", "align"]) {
   assert.equal((await response.json()).words[0].text, "Hello");
 }
 assert.equal(sent, 2);
+
+// A rejected key, an empty quota and a missing model each say so. No provider
+// text or credential is ever echoed.
+for (const [status, body, expected] of [
+  [
+    401,
+    { detail: { status: "invalid_api_key", message: "sk_secret" } },
+    /refused the saved API key/,
+  ],
+  [401, { detail: { status: "quota_exceeded" } }, /no quota left/],
+  [429, {}, /no quota left/],
+  [422, "oops", /could not process/],
+  [503, {}, /temporarily unavailable/],
+]) {
+  const f = new FormData();
+  f.append("audio", new File(["abc"], "x.mp3", { type: "audio/mpeg" }));
+  f.append("lyrics", "Hello");
+  const probe = new Request("https://test.invalid/api/align", {
+    method: "POST",
+    headers: {
+      origin: allowed,
+      authorization: "Bearer " + cloudEnv.ACCESS_CODE,
+      "x-nullverse": "confirm",
+      "content-length": "400",
+    },
+    body: f,
+  });
+  const r = await handle(probe, cloudEnv, async () =>
+    Response.json(body, { status }),
+  );
+  assert.equal(r.status, 502);
+  const { error } = await r.json();
+  assert.match(error, expected);
+  assert.ok(!error.includes("sk_secret"));
+}
+
+// Shared songs: owner writes, anyone with the exact address reads.
+{
+  const store = new Map();
+  let blocked = false;
+  const env = {
+    ...cloudEnv,
+    READS: { limit: async () => ({ success: !blocked }) },
+    SHARES: {
+      put: async (k, v, o) => {
+        assert.ok(o.expirationTtl > 86400);
+        store.set(k, await new Response(v).arrayBuffer());
+      },
+      get: async (k) =>
+        store.has(k) ? new Blob([store.get(k)]).stream() : null,
+      delete: async (k) => store.delete(k),
+    },
+  };
+  const call = (
+    method,
+    path,
+    { code = cloudEnv.ACCESS_CODE, body, from = allowed } = {},
+  ) =>
+    handle(
+      new Request("https://test.invalid/api/" + path, {
+        method,
+        headers: {
+          origin: from,
+          ...(code ? { authorization: "Bearer " + code } : {}),
+          "x-nullverse": "confirm",
+          ...(body
+            ? {
+                "content-type": "application/octet-stream",
+                "content-length": String(body.length),
+              }
+            : {}),
+        },
+        body,
+      }),
+      env,
+    );
+  assert.equal(
+    (await call("POST", "share", { code: "nope", body: "song" })).status,
+    401,
+  );
+  assert.equal(store.size, 0);
+  const made = await (await call("POST", "share", { body: "song" })).json();
+  assert.match(made.id, /^[\w-]{22}$/);
+  const read = await call("GET", "share/" + made.id, { code: "" });
+  assert.equal(await read.text(), "song");
+  assert.equal(
+    (await call("GET", "share/" + made.id, { from: "https://example.org" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await call("GET", "share/" + "x".repeat(22), { code: "" })).status,
+    404,
+  );
+  assert.equal((await call("GET", "share", { code: "" })).status, 405);
+  assert.equal(
+    (await call("DELETE", "share/" + made.id, { code: "" })).status,
+    401,
+  );
+  blocked = true;
+  assert.equal(
+    (await call("GET", "share/" + made.id, { code: "" })).status,
+    429,
+  );
+  blocked = false;
+  assert.equal((await call("DELETE", "share/" + made.id)).status, 200);
+  assert.equal(store.size, 0);
+  assert.equal(
+    (await call("POST", "share/../align", { body: "x" })).status,
+    415,
+  );
+}
+
+import { fit, phrases, sung, loudness } from "./vocalfit.js";
+{
+  // Letters carry the sung rhythm into the typing. Spelling stays as pasted.
+  const lyric = "Hold on, don't go";
+  const characters = Array.from(lyric, (c, i) => [
+    c,
+    1 + i * 0.1,
+    1.08 + i * 0.1,
+  ]);
+  const at = (a, b) => ({ start: 1 + a * 0.1, end: 1 + b * 0.1, loss: 0.1 });
+  const words = [
+    { text: "Hold", ...at(0, 4) },
+    { text: "on,", ...at(5, 8) },
+    { text: "don't", ...at(9, 14) },
+    { text: "go", ...at(15, 17) },
+  ];
+  const [q] = fit(
+    { words, characters },
+    {
+      duration: 9,
+      cues: [
+        { t: 0, text: "[Verse 1]" },
+        { t: 1, text: lyric },
+      ],
+    },
+  );
+  assert.equal(q.text, lyric);
+  assert.equal(q.words.length, 4);
+  assert.equal(q.words[2].letters.length, 4);
+  assert.equal(q.review, false);
+  const mid = typed(q, q.words[0].start + 0.21, 9, "JavaScript", "Calls");
+  assert.equal(mid.parts[1][1], "hol");
+  assert.throws(() =>
+    fit(
+      { words: [{ text: "Other", start: 0, end: 1 }] },
+      { duration: 9, cues: [{ t: 0, text: lyric }] },
+    ),
+  );
+
+  // Repeated choruses keep their own times. Corrected lines are untouched.
+  const chorus = ["Stay with me", "Stay with me"];
+  const timed = chorus.flatMap((s, k) =>
+    s.split(" ").map((text, i) => ({
+      text,
+      start: 2 + k * 40 + i,
+      end: 2.8 + k * 40 + i,
+    })),
+  );
+  const cues = [
+    { t: 1.5, text: chorus[0], fixed: true, syntax: "Loops" },
+    { t: 5, text: chorus[1], accents: { 0: "Hope" } },
+  ];
+  const kept = fit({ words: timed }, { duration: 60, cues });
+  assert.equal(kept[0].t, 1.5);
+  assert.equal(kept[0].syntax, "Loops");
+  assert.ok(Math.abs(kept[0].words[1].start - 2.5) < 1e-6);
+  assert.equal(kept[1].t, 42);
+  assert.deepEqual(kept[1].accents, { 0: "Hope" });
+  assert.equal(
+    fit({ words: timed }, { duration: 60, cues, keep: false })[0].t,
+    2,
+  );
+
+  // A word stretched over an instrumental is capped and flagged.
+  const [held] = fit(
+    { words: [{ text: "Stay", start: 1, end: 30 }] },
+    { duration: 60, cues: [{ t: 0, text: "Stay" }] },
+  );
+  assert.ok(held.review && held.words[0].end <= 10.001);
+  // Slightly reversed times are repaired instead of rejecting the song.
+  const bent = fit(
+    {
+      words: [
+        { text: "a", start: 2, end: 2.4 },
+        { text: "b", start: 1.95, end: 2.6 },
+      ],
+    },
+    { duration: 9, cues: [{ t: 0, text: "a b" }] },
+  )[0];
+  assert.ok(bent.words[1].start > bent.words[0].start && bent.review);
+
+  // Transcripts: directions dropped, phrases follow breath and punctuation.
+  const talk =
+    "[Music] I never meant to hurt you, I only wanted to be near (applause) You know that I would wait forever".split(
+      " ",
+    );
+  let clock = 0;
+  const annotations = talk.map((text) => {
+    clock += /^(I|You)$/.test(text) ? 1.1 : 0.32;
+    return {
+      type: "word_info",
+      text,
+      start_offset: clock + "s",
+      end_offset: clock + 0.3 + "s",
+    };
+  });
+  const lines = fit({ words: annotations }, { duration: 40 }).map(
+    (q) => q.text,
+  );
+  assert.ok(
+    !lines.join(" ").includes("Music") && !lines.join(" ").includes("applause"),
+  );
+  assert.ok(
+    lines.length >= 3 && lines[0].startsWith("I never meant"),
+    lines.join(" / "),
+  );
+  assert.ok(lines.every((s) => s.length <= 46));
+  assert.throws(() =>
+    fit({ words: [{ text: "[Music]", start: 0, end: 4 }] }, { duration: 9 }),
+  );
+  const loop = fit(
+    {
+      words: Array.from({ length: 12 }, (_, i) => ({
+        text: "la",
+        start: i,
+        end: i + 0.6,
+      })),
+    },
+    { duration: 20 },
+  );
+  assert.ok(loop.every((q) => q.review));
+  const sound = new Float32Array(48000 * 2);
+  for (let i = 0; i < 48000; i++) sound[i] = Math.sin(i / 9) * 0.5;
+  const silent = loudness({ sampleRate: 48000, getChannelData: () => sound });
+  assert.ok(!silent(0.2, 0.6) && silent(1.2, 1.7));
+}
+
+import {
+  parseLRC,
+  matchLines,
+  cleanTitle,
+  isLabel,
+  findTiming,
+  songName,
+} from "./autotime.js";
+{
+  assert.deepEqual(
+    parseLRC("[ar:Someone]\n[00:12.50]Hello there\n[00:05]First"),
+    [
+      { t: 5, text: "First" },
+      { t: 12.5, text: "Hello there" },
+    ],
+  );
+  assert.equal(parseLRC("Hello\n[00:05]First"), null);
+  assert.ok(
+    isLabel("[Chorus]") &&
+      isLabel("(Verse 2)") &&
+      isLabel("[Pre-Chorus: Both]"),
+  );
+  assert.ok(!isLabel("(I love you)") && !isLabel("Bridge over water"));
+  assert.equal(
+    cleanTitle("Someone - Her Song (Official Video) [HD]"),
+    "Someone - Her Song",
+  );
+  const synced = parseLRC(
+    "[00:10]Walking home alone tonight\n[00:14]Every star is out of sight\n[00:20]Hold me now\n[00:40]Walking home alone tonight\n[00:44]Hold me now",
+  );
+  const { cues, score } = matchLines(
+    [
+      "Walking home alone tonight",
+      "Every star is out of sight",
+      "Hold me now",
+      "Something only I wrote",
+      "Walking home alone tonight",
+      "Hold me now",
+    ],
+    synced,
+    60,
+  );
+  assert.deepEqual(
+    cues.map((q) => Math.round(q.t)),
+    [10, 14, 20, 30, 40, 44],
+  );
+  assert.ok(score > 0.7 && cues[3].review && !cues[4].review);
+  const asked = [];
+  const found = await findTiming({
+    title: "Someone - Her Song (Official Video)",
+    lines: ["Walking home alone tonight", "Every star is out of sight"],
+    duration: 60,
+    send: async (url) => {
+      asked.push(url);
+      return Response.json([
+        { duration: 200, syncedLyrics: "[00:01]Unrelated words entirely" },
+        {
+          duration: 61,
+          syncedLyrics:
+            "[00:10]Walking home alone tonight\n[00:14]Every star is out of sight",
+        },
+      ]);
+    },
+  });
+  assert.equal(found.cues[1].t, 14);
+  assert.ok(asked.every((u) => !/alone|star/i.test(u)));
+  assert.equal(
+    await findTiming({
+      title: "x",
+      lines: ["Nothing alike"],
+      duration: 60,
+      send: async () => Response.json([]),
+    }),
+    null,
+  );
+}
+
+{
+  // One late outlier loses to the versions that agree with each other.
+  const lrc = (d) =>
+    `[00:${10 + d}.00]Walking home alone\n[00:${20 + d}.00]Hold me now`;
+  const found = await findTiming({
+    title: "A - B",
+    lines: ["Walking home alone", "Hold me now"],
+    duration: 60,
+    send: async () =>
+      Response.json([
+        { duration: 60, syncedLyrics: lrc(3) },
+        { duration: 58, syncedLyrics: lrc(0) },
+        { duration: 58, syncedLyrics: lrc(0) },
+        { duration: 58, syncedLyrics: lrc(0) },
+      ]),
+  });
+  assert.equal(found.cues[0].t, 10);
+  assert.equal(
+    songName("Some One - A Song (Live) (Official Video) [4K Remaster]"),
+    "Some One - A Song (Live)",
+  );
+}
+
+import { toHash, fromHash, pack, unpack } from "./sharelink.js";
+import { accents } from "./emotions.js";
+{
+  const options = {
+    lang: ["JavaScript", "Python"],
+    syntax: ["Mixed", ...styles],
+    motion: ["Macro Track", "Beat Snap"],
+    effects: ["Cinema", "Rain"],
+    theme: ["Auto", "Rose"],
+    syntaxes: styles,
+    accents,
+  };
+  const project = {
+    title: "Night — été ✶",
+    duration: 21.4,
+    bpm: 92,
+    origin: 0.13,
+    lang: "Python",
+    syntax: "Mixed",
+    motion: "Beat Snap",
+    effects: "Rain",
+    theme: "Rose",
+    glow: true,
+    crash: "1",
+    link: "https://www.youtube.com/watch?v=u6MvE6nypdA",
+    cues: [
+      {
+        t: 1.25,
+        text: "Hold me",
+        words: [
+          { start: 1.25, end: 1.6 },
+          { start: 1.75, end: 2.5 },
+        ],
+        accents: { 1: "Tears" },
+        syntax: styles[2],
+      },
+      { t: 4, text: "<img src=x onerror=alert(1)>" },
+    ],
+  };
+  const hash = await toHash(project);
+  assert.match(hash, /^#play=[\w-]+$/);
+  const back = await fromHash(hash, options);
+  assert.deepEqual(back.cues, project.cues);
+  assert.equal(back.title, project.title);
+  assert.equal(back.link, project.link);
+  assert.equal(back.effects, "Rain");
+  await assert.rejects(fromHash(hash.slice(0, -9), options));
+  await assert.rejects(fromHash("#play=<script>", options));
+  const evil = await toHash({
+    ...project,
+    link: "https://user:pw@evil.example/a.mp3",
+  });
+  await assert.rejects(fromHash(evil, options));
+  const odd = await fromHash(
+    await toHash({ ...project, effects: "Nope" }),
+    options,
+  );
+  assert.equal(odd.effects, "Cinema");
+  const box = pack(project, new Blob(["song bytes"], { type: "audio/mpeg" }));
+  const opened = await unpack(box, options);
+  assert.equal(await opened.media.text(), "song bytes");
+  assert.equal(opened.media.type, "audio/mpeg");
+  await assert.rejects(unpack(new Blob(["junk"]), options));
+}
+
+import { envelope, mood, feelings } from "./emotions.js";
+for (const effect of accents.slice(1, -1)) {
+  const curve = Array.from({ length: 900 }, (_, i) =>
+    envelope(effect, i / 100, 0.5),
+  );
+  const peak = Math.max(...curve);
+  assert.ok(curve[0] === 0 && peak > 0.98 && curve.at(-1) === 0, effect);
+  // Builds, peaks once and lets go. Never jumps between frames.
+  const top = curve.indexOf(peak);
+  assert.ok(
+    curve.every(
+      (v, i) =>
+        !i || (i <= top ? v >= curve[i - 1] - 1e-9 : v <= curve[i - 1] + 1e-9),
+    ),
+    effect,
+  );
+}
+for (const [word, effect] of Object.entries({
+  lonely: "Loneliness",
+  rage: "Anger",
+  afraid: "Fear",
+  hope: "Hope",
+  remember: "Nostalgia",
+  love: "Heartbeat",
+  broken: "Fracture",
+  crying: "Tears",
+  stars: "Stars",
+}))
+  assert.equal(accentFor({}, 0, word), effect);
+{
+  // Three sad words in a row share one swell. Never more than three layers.
+  const q = {
+    text: "tears rain cry sad",
+    t: 0,
+    words: [0, 0.4, 0.8, 1.2].map((start) => ({ start, end: start + 0.3 })),
+  };
+  const active = events([q], 0, 1.6);
+  assert.ok(active.length <= 3 && active[0].strength < 0.5);
+  assert.deepEqual(events([q], 0, 1.6), active);
+  assert.ok(
+    Object.values(mood(active)).every((v) => v >= 0 && Number.isFinite(v)),
+  );
+}
+console.log("All checks passed");
