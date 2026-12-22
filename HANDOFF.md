@@ -116,9 +116,8 @@ seconds, text and optional review, fixed (corrected by hand), words
 media (MP4 File) and updated. After first save, edits autosave locally.
 Clearing site data erases entries. Different origins have separate libraries.
 
-The Worker was tested in the local Workers runtime with stand-in providers.
-Real provider calls remain unverified until keys are added. Check quotas and
-singing accuracy then. On the published origin, YouTube playback, line timing,
+The deployed Worker was tested once per provider with the 19-second sample song.
+Both returned word times. Longer songs and quotas remain unverified. On the published origin, YouTube playback, line timing,
 shared links, 1080 × 1920 export with sound and Album reopening were tested in
 Chromium. Spotify was tested signed out, which gives a 30-second clip. Native
 iPhone export and sharing remain unverified. Beat estimates can follow

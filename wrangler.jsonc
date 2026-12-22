@@ -18,5 +18,7 @@
     },
   ],
   // Created on first deploy. Free plan storage stops at 1 GB, it never bills.
-  "kv_namespaces": [{ "binding": "SHARES" }],
+  "kv_namespaces": [
+    { "binding": "SHARES", "id": "135ab7af1bac43b2873cec575bb570f5" },
+  ],
 }

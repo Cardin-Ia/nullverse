@@ -1689,7 +1689,16 @@ async function openShare(file, download) {
   ui.shareShort.hidden = ui.shareStop.hidden = true;
   ui.shareVideo.hidden = !file;
   ui.shareVideo.onclick = () => shareFile(file, download);
+  ui.shareCopy.textContent = "Copy link";
+  ui.shareNote.textContent = "";
   ui.sharePanel.showModal();
+  // Sharing may have been set up since this page opened.
+  if (local && apiBase && !services.share) {
+    say("Checking your server…");
+    await checkServices();
+    say("");
+    if (!ui.sharePanel.open) return;
+  }
   if (local && services.share) {
     const megabytes = (currentBlob.size / 1048576).toFixed(1);
     ui.shareNote.textContent =
@@ -1727,7 +1736,7 @@ async function openShare(file, download) {
     show(
       url,
       local
-        ? "This link plays the lyrics and visuals without sound, because the song is a file on your device. Load the song from YouTube or Spotify to share it with sound."
+        ? "No sound in this link. Your song is a file on this device and your server could not be reached to host it. Close this and try again, or use a YouTube or Spotify link."
         : isDemo
           ? "Anyone with this link can watch it, with sound."
           : "Anyone with this link can watch it. The song plays from " +
@@ -1736,6 +1745,10 @@ async function openShare(file, download) {
               ? ". People who are not signed in to Spotify hear a 30-second clip."
               : "."),
     );
+    if (local) {
+      ui.shareCopy.textContent = "Copy silent link";
+      ui.shareSend.hidden = true;
+    }
     if (url.length > 1900)
       say(
         "This link is " +
