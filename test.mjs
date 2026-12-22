@@ -704,7 +704,7 @@ import {
   );
 }
 
-import { toHash, fromHash, pack, unpack } from "./sharelink.js";
+import { toHash, fromHash, pack, unpack, mend } from "./sharelink.js";
 import { accents } from "./emotions.js";
 {
   const options = {
@@ -771,6 +771,11 @@ import { accents } from "./emotions.js";
   const box = pack(project, new Blob(["song bytes"], { type: "audio/mpeg" }));
   const opened = await unpack(box, options);
   assert.equal(await opened.media.text(), "song bytes");
+  // Safari kept the lyrics in front of the sound. Such copies are repaired,
+  // and real recordings pass through untouched.
+  assert.equal(await (await mend(box)).text(), "song bytes");
+  for (const fine of [opened.media, new Blob(["ID3\x04 music"]), new Blob([])])
+    assert.equal(await mend(fine), fine);
   assert.equal(opened.media.type, "audio/mpeg");
   await assert.rejects(unpack(new Blob(["junk"]), options));
   // The cover travels inside hosted songs, as picture data only.

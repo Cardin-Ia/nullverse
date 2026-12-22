@@ -1412,6 +1412,43 @@ dialog .actions .hot {
   margin-left: auto;
   margin-right: 8px;
 }
+#bareOn {
+  display: none;
+  margin-right: 8px;
+}
+.karaoke #bareOn {
+  display: block;
+}
+.karaoke #guestKeep[hidden] + #bareOn {
+  margin-left: auto;
+}
+.karaoke .screen:has(#begin:not([hidden])) #bareOn {
+  visibility: hidden;
+}
+#bareOff:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: none;
+}
+.bare .modebar,
+.bare .transport {
+  display: none;
+}
+/* Web players stop when removed, so theirs is only made invisible. */
+.bare .screen #dock {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.bare .screen:has(#dock) canvas {
+  height: 100%;
+}
 #dock button {
   display: inline-flex;
   width: auto;
@@ -1536,4 +1573,22 @@ dialog .actions .hot {
 .punch label[hidden],
 #aiNote[hidden] {
   display: none;
+}
+/* Three buttons share a phone's width with a shared song's title above. */
+@media (max-width: 560px) {
+  .guest .modebar {
+    flex-wrap: wrap;
+    gap: 8px 6px;
+  }
+  .guest #playingTitle {
+    flex: 0 0 100%;
+  }
+  .guest .modebar button {
+    flex: 1 1 auto;
+    justify-content: center;
+    margin: 0;
+    padding: 9px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
 }

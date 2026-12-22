@@ -186,10 +186,27 @@ export async function unpack(blob, options) {
   const project = unfold(data, options);
   if (typeof data.i === "string" && cover.test(data.i)) project.art = data.i;
   if (blob.size > 4 + n)
-    project.media = blob.slice(
-      4 + n,
-      blob.size,
-      /^audio\/[\w.+-]{1,30}$/.test(data.t) ? data.t : "audio/mpeg",
-    );
+    // A copy, not a slice. Safari saves the whole file behind a slice, so the
+    // Album would get the lyrics in front of the sound.
+    project.media = new Blob([await blob.slice(4 + n).arrayBuffer()], {
+      type: /^audio\/[\w.+-]{1,30}$/.test(data.t) ? data.t : "audio/mpeg",
+    });
   return project;
+}
+// Songs Safari saved that way still hold their sound, after the lyrics.
+export async function mend(media) {
+  const bytes = await media.arrayBuffer();
+  const n = bytes.byteLength > 5 ? new DataView(bytes).getUint32(0) : 0;
+  if (!n || n > 3e6 || 4 + n >= bytes.byteLength) return media;
+  try {
+    const head = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        new Uint8Array(bytes, 4, n),
+      ),
+    );
+    if (typeof head.n !== "string" || !Array.isArray(head.c)) return media;
+  } catch {
+    return media;
+  }
+  return new Blob([bytes.slice(4 + n)], { type: media.type });
 }

@@ -5,7 +5,7 @@ import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
 import { fit, sung, loudness } from "./vocalfit";
 import { parseLRC, isLabel, findTiming, songName } from "./autotime";
-import { toHash, fromHash, pack, unpack } from "./sharelink";
+import { toHash, fromHash, pack, unpack, mend } from "./sharelink";
 import { songCard } from "./card";
 import { playbackControls } from "./controls";
 import { album, storageError, shareFile } from "./album";
@@ -759,6 +759,7 @@ async function load(file, project) {
   ui.change.disabled = ui.publish.disabled = ui.play.disabled = true;
   try {
     let blob = file || (await (await fetch("./gone.mp3")).blob());
+    if (project) blob = await mend(blob);
     let data = await blob.arrayBuffer();
     error("Decoding audio…");
     let decoded = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(
@@ -1161,6 +1162,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     hint.textContent = msg;
     // A problem inside the player can only be fixed where it is visible.
     tuck(false);
+    bare(false);
     if (audio !== localAudio) return;
     // Nothing connected. The previous local song is still loaded.
     if (currentBlob) [ui.title.textContent, ui.meta.textContent] = before;
@@ -1829,8 +1831,25 @@ ui.library.onclick = async () => {
   await listAlbum();
 };
 
+// Only the picture stays. A tap, Escape or leaving full screen undoes it.
+function bare(on) {
+  if (on === !ui.bareOff.hidden) return;
+  document.body.classList.toggle("bare", on);
+  ui.bareOff.hidden = !on;
+  ui.dock.inert = on;
+  // Phones without full screen still lose everything of ours.
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement)
+    document.exitFullscreen().catch(() => {});
+}
+ui.bareOn.onclick = () => bare(true);
+ui.bareOff.onclick = () => bare(false);
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) bare(false);
+});
 // Playback reuses the studio audio element, canvas and transport.
 function mode(on) {
+  bare(false);
   document.body.classList.toggle("karaoke", on);
   ui.playback.setAttribute("aria-pressed", String(on));
   ui.playback.textContent = !on
@@ -1873,7 +1892,7 @@ document.addEventListener("keydown", (e) => {
     e.target.closest("input,select,#volumeBox,#speedBox,dialog")
   )
     return;
-  if (e.key === "Escape") mode(false);
+  if (e.key === "Escape") return ui.bareOff.hidden ? mode(false) : bare(false);
   if (e.code === "Space" && !e.repeat) {
     e.preventDefault();
     ui.play.click();
