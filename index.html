@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-DuNmkHRl.js"></script>
+<script type="module" crossorigin src="./assets/index-BrQzu3Js.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-DzFpuH8d.css">
+<link rel="stylesheet" crossorigin href="./assets/index-i07z_BUC.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -28,6 +28,7 @@
         <small>● &nbsp; PREVIEW</small
         ><canvas width="1080" height="1920"></canvas><small>9:16</small>
       </div>
+      <div id="dock" hidden></div>
       <div class="transport">
         <button id="play" aria-label="Play or pause"></button
         ><span id="time"></span>
@@ -42,6 +43,30 @@
           />
         </div>
         <span id="end"></span><button id="mute" aria-label="Mute"></button>
+      </div>
+      <div class="mix">
+        <label
+          >Volume
+          <input
+            type="range"
+            aria-label="Volume"
+            id="volume"
+            min="0"
+            max="1"
+            step=".01"
+            value="1"
+        /></label>
+        <label
+          >Speed
+          <input
+            type="range"
+            aria-label="Playback speed"
+            id="speed"
+            min=".5"
+            max="2"
+            step=".05"
+            value="1" /></label
+        ><button id="normal" title="Reset speed">1×</button>
       </div>
     </section>
     <section class="panel">
@@ -58,7 +83,7 @@
         ><span role="status" id="saved"></span>
       </div>
       <div id="choices" hidden>
-        <button id="generate">Auto-generate lyrics</button
+        <button id="generate">Transcribe with Gemini</button
         ><button id="enter">Paste my lyrics</button>
       </div>
       <div class="styles">
@@ -98,8 +123,16 @@
           <option>Cinema</option>
           <option>Prism</option>
           <option>Tape</option>
+          <option>Rain</option>
+          <option>Smoke</option>
+          <option>Embers</option>
+          <option>Storm</option>
           <option>Off</option></select
         ><button id="wordSync">Word timing</button>
+      </div>
+      <div class="punch">
+        <label><input id="glow" type="checkbox" checked />Word glow</label
+        ><small>Mark a word with ✦ in Word timing</small>
       </div>
       <div class="heading">
         <strong>Lyrics</strong><small id="count"></small
@@ -116,22 +149,37 @@
           <input id="offset" type="number" value="0" step="10" /></label
         ><button id="applyOffset">Shift all</button>
       </div>
+      <label class="pick"
+        >Tap from<select
+          id="tapFrom"
+          aria-label="Start tap sync from lyric"
+        ></select
+      ></label>
       <div id="rows"></div>
       <div class="actions">
         <button id="add"><i data-lucide="plus"></i>Add cue</button
         ><button id="tap">Tap sync</button
+        ><button id="backTap" hidden>Undo tap</button
         ><button id="finish" hidden>Stop</button>
       </div>
       <p>
         Tap a time to seek. Drag the slider or type seconds. “Now” sets the
-        start at the playhead. Tap sync starts playback. Tap again for each
-        line.
+        start at the playhead. Choose a lyric or tap its timestamp. Tap sync
+        starts with a lead-in. Tap for each line. Undo tap rewinds for another
+        try.
       </p>
-      <button id="ai">Align vocals</button
+      <button id="jsonOpen">Import JSON</button
+      ><button id="ai">Align vocals</button
       ><button hidden id="cancelAI">Cancel</button
       ><button id="undo" disabled>Undo timing</button>
       <p id="modelInfo">
-        Local English AI · First use downloads a model. ! marks cues to check.
+        ! marks cues to check.
+        <a
+          href="https://www.gliss.pro/tools/alignment"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Align with Gliss ↗</a
+        ><br /><span id="service"></span>
       </p>
       <p id="status" role="status"></p>
     </section>
@@ -166,13 +214,14 @@
     <button class="close">×</button>
     <h2>Change track</h2>
     <input type="file" id="file" accept=".mp3,.wav,.m4a" />
-    <p>MP3, WAV or M4A · Audio stays on this device.</p>
+    <p>MP3, WAV or M4A · Only send audio to AI with your approval.</p>
     <input
       id="link"
       placeholder="YouTube, Spotify or direct audio URL"
     /><button id="embed">Load link</button>
     <p id="hint" role="status"></p>
     <button id="upload" hidden>Upload audio</button>
+    <button hidden id="useWeb" class="hot">Use web player</button>
     <div id="player"></div>
 
     <button id="demo">Restore demo</button>
@@ -185,13 +234,34 @@
       Paste plain lyrics or timestamped LRC lines. Align vocals uses your words.
     </p>
     <div class="actions">
-      <button class="hot" id="syncPaste">Use &amp; align vocals</button
+      <button class="hot" id="syncPaste">Align with ElevenLabs</button
       ><button id="apply">Use lyrics</button>
     </div>
-    <p>
-      Alignment runs on this device. Choose Use lyrics to keep LRC timestamps or
-      time the lines manually.
+    <p id="pasteHelp">
+      Choose Use lyrics to keep LRC timestamps or time the lines manually.
+      ElevenLabs needs a configured backend.
     </p>
+  </dialog>
+  <dialog id="jsonPanel">
+    <button class="close">×</button>
+    <h2>Import timed lyrics</h2>
+    <p>
+      Copy JSON or download lyrics_alignment.json from
+      <a
+        target="_blank"
+        rel="noopener noreferrer"
+        href="https://www.gliss.pro/tools/alignment"
+        >Gliss alignment ↗</a
+      >. Matching text keeps your existing line breaks. Other lyrics will
+      replace the current cues.
+    </p>
+    <input id="jsonFile" type="file" accept=".json,application/json" /><textarea
+      id="jsonText"
+      rows="7"
+      placeholder='{"words":[{"word":"Hello","start":1.2,"end":1.7}]}'
+    ></textarea>
+    <p role="alert" id="jsonError"></p>
+    <button class="hot" id="jsonApply">Import timings</button>
   </dialog>
   <dialog id="result">
     <button class="close">×</button>
