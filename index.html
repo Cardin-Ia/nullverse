@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-BJWsi9mL.js"></script>
+<script type="module" crossorigin src="./assets/index-BMS806rI.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-BAR3Viw2.css">
+<link rel="stylesheet" crossorigin href="./assets/index-B_Y2q262.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -48,6 +48,7 @@
     <section class="screen">
       <div class="modebar">
         <span id="playingTitle">Code-style karaoke</span
+        ><button id="guestKeep" hidden>Add to Album</button
         ><button id="playback" aria-pressed="false">Playback Mode</button>
       </div>
       <div class="stage">
@@ -342,6 +343,20 @@
       On this browser only. Clearing site data can erase these projects and
       videos.
     </p>
+    <div class="shared">
+      <label for="sharedLink">Open a shared Nullverse link</label>
+      <input
+        id="sharedLink"
+        inputmode="url"
+        autocomplete="off"
+        placeholder="Paste the link"
+      />
+      <div class="actions">
+        <button id="sharedOpen" class="hot">Open and edit</button
+        ><button id="sharedKeep">Add to Album</button>
+      </div>
+      <p role="status" id="sharedStatus"></p>
+    </div>
     <div id="entries"></div>
     <p role="status" id="albumMessage"></p>
   </dialog>
@@ -378,7 +393,7 @@
       inputmode="url"
       autocomplete="off"
       aria-label="Song link"
-      placeholder="YouTube, Spotify or audio link"
+      placeholder="YouTube, Spotify, audio or Nullverse link"
     />
     <input
       id="linkTitle"
