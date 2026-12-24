@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-B8dHPEgt.js"></script>
+<script type="module" crossorigin src="./assets/index-BefuskEb.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-BvBhG3NI.css">
+<link rel="stylesheet" crossorigin href="./assets/index-DLi1kDbF.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -47,6 +47,7 @@
   <main>
     <section class="screen">
       <div class="modebar">
+        <button id="compact" title="Collapse or expand preview">−</button>
         <span id="playingTitle">Code-style karaoke</span
         ><button id="guestKeep" hidden>Add to Album</button
         ><button id="bareOn" title="Tap the screen to bring everything back">
@@ -109,168 +110,370 @@
       </div>
     </section>
     <section class="panel">
-      <div class="track">
-        <button class="cover" id="coverOpen" aria-label="Change cover art">
-          <i data-lucide="audio-lines"></i>
-        </button>
-        <div class="info">
-          <div class="name">
-            <strong id="title"></strong
-            ><button id="detailsOpen" aria-label="Edit song name and cover">
-              <i data-lucide="pencil"></i>
-            </button>
+      <nav id="tabs" aria-label="Studio tools">
+        <button data-tab="trackPane">Track</button
+        ><button data-tab="lyricsPane">Lyrics</button
+        ><button data-tab="stylePane">Style</button
+        ><button data-tab="timePane">Timeline</button>
+      </nav>
+      <p id="status" role="status"></p>
+      <div class="pane" id="trackPane">
+        <div class="track">
+          <button class="cover" id="coverOpen" aria-label="Change cover art">
+            <i data-lucide="audio-lines"></i>
+          </button>
+          <div class="info">
+            <div class="name">
+              <strong id="title"></strong
+              ><button id="detailsOpen" aria-label="Edit song name and cover">
+                <i data-lucide="pencil"></i>
+              </button>
+            </div>
+            <div id="meta"></div>
           </div>
-          <div id="meta"></div>
+          <button id="change">
+            <i data-lucide="repeat-2"></i>Change track
+          </button>
         </div>
-        <button id="change"><i data-lucide="repeat-2"></i>Change track</button>
+        <div class="project">
+          <button id="save">Save project</button
+          ><button id="shareOpen"><i data-lucide="share-2"></i>Share</button
+          ><span role="status" id="saved"></span>
+        </div>
+        <button class="drop" id="dropTrack">
+          <b>↑</b> Drop audio or browse <small>MP3 · WAV · M4A</small>
+        </button>
+        <div class="rail">
+          <button id="linkOpen">Open a link</button
+          ><button id="artOpen">Name & cover</button>
+        </div>
+        <h3>Start creating</h3>
+        <div id="startChoices">
+          <button id="autoStart">
+            <span>Generate lyrics</span> <small>Gemini</small></button
+          ><button id="pasteStart">
+            I have lyrics <small>ElevenLabs or manual</small></button
+          ><button id="manualStart">
+            Sync manually <small>Tap to the vocals</small>
+          </button>
+        </div>
+        <p id="quota"></p>
+        <details>
+          <summary>Keyboard shortcuts</summary>
+          <p>
+            Space · play or pause &nbsp; / &nbsp; T · tap sync &nbsp; / &nbsp; F
+            · playback mode &nbsp; / &nbsp; ← → · seek 2 s &nbsp; / &nbsp; Ctrl
+            or ⌘ Z · undo &nbsp; / &nbsp; Shift Z with Ctrl or ⌘ · redo
+          </p>
+        </details>
       </div>
-      <div class="project">
-        <button id="save">Save project</button
-        ><button id="shareOpen"><i data-lucide="share-2"></i>Share</button
-        ><span role="status" id="saved"></span>
-      </div>
-      <div class="sync">
-        <div class="syncHead">
-          <strong>Sync lyrics</strong><small id="service"></small>
+      <div class="pane" id="lyricsPane" hidden>
+        <div class="sync">
+          <div class="syncHead">
+            <strong>Sync lyrics</strong><small id="service"></small>
+          </div>
+          <small id="allowance"></small>
+          <div id="choices" hidden>
+            <button id="generate">Transcribe with Gemini</button
+            ><button id="enter">Paste my lyrics</button>
+          </div>
+          <div class="syncTools">
+            <button id="ai">Align with ElevenLabs</button>
+          </div>
+          <details>
+            <summary>Advanced import</summary>
+            <div class="rail">
+              <a
+                id="gliss"
+                href="https://www.gliss.pro/tools/alignment"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Align with Gliss ↗</a
+              ><button id="jsonOpen">Import JSON</button>
+            </div>
+          </details>
+          <button hidden id="cancelAI">Cancel request</button>
+          <p class="tip">
+            Align in Gliss, copy its JSON, then choose Import JSON.
+          </p>
         </div>
-        <div id="choices" hidden>
-          <button id="generate">Transcribe with Gemini</button
-          ><button id="enter">Paste my lyrics</button>
+        <div class="rail" id="reviewBar">
+          <button id="review">Review</button
+          ><button id="checked">Mark checked</button
+          ><button id="wordSync">Word timing</button>
         </div>
-        <div class="syncTools">
-          <button id="ai">Align with ElevenLabs</button
-          ><a
-            id="gliss"
-            href="https://www.gliss.pro/tools/alignment"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Align with Gliss ↗</a
-          ><button id="jsonOpen">Import JSON</button>
+        <div class="heading">
+          <strong>Lyrics</strong><small id="count"></small
+          ><button id="paste">
+            <i data-lucide="clipboard"></i>Paste lyrics
+          </button>
         </div>
-        <button hidden id="cancelAI">Cancel request</button>
-        <p class="tip">
-          Align in Gliss, copy its JSON, then choose Import JSON.
+        <details>
+          <summary>Timing preferences</summary>
+          <div class="tools">
+            <label
+              >Step<select id="nudge">
+                <option value=".01">10 ms</option>
+                <option value=".05" selected>50 ms</option>
+                <option value=".1">100 ms</option>
+                <option value=".5">500 ms</option>
+              </select></label
+            ><label><input type="checkbox" id="follow" />Shift following</label
+            ><label><input type="checkbox" id="snap" />Snap to beat</label
+            ><label
+              ><input type="number" id="bpm" min="30" max="300" /> BPM</label
+            >
+          </div>
+          <div class="offset">
+            <label
+              >Whole track · ms
+              <input id="offset" type="number" value="0" step="10" /></label
+            ><button id="applyOffset">Shift all</button>
+          </div>
+        </details>
+        <label class="pick"
+          >Lyric<select
+            id="tapFrom"
+            aria-label="Start tap sync from lyric"
+          ></select
+        ></label>
+        <div class="rail" id="lineTools">
+          <label><input type="checkbox" id="locked" />Lock selection</label
+          ><button id="editLine">Lyric settings</button>
+        </div>
+        <div id="tapGuide" hidden></div>
+        <div id="rows"></div>
+        <div class="actions">
+          <button id="add"><i data-lucide="plus"></i>Add cue</button
+          ><button id="tap">Tap sync</button
+          ><button id="backTap" hidden>Undo tap</button
+          ><button id="finish" hidden>Stop</button
+          ><button id="undo" disabled>Undo</button
+          ><button id="redo" disabled>Redo</button>
+        </div>
+        <p>
+          Tap a timestamp to seek. Choose a lyric and start Tap sync to mark it
+          by ear.
         </p>
       </div>
-      <p id="status" role="status"></p>
-      <div class="styles">
-        <label
-          >Theme<select id="theme">
-            <option>Auto</option>
+      <div class="pane" id="stylePane" hidden>
+        <div class="styles">
+          <label
+            >Theme<select id="theme">
+              <option>Auto</option>
+              <option>Mixed</option>
+              <option>Rose</option>
+              <option>Glacier</option>
+              <option>Amber</option>
+              <option>Orchid</option>
+              <option>Terminal</option>
+              <option>Paper</option>
+            </select></label
+          >
+          <label
+            >Language<select id="lang">
+              <option>JavaScript</option>
+              <option>Mixed</option>
+              <option>TypeScript</option>
+              <option>Python</option>
+              <option>Ruby</option>
+              <option>Java</option>
+              <option>C</option>
+              <option>HTML</option>
+              <option>Assembly</option>
+            </select></label
+          ><label
+            >Motion<select id="motion">
+              <option>Macro Track</option>
+              <option>Mixed</option>
+              <option>Beat Snap</option>
+              <option>Push In</option>
+              <option>Pull Back</option>
+              <option>Orbit</option>
+              <option>Handheld</option>
+              <option>Whip Pan</option>
+              <option>Crane</option>
+              <option>Drop</option>
+              <option>Pendulum</option>
+              <option>Pulse</option>
+              <option>Dutch Tilt</option>
+              <option>Editor Crash</option>
+              <option>Restrained</option>
+            </select></label
+          >
+        </div>
+        <div class="pairs">
+          <label
+            >Writing<select id="writing">
+              <option>Creative</option>
+              <option>Literal</option>
+              <option>Emotional</option>
+            </select></label
+          ><label>Code style<select id="syntax"></select></label>
+        </div>
+        <code id="sample"></code><small id="explain"></small>
+        <div class="rail">
+          <label><input type="checkbox" id="hints" />Autocomplete</label
+          ><button id="editStyle">Edit current lyric</button>
+        </div>
+        <label id="crashControl" hidden
+          >Crash at cue<select id="crash"></select
+        ></label>
+        <div class="looks">
+          <span>Effects</span
+          ><select id="effects" aria-label="Visual effects">
+            <option>Cinema</option>
             <option>Mixed</option>
-            <option>Rose</option>
-            <option>Glacier</option>
-            <option>Amber</option>
-            <option>Orchid</option>
-            <option>Terminal</option>
-            <option>Paper</option>
-          </select></label
+            <option>Prism</option>
+            <option>Tape</option>
+            <option>Rain</option>
+            <option>Smoke</option>
+            <option>Embers</option>
+            <option>Storm</option>
+            <option>Aurora</option>
+            <option>Snow</option>
+            <option>Fireflies</option>
+            <option>Bokeh</option>
+            <option>Off</option>
+          </select>
+        </div>
+        <div class="punch">
+          <label><input id="glow" type="checkbox" checked />Word effects</label
+          ><label
+            title="Gemini reads the lyrics and picks the words that carry emotion"
+            ><input id="aiWords" type="checkbox" />AI picks words</label
+          >
+        </div>
+        <p id="aiNote">
+          AI sends the lyrics to Google Gemini. Change any word in Word timing.
+        </p>
+
+        <label class="rail"
+          >Intensity<input
+            type="range"
+            min="0"
+            max="140"
+            value="85"
+            id="intensity"
+          /><output id="strength">85%</output></label
         >
-        <label
-          >Language<select id="lang">
-            <option>JavaScript</option>
-            <option>Mixed</option>
-            <option>TypeScript</option>
-            <option>Python</option>
-            <option>Ruby</option>
-            <option>Java</option>
-            <option>C</option>
-            <option>HTML</option>
-            <option>Assembly</option>
-          </select></label
-        ><label
-          >Motion<select id="motion">
-            <option>Macro Track</option>
-            <option>Mixed</option>
-            <option>Beat Snap</option>
-            <option>Push In</option>
-            <option>Pull Back</option>
-            <option>Orbit</option>
-            <option>Handheld</option>
-            <option>Whip Pan</option>
-            <option>Crane</option>
-            <option>Drop</option>
-            <option>Pendulum</option>
-            <option>Pulse</option>
-            <option>Dutch Tilt</option>
-            <option>Editor Crash</option>
-            <option>Restrained</option>
-          </select></label
-        >
+        <div class="pairs">
+          <label
+            >Opening<select id="intro">
+              <option>Title</option>
+              <option>Fade</option>
+              <option>None</option>
+            </select></label
+          ><label
+            >Ending<select id="ending">
+              <option>Fade</option>
+              <option>Crash</option>
+              <option>Shutdown</option>
+              <option>Loop</option>
+              <option>None</option>
+            </select></label
+          >
+        </div>
+        <div class="rail">
+          <strong>Explore looks</strong
+          ><select id="galleryKind" aria-label="Preview type">
+            <option>Motion</option>
+            <option>Effects</option>
+          </select>
+        </div>
+        <div id="gallery"></div>
       </div>
-      <div class="syntaxPick">
-        <label>Code style<select id="syntax"></select></label
-        ><label>Selected lyric<select id="lineSyntax"></select></label>
+      <div class="pane" id="timePane" hidden>
+        <div id="sequence"></div>
+        <div class="rail">
+          <button id="trackEffect">Effect at playhead</button
+          ><button id="timeUndo">Undo</button
+          ><button id="timeRedo">Redo</button>
+        </div>
       </div>
-      <code id="sample"></code>
-      <label id="crashControl" hidden
-        >Crash at cue<select id="crash"></select
-      ></label>
-      <div class="looks">
-        <span>Effects</span
-        ><select id="effects" aria-label="Visual effects">
-          <option>Cinema</option>
-          <option>Mixed</option>
-          <option>Prism</option>
-          <option>Tape</option>
-          <option>Rain</option>
-          <option>Smoke</option>
-          <option>Embers</option>
-          <option>Storm</option>
-          <option>Aurora</option>
-          <option>Snow</option>
-          <option>Fireflies</option>
-          <option>Bokeh</option>
-          <option>Off</option></select
-        ><button id="wordSync">Word timing</button>
-      </div>
-      <div class="punch">
-        <label><input id="glow" type="checkbox" checked />Word effects</label
-        ><label
-          title="Gemini reads the lyrics and picks the words that carry emotion"
-          ><input id="aiWords" type="checkbox" />AI picks words</label
-        >
-      </div>
-      <p id="aiNote">
-        AI sends the lyrics to Google Gemini. Change any word in Word timing.
-      </p>
-      <div class="heading">
-        <strong>Lyrics</strong><small id="count"></small
-        ><button id="paste"><i data-lucide="clipboard"></i>Paste lyrics</button>
-      </div>
-      <div class="tools">
-        <label><input type="checkbox" id="follow" />Shift following</label
-        ><label><input type="checkbox" id="snap" />Snap to beat</label
-        ><label><input type="number" id="bpm" min="30" max="300" /> BPM</label>
-      </div>
-      <div class="offset">
-        <label
-          >Whole track · ms
-          <input id="offset" type="number" value="0" step="10" /></label
-        ><button id="applyOffset">Shift all</button>
-      </div>
-      <label class="pick"
-        >Tap from<select
-          id="tapFrom"
-          aria-label="Start tap sync from lyric"
-        ></select
-      ></label>
-      <div id="rows"></div>
-      <div class="actions">
-        <button id="add"><i data-lucide="plus"></i>Add cue</button
-        ><button id="tap">Tap sync</button
-        ><button id="backTap" hidden>Undo tap</button
-        ><button id="finish" hidden>Stop</button
-        ><button id="undo" disabled>Undo timing</button>
-      </div>
-      <p>
-        Tap a time to seek. Drag the slider or type seconds. “Now” sets the
-        start at the playhead. Choose a lyric or tap its timestamp. Tap sync
-        starts with a lead-in. Tap for each line. Undo tap rewinds for another
-        try. ! marks lines to check by ear.
-      </p>
     </section>
   </main>
+  <dialog id="linePanel">
+    <button class="close">×</button>
+    <h2>Lyric settings</h2>
+    <p id="lineLabel"></p>
+    <div class="pairs">
+      <label>Code override<select id="lineSyntax"></select></label
+      ><label>Camera<select id="lineMotion"></select></label
+      ><label>Environment<select id="lineEffect"></select></label
+      ><label>Code effect<select id="trick"></select></label>
+    </div>
+    <label class="rail"
+      >Effect delay · s<input type="number" step=".01" min="0" id="delay"
+    /></label>
+    <label
+      >Custom code or template<textarea
+        maxlength="6000"
+        id="custom"
+        rows="3"
+        placeholder="Use {words} to insert this lyric"
+      ></textarea>
+    </label>
+    <div class="rail">
+      <button id="copyTemplate">Save template</button
+      ><button id="useTemplate">Use saved template</button
+      ><button class="hot" id="lineDone">Done</button>
+    </div>
+  </dialog>
+  <dialog id="exportPanel">
+    <button class="close">×</button>
+    <h2>Export video</h2>
+    <canvas id="framing" aria-label="Output framing"></canvas>
+    <div class="pairs">
+      <label
+        >Aspect ratio<select id="ratio">
+          <option>9:16</option>
+          <option>16:9</option>
+          <option>1:1</option>
+          <option>4:5</option>
+        </select></label
+      >
+      <label
+        >Resolution<select id="resolution">
+          <option>720</option>
+          <option selected>1080</option>
+          <option>1440</option>
+        </select></label
+      >
+      <label
+        >Frames per second<select id="fps">
+          <option>24</option>
+          <option>30</option>
+          <option>60</option>
+        </select></label
+      >
+      <label
+        >Quality<select id="quality">
+          <option value="2">Draft</option>
+          <option value="5" selected>Standard</option>
+          <option value="10">High</option>
+        </select></label
+      >
+      <label
+        >Duration<select id="scope">
+          <option>Full song</option>
+          <option>Timeline selection</option>
+        </select></label
+      >
+      <label
+        >Audio<select id="sound">
+          <option>Original</option>
+          <option>Silent</option>
+        </select></label
+      >
+    </div>
+    <label><input type="checkbox" id="branding" />Nullverse watermark</label>
+    <p id="spec"></p>
+    <div class="rail">
+      <button id="trial">5 s test render</button
+      ><button class="hot" id="fullRender">Render MP4</button>
+    </div>
+  </dialog>
   <dialog id="access">
     <form method="dialog">
       <h2>Unlock vocal tools</h2>
@@ -297,28 +500,33 @@
       <h2>Use AI sync</h2>
       <button class="hot" id="freeSong" value="free" formnovalidate></button>
       <p id="freeNone">No free songs left today. More at midnight UTC.</p>
-      <label for="keyValue" id="keyLabel"></label>
-      <input
-        id="keyValue"
-        type="password"
-        autocomplete="off"
-        maxlength="128"
-        required
-      />
-      <p id="keyHelp">
-        Your key goes through the Nullverse server to ElevenLabs. It is not
-        saved and is forgotten when you reload.
-        <a
-          href="https://elevenlabs.io/app/settings/api-keys"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Get a key ↗</a
-        >
-        The site owner can enter the access code here instead.
-      </p>
+      <details id="advancedKey">
+        <summary>Advanced access</summary>
+        <label for="keyValue" id="keyLabel"></label>
+        <input
+          id="keyValue"
+          type="password"
+          autocomplete="off"
+          maxlength="128"
+          required
+        />
+        <p id="keyHelp">
+          Your key goes through the Nullverse server to ElevenLabs. It is not
+          saved and is forgotten when you reload.
+          <a
+            href="https://elevenlabs.io/app/settings/api-keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Get a key ↗</a
+          >
+          The site owner can enter the access code here instead.
+        </p>
+        <div class="actions">
+          <button id="keyUse" value="key">Continue</button>
+        </div>
+      </details>
       <div class="actions">
-        <button id="keyUse" value="key">Continue</button
-        ><button formnovalidate value="cancel">Cancel</button>
+        <button formnovalidate value="cancel">Cancel</button>
       </div>
     </form>
   </dialog>
@@ -413,6 +621,20 @@
       </div>
       <p role="status" id="sharedStatus"></p>
     </div>
+    <div class="rail">
+      <input type="search" id="find" placeholder="Search Album" /><select
+        id="sort"
+        aria-label="Album order"
+      >
+        <option>Recent</option>
+        <option>Name</option>
+        <option>Favorites</option>
+        <option>Drafts</option>
+        <option>Trash</option></select
+      ><button id="restoreFile">Import project</button>
+    </div>
+    <input id="backup" type="file" hidden accept=".nullverse" />
+    <p id="usage"></p>
     <div id="entries"></div>
     <p role="status" id="albumMessage"></p>
   </dialog>
@@ -436,7 +658,9 @@
   <dialog id="source">
     <button class="close">×</button>
     <h2>Change track</h2>
-    <input
+    <button class="drop" id="choose">Drop a recording or browse files</button
+    ><input
+      hidden
       type="file"
       id="file"
       accept=".mp3,.wav,.m4a"
@@ -486,15 +710,15 @@
       placeholder="One lyric per line"
     ></textarea>
     <p>
-      Paste plain lyrics or timestamped LRC lines. Align vocals uses your words.
+      Paste plain lyrics or timestamped LRC lines. Alignment keeps your wording.
     </p>
     <div class="actions">
       <button class="hot" id="syncPaste">Align with ElevenLabs</button
       ><button id="apply">Use lyrics</button>
     </div>
     <p id="pasteHelp">
-      Choose Use lyrics to keep LRC timestamps or time the lines manually.
-      ElevenLabs needs a configured backend.
+      Choose Use lyrics to keep LRC timestamps or time the lines manually. AI
+      asks before sending audio.
     </p>
   </dialog>
   <dialog id="jsonPanel">
@@ -533,10 +757,12 @@
     </div>
     <p id="progress"></p>
     <progress max="1"></progress>
+    <button id="cancelRender" hidden>Cancel render</button>
     <div id="done" hidden>
       <video controls playsinline></video
       ><a download="nullverse.mp4">Download</a>
-      <button class="hot" id="share">Share link</button
+      <button id="sendFile">Share MP4</button
+      ><button id="share">Share link</button
       ><button id="saveVideo">Save to Album</button>
       <p role="status" id="videoStatus"></p>
     </div>
