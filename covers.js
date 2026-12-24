@@ -55,6 +55,7 @@ export async function findCovers(title, send = fetch) {
       artist: String(r.artistName ?? ""),
       song: String(r.trackName ?? ""),
       album: String(r.collectionName ?? ""),
+      genre: String(r.primaryGenreName ?? "").slice(0, 40),
       seconds: r.trackTimeMillis / 1000 || 0,
     });
   }

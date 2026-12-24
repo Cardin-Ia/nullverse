@@ -19,7 +19,7 @@ for (let i = 0; i < size; i++) {
 }
 const re = new Float32Array(size),
   im = new Float32Array(size);
-function raw(sound, t) {
+export function raw(sound, t) {
   const x = sound.getChannelData(0),
     y = sound.numberOfChannels > 1 ? sound.getChannelData(1) : x,
     from = Math.round(t * sound.sampleRate) - half;

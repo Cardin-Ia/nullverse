@@ -165,6 +165,7 @@ function portrait(
     watermark,
     hints,
     breaks: fill = true,
+    kind,
     sound,
     rangeStart = 0,
     rangeEnd = duration,
@@ -402,6 +403,7 @@ function portrait(
     viewHeight,
     cues,
     title,
+    kind,
     amount: Math.min(1, intensity * 1.2),
   });
   g.save();

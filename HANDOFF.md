@@ -69,7 +69,7 @@ git worktree remove "$release"
 ## Files
 
 - index.html and style.css define studio, playback and dialogs. app.js coordinates transport, Tap Sync, editing, consent, imports, Album and export.
-- interlude.js finds stretches over 15 seconds without lyrics and draws their scenes. sound.js reads the spectrum of the recording at any moment.
+- interlude.js finds stretches over 15 seconds without lyrics and draws their scenes. stages.js holds the scenes made for one kind of song, genre.js decides the kind. sound.js reads the spectrum of the recording at any moment.
 - timing.js supplies demo cues, rhythm estimates and shifts. sync.js converts Gliss JSON and provider timestamps to cues, preserving matched text.
 - scene.js renders the timestamped Canvas camera, typing and crash. syntax.js maps words to language patterns. colors.js handles palettes and artwork. glyphs.js caches character sprites and seeded noise. atmosphere.js draws weather and light from characters. tape.js handles seeded VCR artifacts. emotions.js detects feelings and draws word accents. Every effect is a pure function of time.
 - controls.js runs the volume and speed controls. autotime.js parses LRC, cleans titles and matches published line times to pasted lyrics. vocalfit.js turns provider timestamps into cues. sharelink.js packs and validates shared projects.

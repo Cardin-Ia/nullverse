@@ -793,11 +793,18 @@ import { accents } from "./emotions.js";
     keys: [{ t: 1, x: -1, y: 10, zoom: 1.2 }],
   };
   directed.direction.breaks = false;
+  Object.assign(directed.direction, {
+    songType: "Auto2",
+    kind: "Rock",
+    genre: "Hard Rock",
+  });
   directed.hosted = { remove: "test-only-marker" };
   const portable = pack(directed);
   assert.ok(!(await portable.text()).includes("test-only-marker"));
   const restored = await unpack(portable, options);
   assert.deepEqual(restored.cues, directed.cues);
+  // Unknown choices from a link are dropped.
+  delete directed.direction.songType;
   assert.deepEqual(restored.direction, directed.direction);
   const box = pack(project, new Blob(["song bytes"], { type: "audio/mpeg" }));
   const opened = await unpack(box, options);
@@ -1595,4 +1602,52 @@ console.log("All checks passed");
   assert.ok(tone[band] > 0.8);
   assert.ok(levels(sound, 10).every((v) => v === 0));
   assert.deepEqual(levels(sound, 3), tone);
+}
+
+// Long breaks suit the song: its genre, its lyrics and its sound.
+{
+  const { kindOf, kinds, prior } = await import("./genre.js");
+  const { shows, interludes } = await import("./interlude.js");
+  const lines = (...l) => l.map((text, t) => ({ t, text }));
+  const sad = lines(
+    "I'm crying alone and broken hearted",
+    "I miss you, goodbye, my tears won't stop",
+    "Lost without you, so lonely tonight",
+  );
+  assert.equal(kindOf({ genre: "House" }), "Electronic");
+  assert.equal(kindOf({ genre: "Dance", cues: sad }), "Electronic");
+  assert.equal(kindOf({ genre: "Hip-Hop/Rap" }), "Hip-Hop");
+  assert.equal(kindOf({ genre: "Hard Rock" }), "Rock");
+  assert.equal(kindOf({ genre: "Pop" }), "Pop");
+  assert.equal(kindOf({ genre: "Pop", cues: sad }), "Emotional");
+  assert.equal(kindOf({ cues: sad }), "Emotional");
+  assert.equal(kindOf({ genre: "Ambient" }), "Chill");
+  assert.deepEqual(prior(undefined), {});
+  // Every kind has its own show, and every scene is used somewhere.
+  for (const k of kinds) assert.ok(shows[k].list.length >= 4);
+  const used = new Set(kinds.flatMap((k) => shows[k].list));
+  assert.deepEqual(
+    interludes.filter((s) => !used.has(s)),
+    [],
+  );
+  for (const s of used) assert.ok(interludes.includes(s), s);
+  // The same recording always gives the same answer, silence included.
+  const rate = 44100,
+    make = (f) => {
+      const x = Float32Array.from({ length: rate * 24 }, (_, i) => f(i / rate));
+      return {
+        sampleRate: rate,
+        duration: 24,
+        numberOfChannels: 1,
+        getChannelData: () => x,
+      };
+    };
+  const soft = (t) =>
+    0.1 * Math.sin(t * 1382) * (0.6 + 0.4 * Math.sin(t)) +
+    0.05 * Math.sin(t * 2073);
+  assert.equal(
+    kindOf({ sound: make(soft), bpm: 90 }),
+    kindOf({ sound: make(soft), bpm: 90 }),
+  );
+  assert.ok(kinds.includes(kindOf({ sound: make(() => 0) })));
 }

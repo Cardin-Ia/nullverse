@@ -24,6 +24,7 @@ let currentBlob,
 import { demoCues, beat, estimate, rhythm, shift } from "./timing";
 import { artwork, palettes, swatch } from "./colors";
 import { bestCover, coverQuery, findCovers } from "./covers";
+import { kindOf } from "./genre";
 import { languageAt, paletteAt } from "./looks";
 import { resolveLink, sharedHash } from "./links";
 let job,
@@ -1090,6 +1091,11 @@ function setCover(next, by) {
   $(".cover").style.backgroundImage = next?.url ? "url(" + next.url + ")" : "";
   $(".cover").style.backgroundSize = next?.url ? "cover" : "";
   $(".cover svg").style.visibility = next?.url ? "hidden" : "visible";
+  // Playback Mode and shared songs show it too.
+  document.body.classList.toggle("covered", !!next?.url);
+  if (next?.url)
+    document.body.style.setProperty("--cover", "url(" + next.url + ")");
+  else document.body.style.removeProperty("--cover");
 }
 async function fetchCover(image) {
   const res = await fetch(image, {
@@ -1111,6 +1117,8 @@ async function autoCover(fresh) {
   try {
     const best = bestCover(await findCovers(title), title, buffer.duration);
     if (!best || run !== coverRun) return;
+    songGenre = best.genre;
+    paint();
     const found = await fetchCover(best.image);
     if (run !== coverRun || title !== ui.title.textContent) return;
     setCover(
@@ -1152,7 +1160,11 @@ async function searchCovers() {
       b.append(img);
       b.setAttribute("aria-pressed", "false");
       b.onclick = () => {
-        mark(b, () => fetchCover(c.image));
+        mark(b, async () => {
+          const found = await fetchCover(c.image);
+          songGenre = c.genre;
+          return found;
+        });
         details(c.album + " · " + c.artist);
       };
       ui.coverGrid.append(b);
@@ -2448,7 +2460,10 @@ async function sendCard(id) {
     credentials: "omit",
     redirect: "error",
     signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({ title, image: await songCard(title, state()) }),
+    body: JSON.stringify({
+      title,
+      image: await songCard(title, state(), cover?.url),
+    }),
     headers: {
       "x-nullverse": "confirm",
       "content-type": "application/json",
@@ -2843,6 +2858,25 @@ let keys = [],
   lineIndex = 0,
   followTick = false,
   saveFailed = false;
+// The kind of song decides what fills long breaks. Visitors see what the
+// sender saw.
+let songGenre = "",
+  sentKind,
+  heard = {};
+function songKind() {
+  if (ui.songType.value !== "Auto") return ui.songType.value;
+  if (guest && sentKind) return sentKind;
+  const key = grid.bpm + songGenre + cues.map((q) => q.text).join("\n");
+  if (heard.key !== key || heard.buffer !== buffer) {
+    heard = {
+      key,
+      buffer,
+      kind: kindOf({ sound: buffer, cues, genre: songGenre, bpm: grid.bpm }),
+    };
+    ui.songType.options[0].text = "Match the song · " + heard.kind;
+  }
+  return heard.kind;
+}
 function config() {
   return {
     world: ui.world.value,
@@ -2856,6 +2890,9 @@ function config() {
     intro: ui.intro.value,
     hints: ui.hints.checked,
     breaks: ui.breaks.checked,
+    songType: ui.songType.value,
+    genre: songGenre,
+    kind: songKind(),
     title: ui.title.textContent,
     watermark: ui.branding.checked,
   };
@@ -2904,6 +2941,10 @@ function restoreStudio(project) {
   ui.ending.value = cfg.ending || "Fade";
   ui.hints.checked = !!cfg.hints;
   ui.breaks.checked = cfg.breaks ?? true;
+  ui.songType.value = cfg.songType || "Auto";
+  if (ui.songType.selectedIndex < 0) ui.songType.value = "Auto";
+  songGenre = cfg.genre || "";
+  sentKind = cfg.kind;
   ui.branding.checked = !!cfg.watermark;
   keys = cfg.keys || [];
   future = [];
@@ -3088,6 +3129,7 @@ ui.lineDone.onclick = () => {
 for (const el of [
   ui.writing,
   ui.breaks,
+  ui.songType,
   ui.hints,
   ui.intro,
   ui.ending,

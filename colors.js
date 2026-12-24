@@ -22,15 +22,21 @@ export async function swatch(image) {
     (full.height - side) / 2,
     side,
     side,
-    { resizeWidth: 128, resizeHeight: 128, resizeQuality: "high" },
+    { resizeWidth: 360, resizeHeight: 360, resizeQuality: "high" },
   );
   full.close();
   let c = document.createElement("canvas");
-  c.width = c.height = 128;
+  c.width = c.height = 360;
   let g = c.getContext("2d");
   g.drawImage(img, 0, 0);
   img.close();
-  let pixels = g.getImageData(0, 0, 128, 128).data,
+  // Colors come from a small copy.
+  const small = document.createElement("canvas");
+  small.width = small.height = 128;
+  const s = small.getContext("2d");
+  s.imageSmoothingQuality = "high";
+  s.drawImage(c, 0, 0, 128, 128);
+  let pixels = s.getImageData(0, 0, 128, 128).data,
     bins = new Map();
   for (let i = 0; i < pixels.length; i += 16) {
     let rgb = [...pixels.slice(i, i + 3)],
@@ -54,7 +60,7 @@ export async function swatch(image) {
       .join("");
   return {
     grey: Math.max(...rgb) - Math.min(...rgb) < 28,
-    url: c.toDataURL("image/jpeg", 0.88),
+    url: c.toDataURL("image/jpeg", 0.84),
     palette: [tint(0.48), tint(0.76), "#cee4ff", tint(-0.16)],
   };
 }

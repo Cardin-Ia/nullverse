@@ -2239,3 +2239,92 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
     top: 7px;
   }
 }
+
+/* The song's cover in Playback Mode and on shared links. */
+.art,
+#backdrop {
+  display: none;
+  background: var(--cover) center / cover;
+}
+.karaoke.covered #barCover {
+  display: block;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin-right: 12px;
+  border-radius: 9px;
+  box-shadow: 0 4px 18px #0009;
+}
+.covered #begin .art {
+  display: block;
+  width: min(190px, 46vw);
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px #000c;
+}
+.karaoke .stage {
+  position: relative;
+  overflow: clip;
+}
+.karaoke.covered #backdrop {
+  display: block;
+  position: absolute;
+  inset: -60px;
+  opacity: 0.3;
+  filter: blur(44px) saturate(1.25);
+}
+.karaoke .stage canvas {
+  position: relative;
+}
+@media (min-width: 1000px) and (min-height: 560px) {
+  .karaoke.covered
+    .stage:not([data-format="16:9"], [data-format="1:1"])
+    #sideCover {
+    display: block;
+    position: absolute;
+    --room: calc((100vw - 56vh) / 2);
+    left: calc(var(--room) / 2);
+    top: 50%;
+    width: min(320px, calc(var(--room) * 0.66));
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 20px;
+    box-shadow: 0 26px 90px #000d;
+  }
+  .karaoke.covered
+    .stage:not([data-format="16:9"], [data-format="1:1"])
+    #begin
+    .art,
+  .karaoke.covered
+    .screen:has(.stage:not([data-format="16:9"], [data-format="1:1"]))
+    #barCover {
+    display: none;
+  }
+}
+.bare .art,
+.bare #backdrop {
+  display: none !important;
+}
+
+@media (max-width: 560px) {
+  .karaoke.covered .modebar {
+    flex-wrap: wrap;
+    gap: 8px 6px;
+  }
+  .karaoke.covered #playingTitle {
+    flex: 1 1 calc(100% - 64px);
+    text-align: left;
+  }
+  .karaoke.covered #barCover {
+    margin-right: 6px;
+  }
+  .karaoke.covered .modebar button {
+    flex: 1 1 auto;
+    justify-content: center;
+    margin: 0;
+    padding: 9px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}

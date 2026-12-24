@@ -1,6 +1,7 @@
 // A project folded into a link. Lyrics, timing and look travel in the address
 // itself. Browsers never send the part after # to a server.
 import { resolveLink } from "./links.js";
+import { kinds } from "./genre.js";
 const cs = (t) => Math.round(t * 100);
 async function pipe(data, stream) {
   return new Uint8Array(
@@ -9,6 +10,7 @@ async function pipe(data, stream) {
     ).arrayBuffer(),
   );
 }
+const shown = [...kinds, "Mixed"];
 const looks = ["lang", "syntax", "motion", "effects", "theme"];
 
 export function fold(p, precise = false) {
@@ -102,6 +104,9 @@ export function unfold(o, options) {
         intro: text(d.intro, 20),
         hints: !!d.hints,
         ...(d.breaks === false ? { breaks: false } : {}),
+        ...(shown.includes(d.songType) ? { songType: d.songType } : {}),
+        ...(shown.includes(d.kind) ? { kind: d.kind } : {}),
+        ...(d.genre ? { genre: text(d.genre, 40) } : {}),
         watermark: !!d.watermark,
         keys: d.keys.slice(0, 5000).map((k) => ({
           t: number(k.t, 0, 36000),
@@ -212,7 +217,7 @@ export async function fromHash(hash, options) {
 
 // Hosted shares: a length, the folded project, then the recording as is.
 // A small picture written out as text, never an address to load.
-const cover = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,90000}={0,2}$/;
+const cover = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,400000}={0,2}$/;
 export function pack(project, audio) {
   const head = new TextEncoder().encode(
     JSON.stringify({

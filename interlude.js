@@ -7,12 +7,13 @@ import {
   clamp,
   ease,
   tint,
-  sprite,
   halo,
   stamp,
   faded,
+  put,
 } from "./glyphs.js";
 import { bands, levels } from "./sound.js";
+import { stages } from "./stages.js";
 
 export const longest = 15;
 const TAU = Math.PI * 2;
@@ -55,10 +56,9 @@ export function interludeAt(cues, duration, t) {
   };
 }
 
-const put = (g, ch, color, size, x, y, a, rot = 0, sx = 1, sy = sx, blur = 0) =>
-  stamp(g, sprite(ch, color, size, blur), x, y, a, rot, sx, sy);
 // Each scene draws around the middle (540, 960) of a window h tall.
 const scenes = {
+  ...stages,
   // The spectrum as a skyline and its reflection.
   Skyline(g, m) {
     const rows = Math.floor(Math.min(15, (m.h * 0.42) / 46)),
@@ -249,23 +249,26 @@ const scenes = {
       const id = m.n - k,
         r = (j) => hash(m.seed * 59 + id * 131 + j),
         age = k + m.phase,
+        slow = m.calm ? 2.4 : 1,
         word =
           m.words[((id % m.words.length) + m.words.length) % m.words.length],
         gap = Math.min(230, m.h * 0.17),
         fit = Math.min(gap / 165, 900 / (Array.from(word).length * 93)),
-        land = ease(age / 0.22),
+        land = ease(age / (m.calm ? 1.6 : 0.22)),
         slot = ((id % 5) + 5) % 5,
-        a = land * (1 - ease((age - 1.4) / 3.4));
+        a = land * (1 - ease((age - 1.4) / (m.calm ? 2.8 : 3.4)));
       put(
         g,
         word,
         k ? m.c[slot % 3] : "#fff2e9",
         150,
-        540 + (r(2) - 0.5) * 120 + (1 - land) * (r(3) < 0.5 ? -260 : 260),
+        540 +
+          (r(2) - 0.5) * 120 +
+          (1 - land) * ((r(3) < 0.5 ? -260 : 260) / slow ** 2),
         960 + (slot - 2) * gap,
         a * (k ? 0.75 : 1),
         (r(4) - 0.5) * 0.14,
-        fit * (1.35 - 0.35 * land + 0.06 * m.bass),
+        fit * (1 + (0.35 * (1 - land)) / slow ** 2 + 0.06 * m.bass),
       );
     }
     for (let i = 0; i < 46; i++) {
@@ -285,11 +288,55 @@ const scenes = {
   },
 };
 export const interludes = Object.keys(scenes);
+// Which scenes suit which kind of song, and how they move: how hard the beat
+// lands, how long it rings, and how many seconds a scene stays.
+export const shows = {
+  Electronic: {
+    list: ["Lasers", "Tunnel", "Horizon", "Panels", "Skyline"],
+    kick: 1.3,
+    ring: 7,
+    stay: 7.5,
+  },
+  Emotional: {
+    list: ["Rainfall", "Heartline", "Words", "Moonlight"],
+    kick: 0.25,
+    ring: 2.5,
+    stay: 12,
+    calm: true,
+  },
+  "Hip-Hop": {
+    list: ["Speakers", "Vinyl", "City", "Words", "Skyline"],
+    kick: 1.2,
+    ring: 6,
+    stay: 8,
+  },
+  Rock: {
+    list: ["Flames", "Strings", "Shatter", "Bursts"],
+    kick: 1.5,
+    ring: 8,
+    stay: 7,
+    shake: 1,
+  },
+  Pop: {
+    list: ["Kaleidoscope", "Bounce", "Ribbons", "Bursts", "Pulse"],
+    kick: 1,
+    ring: 7,
+    stay: 8,
+  },
+  Chill: {
+    list: ["Constellation", "Ocean", "Orbits", "Ridges"],
+    kick: 0.35,
+    ring: 3,
+    stay: 11,
+    calm: true,
+  },
+  Mixed: { list: interludes, kick: 1, ring: 7, stay: 8 },
+};
 export function interlude(
   g,
   gap,
   t,
-  { sound, grid, palette, viewHeight: h, cues, title, amount = 1 },
+  { sound, grid, palette, viewHeight: h, cues, title, kind, amount = 1 },
 ) {
   if (!gap || !(gap.level * amount > 0.01)) return;
   // Very fast songs move on every other beat.
@@ -298,7 +345,8 @@ export function interlude(
     at = (t - grid.origin) / beat,
     n = Math.floor(at),
     phase = at - n,
-    kick = Math.exp(-phase * beat * 7);
+    show = shows[kind] ?? shows.Mixed,
+    kick = Math.exp(-phase * beat * show.ring) * ease(phase * 9 + 0.35);
   const cache = new Map();
   // Linked players keep their sound to themselves. The beat grid stands in.
   const level = (when) => {
@@ -341,28 +389,35 @@ export function interlude(
     hit: kick * (sound ? 0.35 + 0.65 * bass : 0.65),
     n,
     phase,
+    pulse: at,
+    calm: !!show.calm,
     seed: gap.n + 1 + cues.length,
     words: [...new Set(words.map((w) => w.slice(0, 14).toLowerCase()))],
   };
-  // Scenes last whole bars, about eight seconds, and cross on the beat.
-  const long = Math.max(4, Math.round(8 / beat / 4) * 4),
+  // Scenes last whole bars, about as long as the show asks, and cross on the beat.
+  const long = Math.max(4, Math.round(show.stay / beat / 4) * 4),
     first = Math.ceil((gap.from - grid.origin) / beat),
     since = (at - first) / long,
     turn = Math.max(0, Math.floor(since)),
-    enter = turn ? ease(((since - turn) * long * beat) / 0.7) : 1;
-  const start = Math.floor(hash(m.seed * 77) * interludes.length),
-    pick = (k) => scenes[interludes[(start + k) % interludes.length]];
+    enter = turn
+      ? ease(((since - turn) * long * beat) / (show.calm ? 1.8 : 0.7))
+      : 1;
+  // Each break begins with another scene of the show.
+  const list = show.list,
+    start = Math.floor(hash(cues.length * 77) * list.length) + gap.n * 2,
+    pick = (k) => scenes[list[(start + k) % list.length]];
   g.save();
   // Beats nudge the camera a little.
-  const zoom = 1 + 0.035 * m.hit;
-  g.translate(540, 960);
+  const zoom = 1 + 0.035 * m.hit * show.kick,
+    shake = show.shake ? m.hit * 9 : 0;
+  g.translate(540 + Math.sin(t * 71) * shake, 960 + Math.cos(t * 59) * shake);
   g.rotate(0.025 * Math.sin(t * 0.5));
   g.scale(zoom, zoom);
   g.translate(-540, -960);
-  const show = (k, part) => {
+  const play = (k, part) => {
     if (part > 0.01) faded(gap.level * amount * part, () => pick(k)(g, m));
   };
-  if (enter < 1) show(turn - 1, 1 - enter);
-  show(turn, enter);
+  if (enter < 1) play(turn - 1, 1 - enter);
+  play(turn, enter);
   g.restore();
 }

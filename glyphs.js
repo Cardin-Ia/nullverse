@@ -199,3 +199,17 @@ export function bolt(seed, x, y, tx, ty, spread = 1) {
   run(x, y, tx, ty, 0, 0, seed);
   return cells;
 }
+// One glyph sprite, centered, in the 1080-wide world.
+export const put = (
+  g,
+  ch,
+  color,
+  size,
+  x,
+  y,
+  a,
+  rot = 0,
+  sx = 1,
+  sy = sx,
+  blur = 0,
+) => stamp(g, sprite(ch, color, size, blur), x, y, a, rot, sx, sy);

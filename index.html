@@ -42,6 +42,7 @@
     <section class="screen">
       <div class="modebar">
         <button id="compact" title="Collapse or expand preview">−</button>
+        <i class="art" id="barCover"></i>
         <span id="playingTitle">Code-style karaoke</span
         ><button id="guestKeep" hidden>Add to Album</button
         ><button id="bareOn" title="Tap the screen to bring everything back">
@@ -50,11 +51,13 @@
       </div>
       <button id="bareOff" aria-label="Show controls" hidden></button>
       <div class="stage">
+        <i id="backdrop"></i><i class="art" id="sideCover"></i>
         <small>● &nbsp; PREVIEW</small
         ><canvas width="1080" height="1920"></canvas
         ><small id="aspectBadge">9:16</small>
         <button id="begin" hidden>
-          <i data-lucide="play"></i><strong></strong><span></span>
+          <i class="art"></i><i data-lucide="play"></i><strong></strong
+          ><span></span>
         </button>
       </div>
       <div id="dock" hidden></div>
@@ -403,6 +406,18 @@
             ><input id="aiWords" type="checkbox" />AI picks words</label
           >
         </div>
+        <label id="breakStyle" title="Long breaks without lyrics"
+          >Break visuals<select id="songType">
+            <option value="Auto">Match the song</option>
+            <option>Electronic</option>
+            <option>Emotional</option>
+            <option>Hip-Hop</option>
+            <option>Rock</option>
+            <option>Pop</option>
+            <option>Chill</option>
+            <option>Mixed</option>
+          </select></label
+        >
         <div class="wordStrip">
           <button id="editAccents">Edit word effects</button
           ><small id="impactHint"></small>

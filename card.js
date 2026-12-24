@@ -27,7 +27,7 @@ function wrap(g, text, width) {
 }
 const surface = (w, h) =>
   Object.assign(document.createElement("canvas"), { width: w, height: h });
-export async function songCard(title, state) {
+export async function songCard(title, state, cover) {
   await document.fonts.load('700 72px "Space Grotesk"');
   const frame = surface(1080, 1920);
   draw(frame, moment(state), state);
@@ -52,7 +52,13 @@ export async function songCard(title, state) {
   k.fillStyle = edge;
   k.fillRect(0, 0, 700, 630);
   g.drawImage(side, 500, 0);
-  let size = 72,
+  const art = cover ? new Image() : null;
+  if (art) art.src = cover;
+  const shown = await art?.decode().then(
+    () => true,
+    () => false,
+  );
+  let size = shown ? 60 : 72,
     lines;
   do {
     g.font = `700 ${size}px "Space Grotesk"`;
@@ -60,15 +66,34 @@ export async function songCard(title, state) {
     size -= 4;
   } while (
     size > 32 &&
-    (lines.length > 4 || lines.some((l) => g.measureText(l).width > 430))
+    (lines.length > (shown ? 3 : 4) ||
+      lines.some((l) => g.measureText(l).width > 430))
   );
   size += 4;
-  lines = lines.slice(0, 5);
+  lines = lines.slice(0, shown ? 3 : 5);
   g.textBaseline = "middle";
   const step = size * 1.12,
-    top = 315 - ((lines.length - 1) * step) / 2;
+    top = shown ? 372 : 315 - ((lines.length - 1) * step) / 2;
   g.fillStyle = hot;
-  g.fillRect(56, top - size * 0.5 - 34, 64, 8);
+  if (shown) {
+    const w = Math.min(art.naturalWidth, art.naturalHeight);
+    g.save();
+    g.beginPath();
+    g.roundRect(56, 52, 250, 250, 18);
+    g.clip();
+    g.drawImage(
+      art,
+      (art.naturalWidth - w) / 2,
+      (art.naturalHeight - w) / 2,
+      w,
+      w,
+      56,
+      52,
+      250,
+      250,
+    );
+    g.restore();
+  } else g.fillRect(56, top - size * 0.5 - 34, 64, 8);
   g.fillStyle = "#fff";
   lines.forEach((l, k) => g.fillText(l, 56, top + k * step, 430));
   g.font = '700 26px "Space Grotesk"';
