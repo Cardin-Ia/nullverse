@@ -1492,7 +1492,7 @@ import { DatabaseSync } from "node:sqlite";
   );
   assert.match(
     tokens({ ...q, voice: "Emotional" }, "JavaScript", "Mixed", 0)[0].lead,
-    /heart.breaks/,
+    /^(if|while|else if|function) .*\{\n {2}/,
   );
   assert.deepEqual(keyAt([{ t: 2, x: 10, y: -8, zoom: 0.6 }], 1), {
     x: 5,
@@ -1522,10 +1522,12 @@ import { DatabaseSync } from "node:sqlite";
     assert.equal(new Set(uses.slice(j, j + 3)).size, 3);
   for (const [i, voice] of uses.entries()) {
     const q = { text: "I miss you" };
-    assert.deepEqual(
-      tokens({ ...q, voice: "Mixed" }, "Python", "Mixed", i),
-      tokens({ ...q, voice }, "Python", "Mixed", i),
-    );
+    // Emotional blocks take turns of their own in Mixed. The words match.
+    const plain = (v) =>
+      tokens({ ...q, voice: v }, "Python", "Mixed", i).map((w) =>
+        voice === "Emotional" ? [w.value, w.role] : w,
+      );
+    assert.deepEqual(plain("Mixed"), plain(voice));
   }
   for (const accent of Object.keys(groups["Emotional impact"]))
     assert.equal(feelingOf(accent), accent);
@@ -1650,4 +1652,51 @@ console.log("All checks passed");
     kindOf({ sound: make(soft), bpm: 90 }),
   );
   assert.ok(kinds.includes(kindOf({ sound: make(() => 0) })));
+}
+
+// Emotional blocks follow the words, and hardly ever say the same thing twice.
+{
+  const { block, stateOf, stateCount } = await import("./states.js");
+  const { catalog } = await import("./catalog.js");
+  assert.ok(stateCount > 350);
+  assert.match(stateOf({ text: "She knew honey" }, 0), /^[a-z]+\.[\w.]+$/);
+  const honey = Array.from({ length: 4 }, (_, k) =>
+    stateOf({ text: "honey" }, k),
+  );
+  assert.equal(new Set(honey).size, 4);
+  assert.ok(honey.includes("honey.drips"));
+  // A feeling picked by hand wins over the words.
+  assert.match(
+    stateOf({ text: "my honey", accents: { 1: "Quake" } }, 0),
+    /shakes|tremble|dust/,
+  );
+  for (const name in catalog)
+    if (name !== "Glow")
+      assert.notEqual(
+        stateOf({ text: "xq", accents: { 0: name } }, 0),
+        stateOf({ text: "xq", accents: { 0: name } }, 1),
+        name,
+      );
+  // Lines without a known word get the whole pool before anything returns.
+  const plain = Array.from({ length: 30 }, (_, k) =>
+    stateOf({ text: "la la" }, k),
+  );
+  assert.equal(new Set(plain).size, 30);
+  for (const lang of [
+    "JavaScript",
+    "TypeScript",
+    "Python",
+    "Ruby",
+    "Java",
+    "C",
+    "HTML",
+    "Assembly",
+  ])
+    for (let k = 0; k < 40; k++) {
+      const q = { text: "You were so particular", t: 0 };
+      const [open, close] = block(q, lang, k);
+      assert.ok(open && close && !/undefined|\n/.test(open + close));
+      assert.deepEqual(block(q, lang, k), [open, close]);
+      assert.ok(open.length < 34, open);
+    }
 }

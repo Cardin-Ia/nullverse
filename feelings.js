@@ -343,6 +343,11 @@ function* roots(raw, w) {
       }
     }
 }
+// The plain word and every form it may come from.
+export function formsOf(raw) {
+  const w = plainWord(raw);
+  return w ? [...roots(raw, w)] : [];
+}
 export function feelingOf(raw) {
   const w = plainWord(raw);
   if (!w) return undefined;

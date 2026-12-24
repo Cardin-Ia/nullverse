@@ -13,25 +13,7 @@ export const tricks = [
   "Terminal Shutdown",
 ];
 import { cycle } from "./looks.js";
-import { feelingOf } from "./feelings.js";
-const states = {
-  Grief: "heart.breaks",
-  Regret: "time.rewinds",
-  Panic: "breath.stops",
-  Devotion: "love.stays",
-  Longing: "you.return",
-  Void: "signal.lost",
-  Defiance: "walls.fall",
-  Euphoria: "joy.rises",
-  Rebirth: "dawn.breaks",
-  Rupture: "we.split",
-  Gravity: "gravity.pulls",
-  Collision: "worlds.collide",
-  Fear: "fear.grows",
-  Hope: "light.returns",
-  Tears: "eyes.fill",
-  Anger: "anger.burns",
-};
+import { block } from "./states.js";
 export const writingAt = (voice, i) =>
   voice === "Mixed"
     ? cycle(["Creative", "Literal", "Emotional"], i, 81)
@@ -83,10 +65,6 @@ export function tokens(q, lang, syntax, i) {
       tail: j === n - 1 && lang === "HTML" ? " -->" : "",
       role: 2,
     }));
-  const sad =
-    /\b(gone|crying|lost|sad|blue|never|alone|without|goodbye|miss|broken)\b/i.test(
-      q.text,
-    );
   const loop = /\b(always|again|still|forever|keep|every)\b/i.test(q.text);
   let chosen = style;
   if (style === "Mixed") {
@@ -100,22 +78,12 @@ export function tokens(q, lang, syntax, i) {
   }
   const out = expression(q.text, lang, chosen, i);
   if (mode === "Emotional" && !q.syntax) {
-    const verb = loop ? "while" : "if",
-      condition =
-        words
-          .map((w, j) => states[q.accents?.[j] || q.felt?.[j] || feelingOf(w)])
-          .find(Boolean) ||
-        (sad ? "heart.breaks" : loop ? "memory.active" : "heart.beats");
-    const [open, close] =
-      lang === "HTML"
-        ? ["<section>", "</section>"]
-        : lang === "Assembly"
-          ? [".memory:", "ret"]
-          : python
-            ? [verb + " " + condition + ":", "pass"]
-            : ruby
-              ? [verb + " " + condition, "end"]
-              : [verb + " (" + condition + ") {", "}"];
+    // Mixed writing comes here every third line, so count only those.
+    const [open, close] = block(
+      q,
+      lang,
+      q.voice === "Mixed" ? Math.floor(i / 3) : i,
+    );
     out[0].lead = open + "\n  " + out[0].lead;
     out[n - 1].tail += "\n" + close;
   }

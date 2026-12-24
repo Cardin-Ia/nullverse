@@ -32,7 +32,7 @@ For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only
 ## Studio
 
 - Track accepts a dropped recording, link or the demo. Lyrics has timing tools, review flags and the current lyric settings. Use Lock selection when listening across lines. Select a step under Timing preferences to change the nudge size.
-- Style sets project defaults. Creative uses language syntax, Literal keeps the words as comments and Emotional surrounds them with a code block. Mixed varies syntax. Edit current lyric overrides just that line. Type a custom display template with `{words}` for the timed lyric. Nothing executes.
+- Style sets project defaults. Creative uses language syntax, Literal keeps the words as comments and Emotional surrounds them with a code block that fits the words, such as `if (honey.drips) {`. Mixed varies syntax. Edit current lyric overrides just that line. Type a custom display template with `{words}` for the timed lyric. Nothing executes.
 - Timeline supports zoom, range selection, dragging, right-edge trim, loop, split and merge. Shift-click or use Select multiple. Align selection asks before sending the selected audio and lyrics for another alignment. Beat snap uses the BPM grid. Vocal snap requires timed words. Camera keyframes interpolate scale, pan and lift. Effect at playhead adds a delayed code effect to the current lyric.
 - Space plays or pauses outside form controls. F toggles playback, T starts or advances tap sync. Use Ctrl/Cmd Z to undo cue and keyframe edits and Shift with it to redo.
 
