@@ -1592,3 +1592,583 @@ dialog .actions .hot {
     white-space: nowrap;
   }
 }
+/* Studio workspace */
+body {
+  --muted: #c1bfcd;
+}
+p,
+label,
+small,
+#meta,
+#saved {
+  color: var(--muted);
+}
+body:not(.karaoke) main {
+  align-items: flex-start;
+  gap: 20px;
+  margin-top: 22px;
+}
+.panel {
+  padding: 0;
+  overflow: visible;
+  min-width: 0;
+}
+#tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 7px;
+  gap: 4px;
+  border-radius: 16px;
+  background: #1d1d25;
+}
+#tabs button {
+  display: block;
+  text-align: center;
+  border: 0;
+  font-size: 14px;
+  min-height: 42px;
+  background: transparent;
+  color: #b9b8c5;
+  padding: 6px;
+}
+#tabs [aria-pressed="true"],
+#tabs button:hover {
+  background: #34333e;
+  color: white;
+  box-shadow: inset 0 -2px var(--hot);
+}
+.pane {
+  padding: 22px;
+  min-width: 0;
+}
+.pane h3 {
+  font-size: 15px;
+  margin: 22px 0 10px;
+}
+.pane p,
+.pane small,
+dialog p {
+  line-height: 1.55;
+}
+.pane details,
+dialog details {
+  margin: 15px 0;
+}
+summary {
+  cursor: pointer;
+  color: #c3c0d1;
+  font-size: 14px;
+  padding: 5px;
+}
+#status:empty {
+  display: none;
+}
+#status:not(.fresh) {
+  margin: 0 18px 14px;
+}
+.rail,
+.pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  margin: 12px 0;
+}
+.rail > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.rail label,
+.rail strong {
+  flex: 1;
+}
+.rail input[type="range"],
+.rail select {
+  width: 100%;
+  margin: 5px 0;
+}
+.rail input[type="number"] {
+  width: 90px;
+  margin-left: 8px;
+}
+.rail button,
+.rail a,
+.rail select,
+.pane button {
+  font-size: 13px;
+  padding: 9px 12px;
+  min-height: 38px;
+}
+.rail input:not([type="range"], [type="checkbox"]) {
+  padding: 8px;
+  border-radius: 8px;
+  background: #111118;
+  border: 1px solid var(--edge);
+}
+.rail label {
+  min-width: 76px;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pairs select,
+.styles select {
+  width: 100%;
+  margin: 6px 0 0;
+}
+.drop {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: 1px dashed #595462;
+  min-height: 92px !important;
+  background: linear-gradient(115deg, #221e29, #191922);
+  margin: 20px 0 10px;
+}
+.drop b {
+  color: var(--hot);
+  font: 22px sans-serif;
+}
+.drop.over,
+.drop:hover {
+  border-color: var(--hot);
+}
+#startChoices {
+  display: grid;
+  gap: 7px;
+}
+#startChoices button {
+  justify-content: space-between;
+  min-height: 52px;
+  text-align: left;
+  background: #22222c;
+  font-size: 15px;
+  border: 0;
+}
+#startChoices button:hover {
+  background: #302c38;
+}
+#startChoices small {
+  color: var(--hot);
+  font-size: 11px;
+  text-align: right;
+  letter-spacing: 0;
+}
+#compact {
+  display: none;
+}
+#trackPane .track {
+  padding-bottom: 8px;
+}
+#trackPane .project {
+  margin-top: 8px;
+}
+#trackPane .cover {
+  padding: 4px;
+}
+#lyricsPane .sync {
+  margin: 0;
+  background: #1d1d25;
+  border: 0;
+}
+#lyricsPane .sync details {
+  margin: 8px 0 0;
+}
+#lyricsPane .tip {
+  display: none;
+}
+#lyricsPane .heading {
+  margin-top: 16px;
+}
+#lyricsPane .actions {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#lyricsPane .actions button {
+  font-size: 13px;
+  padding: 7px;
+}
+#lyricsPane .pick {
+  margin-bottom: 4px;
+}
+#lineTools {
+  margin: 2px 0 10px;
+}
+#rows {
+  max-height: clamp(270px, 40vh, 530px);
+}
+#rows .row button {
+  padding: 4px;
+  min-height: 36px;
+  min-width: 35px;
+}
+#rows .row:not(.picked):not(:focus-within) .adjust {
+  display: none;
+}
+#tapGuide {
+  white-space: pre-line;
+  font: 16px/2 "IBM Plex Mono";
+  padding: 16px;
+  background: #101016;
+  color: #fff;
+  border-radius: 10px;
+}
+#tapGuide:first-line {
+  color: #9693a3;
+}
+.tapping #lyricsPane > *:not(#tapGuide, .actions) {
+  display: none;
+}
+.tapping #tap {
+  min-width: 100%;
+  height: 67px;
+  color: #121219;
+  background: var(--hot);
+  font-size: 16px !important;
+  touch-action: manipulation;
+}
+.tapping #undo,
+.tapping #redo {
+  display: none !important;
+}
+#stylePane .styles {
+  margin-top: 0;
+}
+#gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#gallery button {
+  display: block;
+  padding: 4px 4px 9px;
+  min-width: 0;
+  font-size: 12px;
+}
+#gallery canvas {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  margin-bottom: 7px;
+  box-shadow: none;
+}
+button.on,
+#gallery button:hover {
+  border-color: var(--hot);
+  color: var(--hot);
+}
+#galleryKind,
+#sort,
+#magnet {
+  width: auto;
+}
+#wordList [data-conf]::after {
+  display: block;
+  content: attr(data-conf);
+  font-size: 11px;
+  color: #aba7bc;
+  text-align: left;
+}
+#wordList [data-conf="Check"]::after,
+#wordList [data-conf="Estimate"]::after {
+  color: #fdb57d;
+}
+#sequence input[type="range"] {
+  width: 100%;
+}
+#scroll {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 10px;
+  background: #0d0d14;
+}
+#strip {
+  position: relative;
+  height: 175px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ffffff0a 0px,
+    #ffffff0a 1px,
+    transparent 1px,
+    transparent 48px
+  );
+}
+#waveform {
+  width: 100%;
+  height: 52px;
+  cursor: crosshair;
+  display: block;
+  box-shadow: none;
+}
+#needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--hot);
+  pointer-events: none;
+}
+#clips button {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  min-height: 0;
+  text-overflow: ellipsis;
+  text-align: left;
+  max-width: 100%;
+}
+#clips .clip {
+  top: 54px;
+  cursor: grab;
+  height: 44px;
+  padding: 4px 17px 4px 5px;
+  background: #333446;
+  border: 1px solid #535164;
+  touch-action: none;
+}
+#clips .clip.on {
+  background: #492c3d;
+  border-color: var(--hot);
+}
+.clip i {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  cursor: ew-resize;
+  background: #ffffff20;
+  border-right: 4px double #aba4b8;
+}
+#clips .mark {
+  font: 12px "IBM Plex Mono";
+  padding: 4px;
+  color: #ffc985;
+}
+#sequence output {
+  font: 13px "IBM Plex Mono";
+  color: var(--hot);
+}
+#sequence .rail strong {
+  font-size: 16px;
+}
+#album {
+  width: min(760px, 96vw);
+}
+#album .rail input {
+  flex: 1;
+  width: 105px;
+}
+#entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  gap: 12px;
+}
+#entries article {
+  margin: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: #21212c;
+  display: block;
+}
+#entries section {
+  background: none;
+  border: 0;
+  padding: 10px 3px 2px;
+  display: block;
+}
+#entries article button {
+  font-size: 12px;
+  padding: 7px;
+}
+#entries .thumb {
+  margin: 0;
+  height: 120px;
+  display: flex;
+  justify-content: center;
+  font: 18px "IBM Plex Mono";
+  color: var(--hot);
+  padding: 5px;
+  background: linear-gradient(125deg, #362030, #101015 70%);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#entries .thumb img,
+#entries .thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  margin: 0;
+}
+#done #sendFile,
+#done #share {
+  display: inline-flex;
+  margin: 6px 2px;
+  justify-content: center;
+  padding: 9px 12px;
+  background: #282632;
+  color: #fff;
+}
+@media (min-width: 851px) {
+  body:not(.karaoke) main {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+  }
+  body:not(.karaoke) .screen,
+  .panel {
+    width: 100%;
+  }
+  body:not(.karaoke) .stage {
+    min-height: 0;
+    padding: 14px;
+  }
+  body:not(.karaoke) .stage canvas {
+    width: auto;
+    height: min(63vh, 660px);
+    max-width: 100%;
+    object-fit: contain;
+  }
+}
+@media (max-width: 850px) {
+  body:not(.karaoke) main {
+    display: block;
+    margin: 0 auto;
+    padding: 0 8px 60px;
+  }
+  body:not(.karaoke) .screen {
+    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    background: #13131b;
+    box-shadow: 0 0 0 6px #0c0c10;
+  }
+  body:not(.karaoke) #compact {
+    display: block;
+    min-width: 35px;
+    font-size: 17px;
+    padding: 2px;
+  }
+  body:not(.karaoke) .modebar {
+    padding: 4px 9px;
+    gap: 6px;
+  }
+  body:not(.karaoke) .modebar span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body:not(.karaoke) .stage {
+    padding: 5px;
+    min-height: 0;
+    height: auto;
+  }
+  body:not(.karaoke) .stage canvas {
+    height: min(29dvh, 315px);
+    width: auto;
+  }
+  body:not(.karaoke) .transport {
+    padding: 4px 10px;
+  }
+  body.mini:not(.karaoke) .stage {
+    display: none;
+  }
+  body:not(.karaoke) .screen:has(#dock:not([hidden], .tucked)) {
+    position: static;
+  }
+  .panel {
+    width: 100%;
+    margin-top: 10px;
+  }
+  .pane {
+    padding: 13px;
+  }
+  #tabs {
+    position: relative;
+  }
+  .pane button,
+  #rows .row button,
+  #lyricsPane .actions button {
+    min-height: 44px;
+  }
+  #rows .row button {
+    min-width: 44px;
+  }
+  #rows .row {
+    gap: 1px;
+    padding: 4px;
+  }
+  #rows .row input {
+    min-width: 50px;
+  }
+  #rows .adjust {
+    gap: 3px;
+  }
+  #lyricsPane .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: #16161c;
+    padding: 5px 0;
+  }
+  #lyricsPane .actions button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #rows {
+    max-height: 32dvh;
+  }
+  #gallery {
+    grid-template-columns: 1fr 1fr;
+  }
+  #reviewBar {
+    gap: 4px;
+  }
+  #reviewBar button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .rail button {
+    padding: 8px;
+  }
+  #stylePane .styles {
+    gap: 6px;
+  }
+  #stylePane .styles select {
+    font-size: 12px;
+    padding: 8px 3px;
+  }
+  #tabs button {
+    padding: 5px;
+    font-size: 13px;
+  }
+}
+#entries .thumb canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#framing {
+  max-height: 20dvh;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+}
+#advancedKey {
+  margin-top: 16px;
+}
+#allowance:not(:empty) {
+  display: block;
+  color: var(--dim);
+  margin-bottom: 10px;
+}

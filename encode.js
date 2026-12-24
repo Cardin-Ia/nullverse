@@ -46,31 +46,78 @@ export async function compact(buffer, voice = false) {
   await out.finalize();
   return new Blob([out.target.buffer], { type: "audio/mp4" });
 }
-export async function encode(buffer, state, progress) {
-  // Web players expose a length but no samples. Those export without sound.
-  const sound = !!buffer.getChannelData;
+export function sliceAudio(source, start, end) {
+  const rate = source.sampleRate,
+    first = Math.floor(start * rate),
+    last = Math.min(source.length, Math.round(end * rate));
+  const slice = new AudioBuffer({
+    length: last - first,
+    sampleRate: rate,
+    numberOfChannels: source.numberOfChannels,
+  });
+  for (let j = 0; j < slice.numberOfChannels; j++)
+    slice.copyToChannel(source.getChannelData(j).subarray(first, last), j);
+  return slice;
+}
+export async function encode(buffer, state, progress, options = {}) {
+  const {
+    width = 1080,
+    height = 1920,
+    fps = 24,
+    start = 0,
+    end = buffer.duration,
+    quality = 5,
+    silent = false,
+  } = options;
+  if (!(end > start)) throw Error("Choose a longer range.");
+  const sound = !silent && !!buffer.getChannelData;
   if (sound) await aac();
-  let c = document.createElement("canvas");
-  c.width = 1080;
-  c.height = 1920;
-  let out = new Output({
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  const out = new Output({
     format: new Mp4OutputFormat(),
     target: new BufferTarget(),
   });
-  let v = new CanvasSource(c, { codec: "avc", bitrate: 5000000 }),
-    a = sound && new AudioBufferSource({ codec: "aac", bitrate: 160000 });
-  out.addVideoTrack(v, { frameRate: 24 });
+  const v = new CanvasSource(c, {
+    codec: "avc",
+    bitrate: Math.round(
+      ((quality * 1e6 * width * height) / 2073600) * Math.sqrt(fps / 24),
+    ),
+  });
+  const a = sound && new AudioBufferSource({ codec: "aac", bitrate: 160000 });
+  out.addVideoTrack(v, { frameRate: fps });
   if (a) out.addAudioTrack(a);
   await out.start();
   if (a) {
-    await a.add(buffer);
+    await a.add(
+      start === 0 && end === buffer.duration
+        ? buffer
+        : sliceAudio(buffer, start, end),
+    );
     a.close();
   }
-  for (let i = 0; i < buffer.duration * 24; i++) {
-    draw(c, i / 24, state);
-    await v.add(i / 24, 1 / 24);
-    progress((i + 1) / Math.ceil(buffer.duration * 24));
+  const frames = Math.ceil((end - start) * fps - 1e-7);
+  state.rangeStart = start;
+  state.rangeEnd = end;
+  for (let i = 0; i < frames; i++) {
+    if (options.signal?.aborted) {
+      await out.cancel();
+      throw Error("Render cancelled.");
+    }
+    draw(c, start + i / fps, state);
+    await v.add(i / fps, Math.min(1 / fps, end - start - i / fps));
+    progress((i + 1) / frames);
   }
   await out.finalize();
-  return new File([out.target.buffer], "nullverse.mp4", { type: "video/mp4" });
+  return new File([out.target.buffer], filename(state.title), {
+    type: "video/mp4",
+  });
+}
+export function filename(title) {
+  return (
+    (title || "Nullverse")
+      .replace(/[\\/:*?"<>|]/g, "-")
+      .replace(/\.(wav|mp3|m4a|mp4)$/i, "") + ".mp4"
+  );
 }

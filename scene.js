@@ -1,4 +1,4 @@
-import { expression } from "./syntax.js";
+import { tokens as format, keyAt, consoleFX } from "./direction.js";
 export { expression } from "./syntax.js";
 import { events, emotionLayer, mood, grade, inkWord } from "./emotions.js";
 import { tracking, tapeOverlay } from "./tape.js";
@@ -43,7 +43,7 @@ function spread(letters, chars) {
   return k === letters.length - 1 && letters[0] === 0 ? out : null;
 }
 export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
-  const tokens = expression(q.text, lang, q.syntax || syntax, index);
+  const tokens = format(q, lang, syntax, index);
   const parts = [];
   let position = 0,
     elapsed = 0,
@@ -72,6 +72,12 @@ export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
     parts.push([3, lead], [role, chars.slice(0, count).join("")], [3, finish]);
     position += lead.length + Math.min(chars.length, distance) + finish.length;
   }
+  const joined = parts
+    .map((v) => v[1])
+    .join("")
+    .replace(/\n[^\n]*$/, (s) => (parts.at(-1)?.[1]?.endsWith(s) ? "" : s));
+  if (joined.includes("\n"))
+    position = Array.from(joined.split("\n").at(-1)).length;
   return { parts, position, wi, elapsed };
 }
 // When the shared plane starts traveling to the next baseline.
@@ -86,6 +92,17 @@ function travel(cues, i, end, beat) {
 function camera(q, t, end, lang, syntax, index) {
   const frame = typed(q, t, end, lang, syntax, index);
   return { ...frame, x: Math.min(-356, 255 - 78 * frame.position) };
+}
+function rowsOf(parts) {
+  const rows = [[]];
+  for (const [role, s] of parts) {
+    const fragments = s.split("\n");
+    fragments.forEach((v, i) => {
+      if (i) rows.push([]);
+      if (v) rows.at(-1).push([role, v]);
+    });
+  }
+  return rows;
 }
 function ink(g, parts, x, y, colors, split) {
   for (const [role, s] of parts) {
@@ -119,7 +136,7 @@ function grain() {
   }
   return texture;
 }
-export function draw(
+function portrait(
   canvas,
   t,
   {
@@ -134,6 +151,15 @@ export function draw(
     crash,
     glow: emphasis = true,
     effects: scenery = "Cinema",
+    intensity = 1,
+    keys,
+    intro,
+    ending,
+    title,
+    watermark,
+    hints,
+    rangeStart = 0,
+    rangeEnd = duration,
   },
 ) {
   const g = canvas.getContext("2d", { willReadFrequently: true });
@@ -143,14 +169,15 @@ export function draw(
     next = cues[i + 1],
     end = next?.t ?? duration;
   const breaks = cues[crash] ? crash : cues.length - 1;
-  const motion = motionAt(movement, i, breaks);
+  const motion = q.motion || motionAt(movement, i, breaks);
+  const key = keyAt(keys, t);
   const lang = (k) => languageAt(language, k);
   const quiet = motion === "Restrained",
     snap = motion === "Beat Snap",
     fault = movement === "Editor Crash" || movement === "Mixed";
   // Scenery and color dissolve from the previous line's look.
-  const effects = sceneAt(scenery, i),
-    wasEffects = sceneAt(scenery, Math.max(0, i - 1)),
+  const effects = q.effect || sceneAt(scenery, i),
+    wasEffects = cues[i - 1]?.effect || sceneAt(scenery, Math.max(0, i - 1)),
     mood0 = paletteAt(theme, Math.max(0, i - 1), fixed),
     mood1 = paletteAt(theme, i, fixed);
   const settle = ease(age / Math.min(0.9, Math.max(0.05, end - q.t)));
@@ -186,6 +213,7 @@ export function draw(
     prism = share("Prism"),
     tape = share("Tape");
   const pulses = fx && emphasis ? events(cues, i, t) : [];
+  for (const e of pulses) e.strength *= intensity;
   const feel = mood(pulses);
   if (quiet) feel.kick = feel.shake = feel.pull = 0;
   const power = Math.min(1, feel.kick);
@@ -216,7 +244,7 @@ export function draw(
     wi: frame.wi,
   });
   const there = slide
-    ? pose(motionAt(movement, i + 1, breaks), {
+    ? pose(next?.motion || motionAt(movement, i + 1, breaks), {
         ...time,
         i: i + 1,
         age: 0,
@@ -224,7 +252,7 @@ export function draw(
       })
     : here;
   const at = (k) => mix(here[k], there[k], slide);
-  const tilt = at("tilt") + tension * 0.13;
+  const tilt = intensity * at("tilt") + tension * 0.13;
   const zoom =
     at("zoom") +
     (1 - slide) *
@@ -233,15 +261,31 @@ export function draw(
     arc * at("arc") -
     (i === cues.length - 1 ? 0.12 * ease(age / 1.5) : 0);
   const step = 238;
-  const scale = zoom * (1 + 0.052 * feel.kick) * (1 - 0.15 * feel.pull);
+  const rest = quiet
+    ? 0
+    : Math.sin(Math.PI * clamp(age / Math.max(0.1, end - q.t)));
+  const wide = i % 4 === 3 && i > 1 ? rest * 0.31 : 0;
+  const scale = Math.max(
+    0.43,
+    (1 + (zoom - 1 - wide + 0.015 * Math.sin(t * 1.9)) * intensity) *
+      key.zoom *
+      (1 + 0.052 * feel.kick) *
+      (1 - 0.15 * feel.pull),
+  );
+
   const angle = tilt + 0.055 * arc + feel.shake * 0.021 * Math.sin(t * 47);
   const px =
     540 +
-    at("x") +
+    key.x +
+    intensity * at("x") +
     Math.sin(t * 139) * tension * 11 +
     (vcr?.jitter ?? 0) * wear +
     feel.shake * 26 * Math.sin(t * 61 + 1);
-  const py = 940 + at("y") + feel.shake * 20 * Math.sin(t * 53);
+  const py =
+    940 +
+    key.y +
+    intensity * (at("y") + rest * 66 * Math.sin(i * 2.35)) +
+    feel.shake * 20 * Math.sin(t * 53);
   const bg = g.createLinearGradient(0, 0, 800, 1920);
   // The room takes on the feeling too, far below the brightness of the type.
   const room = (c) => {
@@ -257,14 +301,18 @@ export function draw(
   bg.addColorStop(1, room("#040509"));
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1920);
-  scenes((name, colors) => atmosphere(g, t, name, colors, feel.hush));
+  g.save();
+  g.globalAlpha = Math.min(1, intensity);
+  if (intensity)
+    scenes((name, colors) => atmosphere(g, t, name, colors, feel.hush));
+  g.restore();
   for (const pulse of pulses) {
     // Matter leaves from where the word was sung. Once the line moves on, the
     // anchor stays in the room instead of racing off with the text plane.
     const k = pulse.line,
       line = cues[k],
       until = cues[k + 1]?.t ?? duration;
-    const parts = expression(line.text, lang(k), line.syntax || syntax, k);
+    const parts = format(line, lang(k), syntax, k);
     const still = Math.min(
       t,
       until - (cues[k + 1] ? travel(cues, k, until, beat) : 0),
@@ -328,12 +376,7 @@ export function draw(
     const parts =
       k === i
         ? frame.parts
-        : expression(
-            cues[k].text,
-            lang(k),
-            cues[k].syntax || syntax,
-            k,
-          ).flatMap((p) => [
+        : format(cues[k], lang(k), syntax, k).flatMap((p) => [
             [3, p.lead],
             [p.role, p.value],
             [3, p.tail],
@@ -352,7 +395,16 @@ export function draw(
       b.scale(0.2, 0.2);
       b.font = g.font;
       b.textBaseline = "middle";
-      ink(b, parts, x + 1000, 110, colors, 0);
+      ink(
+        b,
+        rowsOf(parts).findLast((line) =>
+          line.some(([, str]) => /[\p{L}\p{N}]/u.test(str)),
+        ) || parts,
+        x + 1000,
+        110,
+        colors,
+        0,
+      );
       b.restore();
       g.save();
       g.globalAlpha = ease(depth) / (1 + 1.8 * depth);
@@ -370,12 +422,41 @@ export function draw(
       }
       if (feel.hush) g.globalAlpha *= 1 - 0.28 * feel.hush;
       cursor = x;
-      for (let j = 0; j < parts.length; j += 3) {
-        const word = parts.slice(j, j + 3),
-          e = pulses.find((e) => e.line === i && e.word === j / 3);
-        cursor = e
-          ? inkWord(g, word, cursor, y, colors, e, split)
-          : ink(g, word, cursor, y, colors, split);
+      const lines = rowsOf(parts);
+      if (lines.length > 1) {
+        const tail = parts.at(-1)[1].includes("\n") ? lines.pop() : null;
+        for (let h = Math.max(0, lines.length - 3); h < lines.length - 1; h++) {
+          const text = lines[h].map((v) => v[1]).join("");
+          g.save();
+          g.globalAlpha *= 0.75;
+          g.fillStyle = colors[2];
+          g.fillText(text, -372, y - (lines.length - h - 1) * 166, 764);
+          g.restore();
+        }
+        cursor = ink(g, lines.at(-1), x, y, colors, split);
+        if (tail) ink(g, tail, -372, y + 166, colors, 0);
+      } else
+        for (let j = 0; j < parts.length; j += 3) {
+          const word = parts.slice(j, j + 3),
+            e = pulses.find((e) => e.line === i && e.word === j / 3);
+          cursor = e
+            ? inkWord(g, word, cursor, y, colors, e, split)
+            : ink(g, word, cursor, y, colors, split);
+        }
+      if (
+        hints &&
+        age >= 0 &&
+        frame.elapsed < 0.35 &&
+        frame.parts.length &&
+        q.words[frame.wi]?.end - q.words[frame.wi]?.start > 0.5
+      ) {
+        const token = format(q, lang(i), syntax, i)[frame.wi]?.value || "";
+        const shown = frame.parts.at(-2)?.[1] || "";
+        if (token.length > shown.length) {
+          g.globalAlpha = 0.28;
+          g.fillStyle = colors[1];
+          g.fillText(token.slice(shown.length), cursor + 54, y);
+        }
       }
       g.restore();
     }
@@ -431,4 +512,86 @@ export function draw(
   }
   g.globalAlpha = 1;
   if (fault && dt >= 0 && dt < 0.82) crashPanel(g, dt);
+  g.save();
+  if (q.stop && t >= q.stop) {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 1080, 1920);
+  } else if (age >= 0)
+    consoleFX(
+      g,
+      q.trick,
+      age - (q.delay || 0),
+      q,
+      cues[i - 1],
+      colors[0],
+      intensity,
+    );
+  const elapsed = t - rangeStart,
+    left = rangeEnd - t;
+  if (watermark) {
+    g.font = '500 32px "IBM Plex Mono"';
+    g.fillStyle = "#fff9";
+    g.fillText("NV / Nullverse", 74, 1200);
+  }
+  if (intro === "Title" && elapsed < 1.25) {
+    // Keep the first syllable clear even if there is no instrumental intro.
+    const gap = cues[0].t - rangeStart,
+      offset = gap < 1.2 ? -178 : 0;
+    g.globalAlpha = 1 - ease((elapsed - 0.6) / 0.65);
+    g.translate(540, 960 + offset - 20 * ease(elapsed / 1.25));
+    g.rotate(-0.05);
+    g.font = '500 40px "IBM Plex Mono"';
+    g.fillStyle = colors[0];
+    g.fillText("> nowPlaying(", -442, -72);
+    g.font = '500 80px "IBM Plex Mono"';
+    g.fillStyle = colors[3];
+    const text = title || "Untitled";
+    g.fillText(text, -442, 20, 824);
+    g.fillStyle = "#ff3956";
+    g.fillRect(-424 + Math.min(g.measureText(text).width, 824), -44, 34, 75);
+  }
+  if (ending === "Crash" && left < 0.82) crashPanel(g, 0.82 - left);
+  if (ending === "Shutdown" && left < 1.35)
+    consoleFX(g, "Terminal Shutdown", 1.35 - left, q, null, colors[0], 1);
+  if (
+    (intro === "Fade" && elapsed < 0.7) ||
+    (ending === "Fade" && left < 0.8)
+  ) {
+    g.fillStyle = "#06060a";
+    g.globalAlpha =
+      1 -
+      ease(
+        Math.min(
+          intro === "Fade" ? elapsed / 0.7 : 1,
+          ending === "Fade" ? left / 0.8 : 1,
+        ),
+      );
+    g.fillRect(0, 0, 1080, 1920);
+  }
+  g.restore();
+}
+
+let master, loopFrame;
+export function draw(canvas, t, state) {
+  if (!master) {
+    master = document.createElement("canvas");
+    master.width = 1080;
+    master.height = 1920;
+  }
+  const dest = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height,
+    sh = Math.min(1920, (1080 * h) / w);
+  const copy = (src) =>
+    dest.drawImage(src, 0, (1920 - sh) / 2, 1080, sh, 0, 0, w, h);
+  portrait(master, t, state);
+  copy(master);
+  const left = (state.rangeEnd ?? state.duration) - t;
+  if (state.ending === "Loop" && left >= 0 && left < 0.45) {
+    loopFrame ??= master.cloneNode();
+    portrait(loopFrame, state.rangeStart || 0, { ...state, ending: "None" });
+    dest.globalAlpha = 1 - ease(left / 0.45);
+    copy(loopFrame);
+    dest.globalAlpha = 1;
+  }
 }

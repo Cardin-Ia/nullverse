@@ -260,7 +260,8 @@ export function fit(data, { duration, cues = [], silent, keep = true }) {
     t: g[0].start,
     text: g.map((w) => w.text).join(" "),
     review: g.some((w) => w.review),
-    words: g.map(({ start, end, letters }) => ({
+    words: g.map(({ start, end, letters, review }) => ({
+      ...(review ? { review: true } : {}),
       start,
       end,
       ...(letters ? { letters } : {}),
@@ -271,7 +272,17 @@ export function fit(data, { duration, cues = [], silent, keep = true }) {
     out.forEach((q, i) => {
       const before = old[i];
       q.text = lines[i];
-      for (const key of ["syntax", "accents", "punch"])
+      for (const key of [
+        "syntax",
+        "accents",
+        "punch",
+        "code",
+        "motion",
+        "effect",
+        "trick",
+        "delay",
+        "felt",
+      ])
         if (before[key]) q[key] = before[key];
       if (!keep || !before.fixed) return;
       const d = before.t - q.t;
@@ -279,6 +290,7 @@ export function fit(data, { duration, cues = [], silent, keep = true }) {
         ? structuredClone(before.words)
         : q.words.map((w) => ({ ...w, start: w.start + d, end: w.end + d }));
       q.t = before.t;
+      if (before.stop != null) q.stop = before.stop;
       q.fixed = true;
       q.review = false;
     });

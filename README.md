@@ -19,7 +19,7 @@ Open http://localhost:4173. For static Pages hosting deploy only dist, with WebA
 
 ## Try it
 
-The opening poster shows a moment from the demo. Play starts at zero. Scrub the waveform, click a cue time, edit a line or nudge with minus and plus. Add cue inserts near the playhead. Change track replaces the session. Use Save project to keep the recording and edits in Album. The demo uses a 19-second excerpt starting at 1:09 from [Marion Harris’s 1918 recording of After You’ve Gone](<https://commons.wikimedia.org/wiki/File:After_You%27ve_Gone_(Harris_1918_recording).wav>), written by Turner Layton and Henry Creamer. Wikimedia Commons marks the recording public domain. The excerpt has short fades and manually timed words.
+The opening frame shows the demo title. Play starts at zero. Scrub the waveform, click a cue time, edit a line or nudge with minus and plus. Add cue inserts near the playhead. Change track replaces the session. Use Save project to keep the recording and edits in Album. The demo uses a 19-second excerpt starting at 1:09 from [Marion Harris’s 1918 recording of After You’ve Gone](<https://commons.wikimedia.org/wiki/File:After_You%27ve_Gone_(Harris_1918_recording).wav>), written by Turner Layton and Henry Creamer. Wikimedia Commons marks the recording public domain. The excerpt has short fades and manually timed words.
 
 Choose Change track for MP3, WAV or M4A supported by your browser. Direct HTTPS audio links require a server permitting cross-origin reads and either a supported extension or audio MIME type. The app contacts that host. YouTube and Spotify links play through the official web players, see [Song links](#song-links). Auto uses a prominent color from embedded artwork when available. Six manual palettes work in preview and export.
 
@@ -28,6 +28,13 @@ Choose Change track for MP3, WAV or M4A supported by your browser. Direct HTTPS 
 Choose Playback Mode to play the current audio with the portrait canvas. Escape returns to the studio. **Hide controls** leaves only the picture, full screen where the browser allows it. Tap, click or press Escape to bring the controls back. The display changes “Jingle bells jingle bells jingle bell rock” into `jingle.bellsJingleBells(jingleBellRock)` in JavaScript. The editor keeps the original words. Cinema, Prism, Tape and Off control effects independently of camera motion.
 
 For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only. Punctuation adds no delay. The renderer uses word timings when available, otherwise it estimates typing within a line from nearby energy rises and the beat. Drums can mislead those estimates.
+
+## Studio
+
+- Track accepts a dropped recording, link or the demo. Lyrics has timing tools, review flags and the current lyric settings. Use Lock selection when listening across lines. Select a step under Timing preferences to change the nudge size.
+- Style sets project defaults. Creative uses language syntax, Literal keeps the words as comments and Emotional surrounds them with a code block. Mixed varies syntax. Edit current lyric overrides just that line. Type a custom display template with `{words}` for the timed lyric. Nothing executes.
+- Timeline supports zoom, range selection, dragging, right-edge trim, loop, split and merge. Shift-click or use Select multiple. Align selection asks before sending the selected audio and lyrics for another alignment. Beat snap uses the BPM grid. Vocal snap requires timed words. Camera keyframes interpolate scale, pan and lift. Effect at playhead adds a delayed code effect to the current lyric.
+- Space plays or pauses outside form controls. F toggles playback, T starts or advances tap sync. Use Ctrl/Cmd Z to undo cue and keyframe edits and Shift with it to redo.
 
 ## Timing
 
@@ -39,7 +46,7 @@ For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only
 
 ## Code styles
 
-Mixed cycles through 14 patterns. Select a global Code style or use Selected lyric to override just one line. The sample shows the resulting text. Each source word owns one timed display token. Literal styles keep punctuation and capitalization. Identifier styles use camel case or underscores. Short phrases adapt patterns to the available words. These are stylized fragments and are never evaluated. Album restores line overrides and word effects.
+Mixed chooses among 14 patterns using the wording and line index. Select a global Code style or use Edit current lyric to override just one line. The sample shows the resulting text. Each source word owns one timed display token. Literal styles keep punctuation and capitalization. Identifier styles use camel case or underscores. Short phrases adapt patterns to the available words. These are stylized fragments and are never evaluated. Album restores line overrides and word effects.
 
 Mixed is also available for Language, Motion, Effects and Theme. Language and motion change every line. Effects and theme each hold for two lines, taking turns, and dissolve into the next. Every option appears once before any repeats. Mixed motion leaves out Restrained and saves Editor Crash for the line you pick. Mixed effects leaves out Off. The order depends only on line position, so preview, shared links and MP4 match.
 
@@ -83,13 +90,13 @@ For the demo and for YouTube or Spotify songs, the whole project is compressed i
 
 ## Album and camera
 
-Use Save project for the first save. Later changes to saved projects autosave locally after a short pause. Wait for Saved before closing. Album stores audio, cue and word timing, styles and videos in IndexedDB. Clearing site data, private browsing and browser eviction can erase them. Projects are local to this browser and origin. Download important exports. Save to Album on the export screen stores a video independently of the editable project. Album supports rename, delete, replay and file sharing.
+Edits autosave locally as a draft after a short pause. Choose Save project to promote it. Wait for Saved before closing. Album stores audio, cue and word timing, styles and videos in IndexedDB. Clearing site data, private browsing and browser eviction can erase them. Projects are local to this browser and origin. Download important exports. Save to Album on the export screen stores a video independently of the editable project. Search, star or duplicate projects and recover deleted items in Trash. Backup saves a .nullverse file with project settings, lyrics and local media or the source link. Restore imports a new copy. A backup contains private song data, so share it with care.
 
 The offset input applies a relative shift in milliseconds, bounded by the start and end of the track. Cue Replay includes a short lead-in. Macro Track follows the current word. Beat Snap cuts on accents. Push In, Pull Back, Crane and Dutch Tilt move across each line. Whip Pan and Drop bring a line in fast. Orbit and Handheld drift. Pendulum and Pulse follow the beat. Pick a line for Editor Crash. Switching modes leaves timings alone. See [camera notes](MOTION.md) and [alignment measurements](VALIDATION.md).
 
 ## Video
 
-Canvas 2D scene.js draws at audio.currentTime for playback and frame number / 24 for export. Mediabunny muxes H.264 and AAC into 1080 × 1920 MP4. Browser WebCodecs AVC encoding is required. AAC falls back to @mediabunny/aac-encoder WASM. No system FFmpeg required. Use an up-to-date Chrome build with H.264 support if encoding fails. Keep the tab open. Full decoded audio and finished video reside in RAM so short clips work best. Nothing posts automatically.
+Canvas 2D scene.js draws at audio.currentTime for playback and segment start + frame number / fps for export. Mediabunny muxes H.264 and AAC into MP4 at 1080 × 1920 by default. Choose portrait, landscape, square or 4:5 framing, 720/1080/1440 on the shorter side, and 24/30/60 fps. Try a five-second test before a full render. Higher settings depend on device codec and memory limits. Browser WebCodecs AVC encoding is required. AAC falls back to @mediabunny/aac-encoder WASM. No system FFmpeg required. Use an up-to-date Chrome build with H.264 support if encoding fails. Keep the tab open. Full decoded audio and finished video reside in RAM so short clips work best. Nothing posts automatically.
 
 ## Visual research
 

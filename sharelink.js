@@ -14,6 +14,7 @@ const looks = ["lang", "syntax", "motion", "effects", "theme"];
 export function fold(p, precise = false) {
   return {
     v: 1,
+    ...(p.direction ? { direction: p.direction } : {}),
     n: p.title.slice(0, 200),
     d: cs(p.duration),
     b: [p.bpm, cs(p.origin)],
@@ -39,6 +40,19 @@ export function fold(p, precise = false) {
           : 0,
       );
       const extra = {};
+      for (const key of [
+        "trick",
+        "delay",
+        "motion",
+        "effect",
+        "code",
+        "stop",
+        "review",
+        "fixed",
+      ])
+        if (q[key]) extra[key] = q[key];
+      if (precise && q.words?.some((w) => w.review))
+        extra.check = q.words.map((w) => !!w.review);
       if (q.syntax) extra.s = q.syntax;
       const chosen = { ...q.felt, ...q.accents };
       if (Object.keys(chosen).length) extra.a = chosen;
@@ -73,6 +87,25 @@ export function unfold(o, options) {
       hidePlayer: !!o.h,
       crash: String(number(o.x, 0, 1500)),
     };
+    if (o.direction) {
+      const d = o.direction;
+      out.direction = {
+        writing: text(d.writing, 20),
+        intensity: number(d.intensity, 0, 1.4),
+        ending: text(d.ending, 20),
+        intro: text(d.intro, 20),
+        hints: !!d.hints,
+        watermark: !!d.watermark,
+        keys: d.keys
+          .slice(0, 5000)
+          .map((k) => ({
+            t: number(k.t, 0, 36000),
+            x: number(k.x, -130, 130),
+            y: number(k.y, -150, 150),
+            zoom: number(k.zoom, 0.55, 1.3),
+          })),
+      };
+    }
     looks.forEach((k, i) => {
       out[k] = options[k].includes(o.s[i]) ? o.s[i] : options[k][0];
     });
@@ -102,6 +135,18 @@ export function unfold(o, options) {
             end: (at + number(times[i * 2 + 1], 0, 360000)) / 100,
           };
         });
+      }
+      if (extra) {
+        if (options.motion.includes(extra.motion)) q.motion = extra.motion;
+        if (options.effects.includes(extra.effect)) q.effect = extra.effect;
+        if (extra.code) q.code = text(extra.code, 6000);
+        if (extra.trick) q.trick = text(extra.trick, 48);
+        if (extra.delay) q.delay = number(extra.delay, 0, 36000);
+        if (extra.stop) q.stop = number(extra.stop, 0, 36000);
+        if (extra.review) q.review = true;
+        if (extra.fixed) q.fixed = true;
+        if (Array.isArray(extra.check))
+          q.words?.forEach((w, i) => (w.review = !!extra.check[i]));
       }
       if (options.syntaxes.includes(extra?.s)) q.syntax = extra.s;
       for (const [i, a] of Object.entries(extra?.a ?? {}))

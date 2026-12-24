@@ -768,6 +768,31 @@ import { accents } from "./emotions.js";
     options,
   );
   assert.equal(odd.effects, "Cinema");
+  const directed = structuredClone(project);
+  Object.assign(directed.cues[0], {
+    code: "say({words})",
+    trick: "Backspace",
+    review: true,
+    stop: 3.12,
+    delay: 0.15,
+    motion: "Beat Snap",
+    effect: "Rain",
+  });
+  directed.direction = {
+    writing: "Emotional",
+    intensity: 1.2,
+    ending: "Loop",
+    intro: "Title",
+    watermark: false,
+    hints: true,
+    keys: [{ t: 1, x: -1, y: 10, zoom: 1.2 }],
+  };
+  directed.hosted = { remove: "test-only-marker" };
+  const portable = pack(directed);
+  assert.ok(!(await portable.text()).includes("test-only-marker"));
+  const restored = await unpack(portable, options);
+  assert.deepEqual(restored.cues, directed.cues);
+  assert.deepEqual(restored.direction, directed.direction);
   const box = pack(project, new Blob(["song bytes"], { type: "audio/mpeg" }));
   const opened = await unpack(box, options);
   assert.equal(await opened.media.text(), "song bytes");
@@ -1427,5 +1452,51 @@ import { DatabaseSync } from "node:sqlite";
   assert.equal(bestCover(found, "Sweater Weather", 100), null);
   assert.equal(bestCover(found, "Untitled recording 7", 240), null);
   assert.deepEqual(await findCovers(" .mp3"), []);
+}
+
+{
+  const { tokens, keyAt } = await import("./direction.js"),
+    { moveCue, cut } = await import("./timeline.js");
+  const lines = demoCues(),
+    q = lines[0];
+  const custom = tokens(
+    { ...q, code: "message(\n{words}\n)" },
+    "JavaScript",
+    "Mixed",
+    0,
+  );
+  assert.deepEqual(
+    custom.map((x) => x.value),
+    q.text.split(" "),
+  );
+  assert.equal(
+    custom.map((x) => x.lead + x.value + x.tail).join(""),
+    "message(\n" + q.text + "\n)",
+  );
+  assert.equal(
+    tokens({ ...q, voice: "Literal" }, "Python", "Mixed", 0)[0].lead,
+    "# ",
+  );
+  assert.match(
+    tokens({ ...q, voice: "Emotional" }, "JavaScript", "Mixed", 0)[0].lead,
+    /heart.breaks/,
+  );
+  assert.deepEqual(keyAt([{ t: 2, x: 10, y: -8, zoom: 0.6 }], 1), {
+    x: 5,
+    y: -4,
+    zoom: 0.8,
+  });
+  assert.throws(() => cut(lines, 0, 0, 19, q.words));
+  cut(lines, 0, 1.62, 19, q.words);
+  assert.equal(lines[0].text + " " + lines[1].text, q.text);
+  assert.ok(
+    Math.abs(lines[0].words.at(-1).end - lines[1].words[0].start) < 1e-9,
+  );
+  lines[1].stop = 3;
+  moveCue(lines[1], 0.25);
+  assert.equal(lines[1].stop, 3.25);
+  assert.equal(lines[1].words[0].start, lines[1].t);
+  shift(lines, 1, lines[1].t + 0.5, false, 19);
+  assert.equal(lines[1].stop, 3.75);
 }
 console.log("All checks passed");

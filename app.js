@@ -1,6 +1,6 @@
 import { accents, accentFor, feelings } from "./emotions.js";
 import { groups, catalog } from "./catalog.js";
-import { styles, expression, resolveStyle } from "./syntax.js";
+import { styles } from "./syntax.js";
 import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
 import { fit, sung, loudness } from "./vocalfit";
@@ -48,7 +48,9 @@ function theme() {
   paint();
 }
 function remember() {
-  history.push(structuredClone(cues));
+  future = [];
+  ui.redo.disabled = true;
+  history.push(snapshot());
   if (history.length > 25) history.shift();
   ui.undo.disabled = false;
 }
@@ -70,7 +72,9 @@ import {
   X,
 } from "lucide";
 import { draw, current } from "./scene";
-import { encode, compact } from "./encode";
+import { timeline, moveCue } from "./timeline.js";
+import { tokens, tricks } from "./direction.js";
+import { encode, compact, filename, sliceAudio } from "./encode";
 createIcons({
   icons: {
     Pencil,
@@ -98,22 +102,24 @@ let buffer,
   revision = 0;
 function state() {
   return {
+    ...config(),
     grid: { origin: grid.origin, bpm: grid.bpm },
     palette: palette(),
     theme: ui.theme.value,
-    cues: cues.map((q, i) =>
-      q.words
+    cues: cues.map((raw, i) => {
+      const q = { ...raw, voice: ui.writing.value };
+      return q.words
         ? q
         : {
             ...q,
             words: estimate(
               q.text,
               q.t,
-              cues[i + 1]?.t ?? buffer.duration,
+              q.stop ?? cues[i + 1]?.t ?? buffer.duration,
               grid,
             ),
-          },
-    ),
+          };
+    }),
     duration: buffer.duration,
     lang: ui.lang.value,
     syntax: ui.syntax.value,
@@ -133,6 +139,7 @@ function paint() {
   let t = audio.currentTime,
     k = current(cues, t);
   draw(canvas, t, state());
+  if (activeTab === "timePane") timelineUI.tick(t, !audio.paused);
   ui.seek.value = t;
   ui.time.textContent = clock(t);
   if (ui.wordPanel.open) {
@@ -154,8 +161,23 @@ function paint() {
       .querySelectorAll(".row")
       .forEach((r, i) => r.classList.toggle("active", i === k));
     last = k;
+    if (
+      k >= 0 &&
+      tapIndex < 0 &&
+      !ui.locked.checked &&
+      !ui.rows.contains(document.activeElement) &&
+      !ui.linePanel.open &&
+      activeTab !== "timePane" &&
+      (!audio.paused || followTick)
+    )
+      selectLine(k);
     if (ui.theme.value === "Mixed") highlight();
-    if (k >= 0 && tapIndex < 0 && !ui.rows.contains(document.activeElement)) {
+    if (
+      k >= 0 &&
+      tapIndex < 0 &&
+      !ui.locked.checked &&
+      !ui.rows.contains(document.activeElement)
+    ) {
       let r = ui.rows.children[k];
       ui.rows.scrollTop = r.offsetTop - ui.rows.children[0].offsetTop - 90;
     }
@@ -170,8 +192,10 @@ function frame() {
   if (!audio.paused) requestAnimationFrame(frame);
 }
 function seek(t) {
+  followTick = true;
   audio.currentTime = Math.max(0, Math.min(buffer.duration, t));
   paint();
+  followTick = false;
 }
 ui.seek.oninput = () => {
   replayEnd = null;
@@ -189,10 +213,23 @@ function sample() {
   const i = +ui.tapFrom.value,
     q = cues[i];
   if (!q) return;
+  ui.explain.textContent =
+    (q.code
+      ? "Custom code"
+      : q.syntax
+        ? "Override · " + q.syntax
+        : ui.writing.value === "Literal"
+          ? "Original wording as comments"
+          : ui.syntax.value === "Mixed"
+            ? "Mixed varies the syntax by line."
+            : ui.syntax.value) +
+    "  ·  Lyric " +
+    (i + 1);
   ui.lineSyntax.value = q.syntax || "";
-  ui.lineSyntax.options[0].text = "Auto · " + resolveStyle(ui.syntax.value, i);
-  ui.sample.textContent = expression(
-    q.text || "Jingle bells jingle bells jingle bell rock",
+  ui.lineSyntax.options[0].text =
+    "Inherit · " + ui.writing.value + " / " + ui.syntax.value;
+  ui.sample.textContent = tokens(
+    { ...q, voice: ui.writing.value, text: q.text || "Your lyrics here" },
     languageAt(ui.lang.value, i),
     q.syntax || ui.syntax.value,
     i,
@@ -200,15 +237,6 @@ function sample() {
     .map((w) => w.lead + w.value + w.tail)
     .join("");
 }
-ui.lineSyntax.onchange = () => {
-  const i = +ui.tapFrom.value;
-  remember();
-  cues[i].syntax = ui.lineSyntax.value;
-  sample();
-  dirty();
-  seek(cues[i].t);
-  paint();
-};
 ui.syntax.onchange =
   ui.lang.onchange =
   ui.glow.onchange =
@@ -217,6 +245,11 @@ ui.syntax.onchange =
   ui.crash.onchange =
     () => {
       sample();
+      if (activeTab === "stylePane") {
+        const selected = ui[ui.galleryKind.value.toLowerCase()].value;
+        for (const button of ui.gallery.children)
+          button.classList.toggle("on", button.value === selected);
+      }
       crashable();
       paint();
       dirty();
@@ -257,7 +290,11 @@ function error(e) {
 }
 function syncTools() {
   const words = cues.some((q) => q.text.trim());
-  ui.choices.hidden = isDemo || words;
+  ui.choices.hidden = words;
+  ui.autoStart.firstElementChild.textContent = words
+    ? "Align lyrics"
+    : "Generate lyrics";
+  ui.autoStart.lastElementChild.textContent = words ? "ElevenLabs" : "Gemini";
   ui.ai.hidden = !ui.choices.hidden;
   ui.ai.textContent = words
     ? "Align with ElevenLabs"
@@ -351,6 +388,11 @@ ui.aiWords.onchange = () => {
       "AI sends the lyrics to Google Gemini. Change any word in Word timing.";
   }
 };
+function updateReview() {
+  const count = cues.filter((q) => q.review).length;
+  ui.review.textContent = "Review · " + count;
+  ui.review.disabled = !count;
+}
 function rows() {
   dirty();
   feelSoon();
@@ -369,6 +411,7 @@ function rows() {
   revision++;
   last = -2;
   ui.rows.replaceChildren();
+  updateReview();
   ui.count.textContent = cues.length + " CUES";
   cues.forEach((q, i) => {
     let r = document.createElement("div");
@@ -388,7 +431,10 @@ function rows() {
     replay.textContent = "Replay";
     replay.onclick = () => {
       seek(q.t - 0.35);
-      replayEnd = cues[i + 1]?.t ?? buffer.duration;
+      replayEnd = Math.min(
+        q.stop ?? Infinity,
+        cues[i + 1]?.t ?? buffer.duration,
+      );
       audio.play().catch(error);
     };
     tools.append(replay);
@@ -413,6 +459,7 @@ function rows() {
     };
     stamp.onclick = () => seek(q.t);
     input.value = q.text;
+    input.onfocus = () => remember();
     input.oninput = () => {
       revision++;
       q.text = input.value;
@@ -427,6 +474,7 @@ function rows() {
       delete q.words;
       q.review = true;
       r.classList.add("review");
+      updateReview();
       syncTools();
       paint();
     };
@@ -459,8 +507,10 @@ function rows() {
     slider.oninput = () => move(+slider.value, true);
     slider.onchange = rows;
     now.onclick = () => move(audio.currentTime);
-    minus.onclick = () => move(q.t - (ui.snap.checked ? 60 / grid.bpm : 0.1));
-    plus.onclick = () => move(q.t + (ui.snap.checked ? 60 / grid.bpm : 0.1));
+    minus.onclick = () =>
+      move(q.t - (ui.snap.checked ? 60 / grid.bpm : +ui.nudge.value));
+    plus.onclick = () =>
+      move(q.t + (ui.snap.checked ? 60 / grid.bpm : +ui.nudge.value));
     del.append(createElement(X));
     del.disabled = cues.length === 1;
     del.onclick = () => {
@@ -472,6 +522,7 @@ function rows() {
     r.classList.toggle("picked", i === +ui.tapFrom.value);
     ui.rows.append(r);
   });
+  if (activeTab === "timePane") timelineUI.render();
   paint();
 }
 let tapIndex = -1,
@@ -489,6 +540,8 @@ ui.tapFrom.onchange = () => {
   seek(cues[+ui.tapFrom.value].t);
 };
 function endTap() {
+  document.body.classList.remove("tapping");
+  ui.tapGuide.hidden = true;
   tapIndex = -1;
   taps = [];
   ui.tap.textContent = "Tap sync";
@@ -498,6 +551,14 @@ function endTap() {
   ui.rows.inert = false;
 }
 function updateTap() {
+  document.body.classList.add("tapping");
+  ui.tapGuide.hidden = false;
+  ui.tapGuide.textContent =
+    (cues[tapIndex - 1]?.text || "Listen for the first line") +
+    "\n" +
+    (cues[tapIndex]?.text || "Complete") +
+    "\n" +
+    (cues[tapIndex + 1]?.text || "");
   ui.backTap.disabled = !taps.length;
   ui.tap.textContent =
     tapIndex < cues.length ? "Tap · " + cues[tapIndex].text : "Done";
@@ -547,7 +608,7 @@ ui.tap.onclick = () => {
       return error("Wait for the next line, or seek to a valid time.");
     const old = [structuredClone(cues[i])];
     taps.push({ i, time, old });
-    cues[i].t = Math.max(floor, t);
+    moveCue(cues[i], Math.max(floor, t) - cues[i].t);
     delete cues[i].words;
     cues[i].review = false;
     cues[i].fixed = true;
@@ -557,7 +618,8 @@ ui.tap.onclick = () => {
       j++
     ) {
       old.push(structuredClone(cues[j]));
-      cues[j].t = cues[j - 1].t + 0.03;
+      moveCue(cues[j], cues[j - 1].t + 0.03 - cues[j].t);
+      cues[j].fixed = false;
       delete cues[j].words;
       cues[j].review = true;
     }
@@ -576,14 +638,7 @@ ui.theme.onchange = () => {
   dirty();
 };
 ui.follow.onchange = rows;
-ui.undo.onclick = () => {
-  endTap();
-  if (history.length) {
-    cues = history.pop();
-    rows();
-    ui.undo.disabled = !history.length;
-  }
-};
+ui.undo.onclick = () => undoTo(history, future);
 ui.bpm.onchange = () => {
   grid.bpm =
     +ui.bpm.value >= 30 && +ui.bpm.value <= 300 ? +ui.bpm.value : grid.bpm;
@@ -737,7 +792,12 @@ const restored = (project) =>
     : "Shared song opened. Choose Save project to keep your copy.";
 async function load(file, project) {
   if (loading) return;
-  if (projectID && saveTimer) await saveProject();
+  if (saveTimer) await saveProject();
+  if (
+    saveFailed &&
+    !confirm("Album could not save your changes. Continue and discard them?")
+  )
+    return;
   const keep =
     linked &&
     trackLink === linked &&
@@ -774,6 +834,7 @@ async function load(file, project) {
       project?.art === "" ? "none" : project?.artBy,
     );
     currentBlob = blob;
+    restoreStudio(project);
     projectID = project?.id;
     projectName = project?.name;
     hosted = project?.hosted ?? null;
@@ -849,7 +910,8 @@ async function load(file, project) {
     if (!cover && project?.palette) cover = { palette: project.palette };
     theme();
     autoCover(!project);
-    if (!file) draw(canvas, 6.1, state());
+    paint();
+    if (!guest) tab(file && !project ? "lyricsPane" : "trackPane");
     error(
       project
         ? restored(project)
@@ -889,46 +951,71 @@ ui.demo.onclick = () => load();
 ui.publish.onclick = () => {
   audio.pause();
   ui.done.hidden = true;
-  if (currentBlob) return render();
+  if (currentBlob) return configure();
   $("progress").hidden = true;
   ui.progress.textContent = "";
   ui.silent.hidden = false;
   ui.result.showModal();
 };
-ui.exportSilent.onclick = () => render();
+ui.exportSilent.onclick = configure;
 ui.addSong.onclick = () => {
   ui.result.close();
   linked = trackLink;
   ui.file.click();
 };
-async function render() {
+async function render(trial) {
+  ui.exportPanel.close();
+  const opts = outputSpec(trial);
+  renderAbort = new AbortController();
+  ui.cancelRender.hidden = false;
   ui.silent.hidden = true;
   if (!ui.result.open) ui.result.showModal();
   let bar = $("progress");
   bar.hidden = false;
   bar.value = 0;
-  ui.progress.textContent = "Preparing 1080 × 1920 MP4…";
+  ui.progress.textContent =
+    "Preparing " + opts.width + " × " + opts.height + " MP4…";
   ui.result.querySelector("button").disabled = true;
   ui.result.oncancel = (e) => e.preventDefault();
   try {
-    let file = await encode(buffer, structuredClone(state()), (p) => {
-      bar.value = p;
-      ui.progress.textContent = "Rendering MP4 · " + Math.round(p * 100) + "%";
-    });
-    showFile(file);
+    let file = await encode(
+      buffer,
+      structuredClone(state()),
+      (p) => {
+        bar.value = p;
+        ui.progress.textContent =
+          "Rendering MP4 · " + Math.round(p * 100) + "%";
+      },
+      { ...opts, signal: renderAbort.signal },
+    );
+    showFile(
+      file,
+      ui.title.textContent,
+      false,
+      opts.width +
+        " × " +
+        opts.height +
+        " · " +
+        opts.fps +
+        " fps" +
+        (trial ? " · Test" : ""),
+    );
   } catch (e) {
-    ui.progress.textContent =
-      "Export failed. Try current Chrome with H.264 encoding. " + e.message;
+    ui.progress.textContent = renderAbort.signal.aborted
+      ? "Render cancelled."
+      : "Export failed. Try current Chrome with H.264 encoding. " + e.message;
   } finally {
+    ui.cancelRender.hidden = true;
     bar.hidden = true;
     ui.result.querySelector("button").disabled = false;
     ui.result.oncancel = null;
   }
 }
-ui.result.onclose = () => $("video").pause();
+ui.result.onclose = () => $("#done video").pause();
 await document.fonts.load('500 48px "IBM Plex Mono"');
 let remote = null;
 function exitWeb() {
+  connecting(false);
   remote?.destroy();
   remote = pending = null;
   ui.dock.hidden = true;
@@ -941,7 +1028,7 @@ function exitWeb() {
 function connecting(on) {
   // Change track stays reachable, so a stuck player can be left at any time.
   for (const el of $(".panel").children)
-    if (!el.matches(".track")) el.inert = on;
+    if (!el.matches("#trackPane,#status")) el.inert = on;
   ui.save.disabled = ui.publish.disabled = ui.shareOpen.disabled = on;
   ui.playback.disabled = ui.seek.disabled = on;
 }
@@ -1120,7 +1207,12 @@ function tuck(on) {
   }
 }
 async function connect(info, { lyrics = "", lookup = true, project } = {}) {
-  if (projectID && saveTimer) await saveProject();
+  if (saveTimer) await saveProject();
+  if (
+    saveFailed &&
+    !confirm("Album could not save your changes. Continue and discard them?")
+  )
+    return;
   ui.source.close();
   audio.pause();
   endTap();
@@ -1130,6 +1222,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     before = [ui.title.textContent, ui.meta.textContent];
   ui.title.textContent = info.name;
   ui.meta.textContent = "Connecting to " + who + "…";
+  if (!guest) tab("trackPane");
   connecting(true);
   const mount = document.createElement("div"),
     hint = document.createElement("p"),
@@ -1178,6 +1271,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     localAudio.pause();
     clearTimeout(saveTimer);
     currentBlob = null;
+    restoreStudio(project);
     projectID = project?.id;
     projectName = project?.name;
     hosted = project?.hosted ?? null;
@@ -1209,7 +1303,13 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     ui.crash.replaceChildren();
     cues = project?.cues ?? [{ t: 0, text: "", review: true }];
     if (project) restore(project);
-    rows();
+    if (!guest) tab("lyricsPane");
+    loading = true;
+    try {
+      rows();
+    } finally {
+      loading = false;
+    }
     if (project) ui.crash.value = project.crash;
     crashable();
     theme();
@@ -1413,6 +1513,7 @@ async function access(kind) {
     : "Owner access code";
   ui.keyHelp.hidden = !align;
   ui.keyUse.classList.toggle("hot", !left);
+  ui.advancedKey.open = !left;
   ui.connect.returnValue = "";
   ui.connect.showModal();
   await new Promise((done) =>
@@ -1487,6 +1588,11 @@ async function checkServices() {
           ? "Gemini ready"
           : "AI not connected";
   ui.service.classList.toggle("on", !!(services.align || services.transcribe));
+  ui.quota.textContent = services.free
+    ? services.free.left + " free AI songs left today · resets at midnight UTC"
+    : "Manual timing is always available.";
+  ui.allowance.textContent = services.free ? ui.quota.textContent : "";
+  ui.service.title = ui.quota.textContent;
   syncTools();
 }
 function replaceTimed(data, strict = false) {
@@ -1536,9 +1642,12 @@ async function consent({ title, text, fixed }) {
   );
   return ui.consent.returnValue === "send";
 }
-ui.ai.onclick = async () => {
+ui.ai.onclick = () => runAI();
+async function runAI(section) {
   if (job) return;
-  const lines = sung(cues);
+  const target = section ? cues.slice(section[0], section[1] + 1) : cues;
+  const lines = sung(target);
+  if (section && !lines.length) return error("Select lyrics first.");
   const kind = lines.length ? "align" : "transcribe",
     name = lines.length ? "ElevenLabs" : "Gemini 3.5 Transcribe";
   if (!currentBlob)
@@ -1558,11 +1667,12 @@ ui.ai.onclick = async () => {
   if (!pass || job) return;
   const { free, ...credentials } = pass;
   const ownKey = !!credentials.Authorization?.startsWith("Key ");
-  const fixed = lines.length ? cues.filter((q) => q.fixed).length : 0;
+  const fixed = lines.length ? target.filter((q) => q.fixed).length : 0;
   const agreed = await consent({
-    title: "Send to " + name + "?",
+    title: (section ? "Send selected section to " : "Send to ") + name + "?",
     text:
-      "This sends “" +
+      "Allow roughly 15–90 seconds, longer for full songs. " +
+      (section ? "Only the selected section is sent from “" : "This sends “") +
       ui.title.textContent +
       "”" +
       (lines.length ? " and its lyrics" : "") +
@@ -1588,10 +1698,13 @@ ui.ai.onclick = async () => {
   ui.cancelAI.hidden = false;
   ui.cancelAI.onclick = () => job?.abort();
   try {
-    let media = currentBlob;
+    const segment = section
+      ? sliceAudio(buffer, section[2], section[3])
+      : buffer;
+    let media = section ? await compact(segment, true) : currentBlob;
     if (media.size > 5 * 1024 * 1024) {
       error("Making a smaller copy to send…");
-      media = await compact(buffer, true);
+      media = await compact(segment, true);
       if (media.size > 13.9 * 1024 * 1024)
         throw Error("This recording is too long to send.");
     }
@@ -1624,22 +1737,36 @@ ui.ai.onclick = async () => {
     if (!res.ok) throw Error(result.error || "The server did not answer.");
     if (rev !== revision)
       return error("You edited the lyrics while waiting, so they were kept.");
+    const input = structuredClone(target);
+    if (section)
+      for (const q of input) {
+        const fixed = q.fixed;
+        moveCue(q, -section[2]);
+        q.fixed = fixed;
+      }
     const timed = fit(result, {
-      duration: buffer.duration,
-      cues,
-      silent: loudness(buffer),
+      duration: segment.duration,
+      cues: input,
+      silent: loudness(segment),
       keep,
     });
     remember();
-    cues = timed;
-    ui.tapFrom.value = "0";
+    if (section)
+      for (const q of timed) {
+        const fixed = q.fixed;
+        moveCue(q, section[2]);
+        q.fixed = fixed;
+      }
+    if (section) cues.splice(section[0], target.length, ...timed);
+    else cues = timed;
+    ui.tapFrom.value = String(section?.[0] ?? 0);
     rows();
-    seek(cues[0].t);
-    const check = cues.filter((q) => q.review).length;
+    seek(timed[0].t);
+    const check = timed.filter((q) => q.review).length;
     error(
       (lines.length ? "Aligned " : "Transcribed ") +
-        cues.length +
-        (cues.length === 1 ? " line." : " lines.") +
+        timed.length +
+        (timed.length === 1 ? " line." : " lines.") +
         (check
           ? " " + check + " marked ! need a listen."
           : lines.length
@@ -1654,7 +1781,7 @@ ui.ai.onclick = async () => {
     ui.ai.disabled = ui.generate.disabled = false;
     ui.cancelAI.hidden = true;
   }
-};
+}
 // Phones often report no type, or a wrong one. Read the first bytes instead.
 async function audioType(blob) {
   const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
@@ -1676,24 +1803,33 @@ ui.applyOffset.onclick = () => {
   error("Shifted all cues by " + Math.round((cues[0].t - t) * 1000) + " ms.");
 };
 window.addEventListener("pagehide", () => {
-  if (saveTimer && projectID) saveProject();
+  if (saveTimer) saveProject();
 });
 function dirty() {
-  if (loading) return;
+  if (loading || guest || !buffer) return;
   version++;
   ui.saved.textContent = projectID ? "Saving…" : "Unsaved";
   clearTimeout(saveTimer);
-  if (projectID) saveTimer = setTimeout(saveProject, 400);
+  saveTimer = setTimeout(() => saveProject(), 400);
 }
-async function saveProject() {
+async function saveProject(explicit = false) {
   if (!currentBlob && !(remote && trackLink)) return;
   clearTimeout(saveTimer);
   saveTimer = null;
-  const id = projectID || crypto.randomUUID(),
+  if (!projectID) {
+    projectID = crypto.randomUUID();
+    draft = true;
+  }
+  if (explicit) draft = false;
+  const id = projectID,
     stamp = version;
   ui.saved.textContent = "Saving…";
   const item = {
     id,
+    draft,
+    favorite,
+    duration: buffer.duration,
+    direction: structuredClone(config()),
     type: "Project",
     name: projectName || ui.title.textContent,
     title: ui.title.textContent,
@@ -1719,24 +1855,36 @@ async function saveProject() {
   };
   try {
     await album("put", item);
-    if (item.media === currentBlob && item.link === trackLink) {
+    if (
+      item.id === projectID &&
+      item.media === currentBlob &&
+      item.link === trackLink
+    ) {
+      saveFailed = false;
       projectID = id;
       projectName = item.name;
-      if (stamp === version) ui.saved.textContent = "Saved";
-      else dirty();
+      if (stamp === version)
+        ui.saved.textContent = draft ? "Draft saved" : "Saved";
     }
   } catch (e) {
+    saveFailed = true;
     ui.saved.textContent = storageError(e);
   }
 }
-ui.save.onclick = saveProject;
-function showFile(file, name = ui.title.textContent, stored = false) {
+ui.save.onclick = () => saveProject(true);
+function showFile(
+  file,
+  name = ui.title.textContent,
+  stored = false,
+  spec = "",
+) {
   if (renderURL) URL.revokeObjectURL(renderURL);
   const download = $("#done a");
-  $("video").src = download.href = renderURL = URL.createObjectURL(file);
-  download.download = stored ? name + ".mp4" : "nullverse.mp4";
+  $("#done video").src = download.href = renderURL = URL.createObjectURL(file);
+  download.download = filename(name);
+  ui.sendFile.onclick = () => shareFile(file, download);
   ui.done.hidden = false;
-  ui.progress.textContent = name + " · 1080 × 1920 MP4";
+  ui.progress.textContent = name + " · " + spec + " MP4";
   ui.share.hidden = stored;
   ui.share.onclick = () => openShare(file, download);
   ui.saveVideo.hidden = stored;
@@ -1750,6 +1898,8 @@ function showFile(file, name = ui.title.textContent, stored = false) {
         id: crypto.randomUUID(),
         name,
         type: "Video",
+        spec,
+        art: cover?.url,
         media: file,
         updated: Date.now(),
       });
@@ -1760,63 +1910,245 @@ function showFile(file, name = ui.title.textContent, stored = false) {
     }
   };
 }
+let previews = [],
+  albumRun = 0;
+let albumFrame;
+function cleanPreviews() {
+  cancelAnimationFrame(albumFrame);
+  previews.forEach((url) => URL.revokeObjectURL(url));
+  previews = [];
+}
+ui.album.onclose = cleanPreviews;
+ui.find.oninput = ui.sort.onchange = () => listAlbum();
+ui.restoreFile.onclick = () => ui.backup.click();
+ui.backup.onchange = async () => {
+  const f = ui.backup.files[0];
+  ui.backup.value = "";
+  if (!f) return;
+  try {
+    const p = await unpack(f, optionSets());
+    if (!p.media && !p.link) throw Error("This backup is missing audio.");
+    await keepShared(p);
+    ui.find.value = "";
+    ui.sort.selectedIndex = 0;
+    await listAlbum();
+    ui.albumMessage.textContent = "Restored " + p.title + " as a new project.";
+  } catch (e) {
+    ui.albumMessage.textContent = readable(e);
+  }
+};
 async function listAlbum() {
-  ui.entries.replaceChildren();
-  ui.albumMessage.textContent = "Loading…";
+  const run = ++albumRun;
   try {
     const items = await album("getAll");
-    ui.albumMessage.textContent = items.length
+    if (run !== albumRun) return;
+    cleanPreviews();
+    ui.entries.replaceChildren();
+    navigator.storage
+      ?.estimate?.()
+      .then(
+        ({ usage, quota }) =>
+          (ui.usage.textContent =
+            (usage / 1048576).toFixed(1) +
+            " MB site data · " +
+            (quota / 1073741824).toFixed(1) +
+            " GB browser quota"),
+      )
+      .catch(() => {});
+    const view = ui.sort.value,
+      trash = view === "Trash";
+    const shown = items
+      .filter(
+        (x) =>
+          !!x.deleted === trash &&
+          (view !== "Favorites" || x.favorite) &&
+          (view !== "Drafts" || x.draft) &&
+          x.name.toLowerCase().includes(ui.find.value.toLowerCase()),
+      )
+      .sort((a, b) =>
+        view === "Name" ? a.name.localeCompare(b.name) : b.updated - a.updated,
+      );
+    ui.albumMessage.textContent = shown.length
       ? ""
-      : "Save a project or finished video to see it here.";
-    for (const item of items.sort((a, b) => b.updated - a.updated)) {
-      let row = document.createElement("article");
+      : "No entries in this view.";
+    for (const item of shown) {
+      const row = document.createElement("article"),
+        video = item.type === "Video";
       row.innerHTML =
-        "<small></small><strong></strong><div><button></button><button>Rename</button><button>Delete</button></div>";
-      let [open, rename, remove] = row.querySelectorAll("button");
-      row.firstChild.textContent =
-        item.type + " · " + new Date(item.updated).toLocaleDateString();
-      row.children[1].textContent = item.name;
-      open.textContent = item.type === "Video" ? "Play" : "Open";
-      open.onclick = async () => {
-        ui.album.close();
-        if (item.type === "Project")
-          await (item.media
-            ? load(item.media, item)
-            : connect(item.link, { project: item }));
-        else {
-          ui.silent.hidden = true;
-          ui.result.showModal();
-          $("progress").hidden = true;
-          showFile(item.media, item.name, true);
-          $("video")
-            .play()
-            .catch(() => {});
-        }
-      };
-      rename.onclick = async () => {
-        let name = prompt("Album name", item.name)?.trim();
-        if (!name) return;
-        try {
-          await album("put", { ...item, name });
+        '<div class="thumb"></div><section><small></small><strong></strong><div></div></section>';
+      const thumb = row.firstChild,
+        actions = row.querySelector("section div");
+      row.querySelector("small").textContent =
+        (item.draft ? "Draft" : item.type) +
+        " · " +
+        new Date(item.updated).toLocaleDateString();
+      row.querySelector("strong").textContent = item.name;
+      if (video) {
+        const el = document.createElement("video");
+        el.loop = el.muted = el.playsInline = true;
+        el.preload = "metadata";
+        el.src = URL.createObjectURL(item.media);
+        previews.push(el.src);
+        thumb.append(el);
+        row.onpointerenter = () => el.play().catch(() => {});
+        row.onpointerleave = () => el.pause();
+      } else if (item.art?.startsWith("data:image/")) {
+        const img = new Image();
+        img.src = item.art;
+        thumb.append(img);
+      } else
+        thumb.textContent =
+          item.cues?.find((c) => c.text)?.text?.slice(0, 38) || "NV";
+      if (!video && item.cues?.length && !trash) {
+        const still = thumb.firstChild,
+          canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 162;
+        const stop = () => {
+          cancelAnimationFrame(albumFrame);
+          if (still) thumb.replaceChildren(still);
+        };
+        row.onpointerenter = () => {
+          cancelAnimationFrame(albumFrame);
+          const { direction: cfg = {}, cues, duration = 240 } = item,
+            grid = { bpm: item.bpm || 100, origin: item.origin || 0 };
+          const st = {
+            ...item,
+            ...cfg,
+            palette: palettes[item.theme] || item.palette || palettes.Rose,
+            grid,
+            duration,
+            intro: "None",
+            ending: "None",
+            cues: cues.map((q, i) => ({
+              ...q,
+              voice: cfg.writing,
+              words:
+                q.words ||
+                estimate(
+                  q.text,
+                  q.t,
+                  q.stop ?? cues[i + 1]?.t ?? duration,
+                  grid,
+                ),
+            })),
+          };
+          const start = performance.now();
+          thumb.replaceChildren(canvas);
+          let last = 0;
+          function animate(now) {
+            if (!canvas.isConnected || !ui.album.open) return;
+            if (now - last > 65) {
+              draw(
+                canvas,
+                Math.min(
+                  duration,
+                  cues[0].t + 0.2 + (((now - start) / 1000) % 5),
+                ),
+                st,
+              );
+              last = now;
+            }
+            albumFrame = requestAnimationFrame(animate);
+          }
+          albumFrame = requestAnimationFrame(animate);
+        };
+        row.onpointerleave = stop;
+      }
+      function action(label, fn) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = async () => {
+          try {
+            await fn();
+          } catch (e) {
+            ui.albumMessage.textContent = readable(e);
+          }
+        };
+        actions.append(b);
+        return b;
+      }
+      async function change(fields) {
+        await album("put", { ...item, ...fields });
+        await listAlbum();
+      }
+      if (trash) {
+        action("Restore", () => change({ deleted: false }));
+        action("Delete forever", async () => {
+          if (confirm("Permanently delete “" + item.name + "”?")) {
+            await album("delete", item.id);
+            await listAlbum();
+          }
+        });
+      } else {
+        const open = action(video ? "Play" : "Open", async () => {
+          ui.album.close();
+          if (!video) {
+            if (item.media) await load(item.media, item);
+            else await connect(item.link, { project: item });
+          } else {
+            ui.silent.hidden = true;
+            ui.result.showModal();
+            $("progress").hidden = true;
+            showFile(item.media, item.name, true, item.spec || "");
+            $("#done video")
+              .play()
+              .catch(() => {});
+          }
+        });
+        thumb.onclick = () => open.click();
+        action(item.favorite ? "★" : "☆", async () => {
+          if (item.id === projectID) favorite = !item.favorite;
+          await change({ favorite: !item.favorite });
+        }).title = "Toggle favorite";
+        action("Rename", async () => {
+          const name = prompt("Album name", item.name)?.trim();
+          if (!name) return;
           if (item.id === projectID) projectName = name;
-          listAlbum();
-        } catch (e) {
-          ui.albumMessage.textContent = storageError(e);
+          await change({ name });
+        });
+        if (!video) {
+          action("Duplicate", () =>
+            change({
+              name: item.name + " copy",
+              updated: Date.now(),
+              id: crypto.randomUUID(),
+              hosted: undefined,
+              draft: false,
+            }),
+          );
+          action("Backup", async () => {
+            const link =
+              typeof item.link === "string" ? item.link : item.link?.href;
+            const last = item.cues.at(-1);
+            const duration =
+              item.duration ||
+              Math.max(last.t + 0.1, last.words?.at(-1)?.end || 0);
+            const data = pack(
+              {
+                ...item,
+                title: item.name,
+                link,
+                duration,
+                origin: item.origin || 0,
+              },
+              item.media,
+            );
+            const a = document.createElement("a");
+            a.download = filename(item.name).replace(/\.mp4$/, ".nullverse");
+            a.href = URL.createObjectURL(data);
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          });
         }
-      };
-      remove.onclick = async () => {
-        if (!confirm("Delete " + item.name + " from Album?")) return;
-        try {
-          await album("delete", item.id);
+        action("Trash", async () => {
           if (item.id === projectID) {
             projectID = projectName = null;
             ui.saved.textContent = "Unsaved";
           }
-          listAlbum();
-        } catch (e) {
-          ui.albumMessage.textContent = storageError(e);
-        }
-      };
+          await change({ deleted: true });
+        });
+      }
       ui.entries.append(row);
     }
   } catch (e) {
@@ -1880,6 +2212,7 @@ ui.playback.onclick = () => {
   if (!buffer) return;
   if (!cues.some((q) => q.text.trim())) {
     error("Generate or paste lyrics to start code-style karaoke.");
+    tab("lyricsPane");
     ui.choices.scrollIntoView({ block: "center" });
     return;
   }
@@ -1918,6 +2251,15 @@ function wordRows() {
       '<button></button><input type="number" step=".01"><button>Now</button>';
     const [name, start, now] = row.children;
     name.textContent = tokens[j] || "…";
+    const level = w.review
+      ? "Check"
+      : !q.words
+        ? "Estimate"
+        : q.fixed
+          ? "Edited"
+          : "Timed";
+    name.dataset.conf = level;
+    name.title = level + " · seek to word";
     name.onclick = () => seek(w.start);
     start.setAttribute("aria-label", "Start of " + name.textContent);
     start.value = w.start.toFixed(2);
@@ -2027,6 +2369,7 @@ function portable() {
   const now = state();
   return {
     title: ui.title.textContent,
+    direction: config(),
     duration: buffer.duration,
     bpm: grid.bpm,
     origin: grid.origin,
@@ -2313,7 +2656,7 @@ function welcome() {
     audio.play().catch(error);
   };
 }
-async function fetchShared(hash) {
+function optionSets() {
   const names = (select) => Array.from(select.options, (o) => o.value);
   const options = {
     lang: names(ui.lang),
@@ -2324,6 +2667,10 @@ async function fetchShared(hash) {
     syntaxes: styles,
     accents,
   };
+  return options;
+}
+async function fetchShared(hash) {
+  const options = optionSets();
   let project;
   if (hash.startsWith("#play=")) project = await fromHash(hash, options);
   else {
@@ -2365,6 +2712,8 @@ async function keepShared(project) {
     id: crypto.randomUUID(),
     type: "Project",
     name: title,
+    duration: project.duration,
+    direction: project.direction,
     title,
     media: media ?? (demo ? await (await fetch("./gone.mp3")).blob() : null),
     cues: structuredClone(cues),
@@ -2445,6 +2794,378 @@ async function openLink() {
 }
 addEventListener("hashchange", () => {
   if (/^#(?:play|song)=/.test(location.hash)) location.reload();
+});
+let keys = [],
+  future = [],
+  favorite = false,
+  draft = false,
+  renderAbort,
+  activeTab = "trackPane",
+  lineIndex = 0,
+  followTick = false,
+  saveFailed = false;
+function config() {
+  return {
+    writing: ui.writing.value,
+    intensity: +ui.intensity.value / 100,
+    keys,
+    ending: ui.ending.value,
+    intro: ui.intro.value,
+    hints: ui.hints.checked,
+    title: ui.title.textContent,
+    watermark: ui.branding.checked,
+  };
+}
+function restoreStudio(project) {
+  const cfg = project?.direction || {};
+  ui.writing.value = cfg.writing || "Creative";
+  ui.intensity.value = Math.round(100 * (cfg.intensity ?? 0.85));
+  ui.strength.textContent = ui.intensity.value + "%";
+  ui.intro.value = cfg.intro || "Title";
+  ui.ending.value = cfg.ending || "Fade";
+  ui.hints.checked = !!cfg.hints;
+  ui.branding.checked = !!cfg.watermark;
+  keys = cfg.keys || [];
+  future = [];
+  ui.redo.disabled = true;
+  favorite = !!project?.favorite;
+  draft = !!project?.draft;
+  saveFailed = false;
+  ui.locked.checked = false;
+}
+function snapshot() {
+  return structuredClone({ cues, keys });
+}
+function undoTo(from, to) {
+  endTap();
+  if (!from.length) return;
+  to.push(snapshot());
+  ({ cues, keys } = from.pop());
+  rows();
+  ui.undo.disabled = !history.length;
+  ui.redo.disabled = !future.length;
+}
+function tab(id) {
+  if (tapIndex >= 0 && id !== "lyricsPane") endTap();
+  if (id !== "timePane") timelineUI.stop();
+  activeTab = id;
+  for (const p of document.querySelectorAll(".pane")) p.hidden = p.id !== id;
+  for (const b of ui.tabs.children)
+    b.setAttribute("aria-pressed", b.dataset.tab === id);
+  if (id === "timePane") {
+    timelineUI.render();
+    timelineUI.select(+ui.tapFrom.value);
+  }
+  if (id === "stylePane") {
+    sample();
+    gallery();
+  }
+  if (matchMedia("(max-width:850px)").matches) window.scrollTo({ top: 0 });
+}
+const timelineUI = timeline(ui.sequence, {
+  read: () => ({
+    buffer,
+    duration: buffer?.duration || 1,
+    t: audio.currentTime,
+    keys,
+    cues,
+    grid,
+  }),
+  timed: (i) => state().cues[i].words,
+  remember,
+  seek,
+  error,
+  focus: (i) => {
+    selectLine(i);
+    ui.locked.checked = true;
+  },
+  commit: (i, jump = true) => {
+    rows();
+    selectLine(i);
+    if (jump) seek(cues[i].t);
+    else paint();
+  },
+  play: () => audio.play().catch(error),
+  align: (r) => runAI(r),
+});
+for (const b of ui.tabs.children) b.onclick = () => tab(b.dataset.tab);
+ui.timeUndo.onclick = () => ui.undo.click();
+ui.timeRedo.onclick = () => ui.redo.click();
+ui.redo.onclick = () => undoTo(future, history);
+ui.compact.onclick = () => {
+  ui.compact.textContent = document.body.classList.toggle("mini") ? "+" : "−";
+};
+ui.dropTrack.onclick = ui.choose.onclick = () => ui.file.click();
+ui.linkOpen.onclick = () => ui.change.click();
+ui.artOpen.onclick = () => ui.detailsOpen.click();
+for (const b of [ui.dropTrack, ui.choose]) {
+  b.ondragover = (e) => {
+    e.preventDefault();
+    b.classList.add("over");
+  };
+  b.ondragleave = () => b.classList.remove("over");
+  b.ondrop = (e) => {
+    e.preventDefault();
+    b.classList.remove("over");
+    if (e.dataTransfer.files.length) {
+      ui.file.files = e.dataTransfer.files;
+      ui.file.onchange();
+    }
+  };
+}
+ui.autoStart.onclick = () => {
+  tab("lyricsPane");
+  ui.ai.click();
+};
+ui.pasteStart.onclick = () => {
+  tab("lyricsPane");
+  ui.paste.click();
+};
+ui.manualStart.onclick = () => {
+  tab("lyricsPane");
+  if (!cues.some((q) => q.text.trim())) ui.paste.click();
+  else ui.tap.click();
+};
+ui.review.onclick = () => {
+  const current = +ui.tapFrom.value,
+    i = cues.findIndex((q, j) => q.review && j > current);
+  const next = i < 0 ? cues.findIndex((q) => q.review) : i;
+  if (next < 0) return error("No flagged lines.");
+  ui.locked.checked = true;
+  selectLine(next);
+  ui.rows.children[next].scrollIntoView({ block: "nearest" });
+  seek(cues[next].t);
+  ui.wordSync.click();
+};
+ui.checked.onclick = () => {
+  const q = cues[+ui.tapFrom.value];
+  remember();
+  q.review = false;
+  q.fixed = true;
+  q.words?.forEach((w) => (w.review = false));
+  rows();
+};
+ui.trick.replaceChildren(...tricks.map((v) => new Option(v, v)));
+for (const [el, base] of [
+  [ui.lineMotion, ui.motion],
+  [ui.lineEffect, ui.effects],
+]) {
+  el.replaceChildren(
+    new Option("Inherit", ""),
+    ...Array.from(base.options)
+      .filter((o) => !["Mixed", "Editor Crash"].includes(o.value))
+      .map((o) => new Option(o.text, o.value)),
+  );
+}
+function lineEdit(place = false) {
+  audio.pause();
+  lineIndex = place
+    ? Math.max(0, current(cues, audio.currentTime))
+    : +ui.tapFrom.value;
+  const q = cues[lineIndex];
+  ui.lineSyntax.options[0].text =
+    "Inherit · " + ui.writing.value + " / " + ui.syntax.value;
+  ui.lineLabel.textContent = lineIndex + 1 + " · " + q.text;
+  ui.lineSyntax.value = q.syntax || "";
+  ui.lineMotion.value = q.motion || "";
+  ui.lineEffect.value = q.effect || "";
+  ui.custom.value = q.code || "";
+  ui.trick.value = q.trick || "None";
+  ui.delay.value = place
+    ? Math.max(0, audio.currentTime - q.t).toFixed(2)
+    : q.delay || 0;
+  ui.linePanel.showModal();
+}
+ui.trackEffect.onclick = () => lineEdit(true);
+ui.editLine.onclick = ui.editStyle.onclick = () => lineEdit();
+ui.copyTemplate.onclick = () => {
+  localStorage.setItem("nv-template", ui.custom.value);
+  ui.copyTemplate.textContent = "Saved";
+};
+ui.useTemplate.onclick = () =>
+  (ui.custom.value = localStorage.getItem("nv-template") || "{words}");
+
+ui.lineDone.onclick = () => {
+  const q = cues[lineIndex],
+    length = (cues[lineIndex + 1]?.t ?? buffer.duration) - q.t;
+  remember();
+  Object.assign(q, {
+    code: ui.custom.value.trim(),
+    syntax: ui.lineSyntax.value,
+    motion: ui.lineMotion.value,
+    effect: ui.lineEffect.value,
+    trick: ui.trick.value,
+    delay: Math.min(Math.max(0, length - 0.01), Math.max(0, +ui.delay.value)),
+  });
+  ui.linePanel.close();
+  rows();
+  selectLine(lineIndex);
+  seek(q.t + Math.min(length * 0.75, q.delay + 0.42));
+};
+for (const el of [
+  ui.writing,
+  ui.hints,
+  ui.intro,
+  ui.ending,
+  ui.intensity,
+  ui.branding,
+])
+  el.oninput = () => {
+    ui.strength.textContent = ui.intensity.value + "%";
+    sample();
+    paint();
+    dirty();
+  };
+let galleryFrame = 0;
+function gallery() {
+  cancelAnimationFrame(galleryFrame);
+  const key = ui.galleryKind.value.toLowerCase(),
+    control = ui[key];
+  ui.gallery.replaceChildren();
+  const currentState = state();
+  for (const o of control.options) {
+    const b = document.createElement("button"),
+      img = document.createElement("canvas");
+    img.width = 130;
+    img.height = 88;
+    b.value = o.value;
+    b.append(img, document.createTextNode(o.text));
+    b.classList.toggle("on", control.value === o.value);
+    ui.gallery.append(b);
+    const g = img.getContext("2d");
+    const mini = document.createElement("canvas");
+    mini.width = 216;
+    mini.height = 384;
+    const s = {
+      ...currentState,
+      cues: demoCues(),
+      duration: 19,
+      motion: "Macro Track",
+      effects: "Cinema",
+      intro: "None",
+      keys: [],
+      crash: 1,
+      [key]: o.value,
+    };
+    const preview = (t) => {
+      draw(mini, t, s);
+      g.drawImage(mini, 0, 118, 216, 146, 0, 0, 130, 88);
+    };
+    const at = o.value === "Editor Crash" ? 4.13 : 5.74;
+    requestAnimationFrame(() => {
+      if (b.isConnected && activeTab === "stylePane") preview(at);
+    });
+    b.onpointerenter = () => {
+      cancelAnimationFrame(galleryFrame);
+      let now = performance.now();
+      function loop(t) {
+        if (activeTab !== "stylePane" || !b.isConnected) return;
+        preview(3.9 + (((t - now) / 1000) % 3));
+        galleryFrame = requestAnimationFrame(loop);
+      }
+      galleryFrame = requestAnimationFrame(loop);
+    };
+    b.onpointerleave = () => {
+      cancelAnimationFrame(galleryFrame);
+      preview(at);
+    };
+    b.onclick = () => {
+      control.value = o.value;
+      control.onchange();
+      for (const it of ui.gallery.children) it.classList.toggle("on", it === b);
+    };
+  }
+}
+ui.galleryKind.onchange = gallery;
+document.addEventListener("keydown", (e) => {
+  if (
+    e.defaultPrevented ||
+    document.body.classList.contains("karaoke") ||
+    $("dialog[open]") ||
+    e.target.closest("input,textarea,select,[contenteditable]")
+  )
+    return;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      (e.shiftKey ? ui.redo : ui.undo).click();
+    }
+    return;
+  }
+  if (e.repeat) return;
+  if (e.key === " " && !e.target.closest("button")) {
+    e.preventDefault();
+    ui.play.click();
+  }
+  if (e.key === "t") {
+    tab("lyricsPane");
+    ui.tap.click();
+  }
+  if (e.key === "f") ui.playback.click();
+  if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    seek(audio.currentTime + (e.key === "ArrowLeft" ? -2 : 2));
+  }
+});
+function outputSpec(trial = false) {
+  const [a, b] = ui.ratio.value.split(":").map(Number),
+    unit = +ui.resolution.value / Math.min(a, b);
+  const [, , from, to] = timelineUI.range(),
+    selected = ui.scope.selectedIndex === 1;
+  const limit = selected ? to : buffer.duration;
+  const start = trial
+    ? Math.max(selected ? from : 0, Math.min(audio.currentTime, limit - 5))
+    : selected
+      ? from
+      : 0;
+  return {
+    width: Math.round((unit * a) / 2) * 2,
+    height: Math.round((unit * b) / 2) * 2,
+    fps: +ui.fps.value,
+    quality: +ui.quality.value,
+    silent: ui.sound.selectedIndex === 1 || !currentBlob,
+    start,
+    end: trial ? Math.min(limit, start + 5) : limit,
+  };
+}
+function spec() {
+  const o = outputSpec(),
+    c = ui.framing;
+  c.width = Math.round(o.width / 4);
+  c.height = Math.round(o.height / 4);
+  draw(c, Math.max(o.start, Math.min(audio.currentTime, o.end - 0.01)), {
+    ...state(),
+    rangeStart: o.start,
+    rangeEnd: o.end,
+  });
+  ui.spec.textContent =
+    o.width +
+    " × " +
+    o.height +
+    " · " +
+    (o.end - o.start).toFixed(2) +
+    " s · " +
+    ui.ending.value +
+    " ending. Test renders start near the playhead.";
+}
+ui.exportPanel.onchange = spec;
+function configure() {
+  if (activeTab !== "timePane") timelineUI.select(+ui.tapFrom.value);
+  ui.result.close();
+  ui.sound.selectedIndex = currentBlob ? 0 : 1;
+  ui.sound.disabled = !currentBlob;
+  spec();
+  ui.exportPanel.showModal();
+}
+ui.trial.onclick = () => render(true);
+ui.fullRender.onclick = () => render(false);
+ui.cancelRender.onclick = () => renderAbort?.abort();
+
+window.addEventListener("pagehide", () => {
+  if (saveTimer) saveProject();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && saveTimer) saveProject();
 });
 const checked = checkServices();
 if (/^#(?:play|song)=/.test(location.hash)) await openLink();

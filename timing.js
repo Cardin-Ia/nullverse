@@ -83,6 +83,7 @@ export function shift(cues, i, target, follow, duration) {
   for (let j = i; j <= last; j++) {
     let q = cues[j];
     q.t += d;
+    if (q.stop != null) q.stop += d;
     q.words?.forEach((w) => {
       w.start += d;
       w.end += d;
