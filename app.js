@@ -1,6 +1,7 @@
 import { accents, accentFor, feelings } from "./emotions.js";
 import { groups, catalog } from "./catalog.js";
 import { styles } from "./syntax.js";
+import { cleanTheme, frames, patterns } from "./worlds.js";
 import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
 import { fit, sung, loudness } from "./vocalfit";
@@ -2877,9 +2878,39 @@ function songKind() {
   }
   return heard.kind;
 }
+// The theme people design. It stays while another theme is on.
+let custom = cleanTheme();
+const themeInputs = [...ui.customTheme.querySelectorAll("[data-k]")];
+for (const [k, list] of [
+  ["pattern", patterns],
+  ["frame", frames],
+])
+  themeInputs
+    .find((el) => el.dataset.k === k)
+    .replaceChildren(...list.map((v) => new Option(v, v)));
+function showTheme() {
+  ui.customTheme.hidden = ui.world.value !== "Custom";
+  for (const el of themeInputs) el.value = custom[el.dataset.k];
+}
+for (const el of themeInputs)
+  el.oninput = () => {
+    custom = cleanTheme({
+      ...custom,
+      [el.dataset.k]: el.type === "range" ? +el.value : el.value,
+    });
+    paint();
+    dirty();
+  };
+ui.resetTheme.onclick = () => {
+  custom = cleanTheme();
+  showTheme();
+  paint();
+  dirty();
+};
 function config() {
   return {
     world: ui.world.value,
+    custom,
     screen: ui.screen.value,
     impact: ui.impact.value,
     format: ui.format.value,
@@ -2917,6 +2948,7 @@ ui.ratio.onchange = () => {
 ui.editAccents.onclick = () => ui.wordSync.click();
 for (const name of ["world", "screen", "impact"]) {
   ui[name].onchange = () => {
+    showTheme();
     sample();
     paint();
     dirty();
@@ -2934,6 +2966,8 @@ function restoreStudio(project) {
       : el.options[0].value;
   }
   if (project && !cfg.impact) ui.impact.value = "Off";
+  custom = cleanTheme(cfg.custom);
+  showTheme();
   applyFormat(ui.format.value);
   ui.intensity.value = Math.round(100 * (cfg.intensity ?? 0.85));
   ui.strength.textContent = ui.intensity.value + "%";

@@ -1700,3 +1700,58 @@ console.log("All checks passed");
       assert.ok(open.length < 34, open);
     }
 }
+
+// Designed themes survive a shared link, and nothing odd gets through.
+{
+  const { cleanTheme, plainTheme, worlds } = await import("./worlds.js");
+  const { finishes, impacts } = await import("./finishes.js");
+  const { readFileSync } = await import("node:fs");
+  assert.deepEqual(cleanTheme("x"), plainTheme);
+  assert.deepEqual(
+    cleanTheme({ top: "red;}", pattern: "__proto__", speed: 1e9, label: 4 }),
+    { ...plainTheme, speed: 3 },
+  );
+  const page = readFileSync("index.html", "utf8");
+  for (const name of [worlds, finishes, impacts].flatMap(Object.keys))
+    assert.ok(page.includes("<option>" + name + "</option>"), name);
+  const options = {
+    lang: ["Python"],
+    syntax: ["Mixed", ...styles],
+    motion: ["Macro Track"],
+    effects: ["Cinema"],
+    theme: ["Auto"],
+    syntaxes: styles,
+    accents,
+  };
+  const custom = cleanTheme({ top: "#102030", pattern: "Stars", label: "hi" });
+  const back = await fromHash(
+    await toHash({
+      title: "A",
+      duration: 9,
+      bpm: 90,
+      origin: 0,
+      lang: "Python",
+      syntax: "Templates",
+      motion: "Macro Track",
+      effects: "Cinema",
+      theme: "Auto",
+      crash: "0",
+      cues: [{ t: 1, text: "Hold me" }],
+      direction: {
+        world: "Custom",
+        custom,
+        screen: "8mm Film",
+        impact: "Glyph Blast",
+        writing: "Creative",
+        intensity: 1,
+        ending: "Fade",
+        intro: "None",
+        keys: [],
+      },
+    }),
+    options,
+  );
+  assert.deepEqual(back.direction.custom, custom);
+  assert.equal(back.direction.screen, "8mm Film");
+  assert.equal(back.syntax, "Templates");
+}

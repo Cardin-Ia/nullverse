@@ -15,6 +15,12 @@ export const styles = [
   "Loops",
   "Indexing",
   "Declarations",
+  "Errors",
+  "Async",
+  "Tests",
+  "Switches",
+  "Events",
+  "Templates",
 ];
 const forms = {
   JavaScript: {
@@ -28,6 +34,12 @@ const forms = {
     Loops: ["for (", " of ", ") ", "()"],
     Indexing: ["", "[", "]?.", ""],
     Declarations: ["export {", " as ", "};"],
+    Errors: ["throw new ", "(", ")"],
+    Async: ["await ", ".then(", ")"],
+    Tests: ["expect(", ").toBe(", ")"],
+    Switches: ["case ", ": ", "; break;"],
+    Events: ['on("', '", () => ', "())"],
+    Templates: ["`${", "} ${", "}`"],
   },
   Python: {
     Conditionals: ["if ", ": ", "()"],
@@ -40,6 +52,12 @@ const forms = {
     Loops: ["[", " for ", " in ", "]"],
     Indexing: ["", "[", ":", "]"],
     Declarations: ["from ", " import ", ""],
+    Errors: ["raise ", "(", ")"],
+    Async: ["await ", "(", ")"],
+    Tests: ["assert ", " == ", ""],
+    Switches: ["case ", ": ", "()"],
+    Events: ['emit("', '", ', ")"],
+    Templates: ["f'{", "} {", "}'"],
   },
   Java: {
     Conditionals: ["if (", ") ", "();"],
@@ -52,6 +70,12 @@ const forms = {
     Loops: ["for (var ", " : ", ") ", "();"],
     Indexing: ["", "[", "].", ";"],
     Declarations: ["class ", " extends ", " {}"],
+    Errors: ["throw new ", "(", ");"],
+    Async: ["async(() -> ", ".", "());"],
+    Tests: ["assertEquals(", ", ", ");"],
+    Switches: ["case ", " -> ", ";"],
+    Events: ['on("', '", this::', ");"],
+    Templates: ['format("%s %s", ', ", ", ");"],
   },
   C: {
     Conditionals: ["if (", ") ", "();"],
@@ -64,6 +88,12 @@ const forms = {
     Loops: ["while (", ") ", "();"],
     Indexing: ["", "[", "]->", ";"],
     Declarations: ["struct ", " *", ";"],
+    Errors: ["perror(", "), exit(", ");"],
+    Async: ["pthread_join(", ", &", ");"],
+    Tests: ["assert(", " == ", ");"],
+    Switches: ["case ", ": ", "();"],
+    Events: ["signal(", ", ", ");"],
+    Templates: ['printf("%s %s", ', ", ", ");"],
   },
   TypeScript: {
     Conditionals: ["if (", ") ", "()"],
@@ -76,6 +106,12 @@ const forms = {
     Loops: ["{ [", " in ", "]: ", " }"],
     Indexing: ["", "[", "]!.", ""],
     Declarations: ["interface ", " extends ", " {}"],
+    Errors: ["throw ", " as ", ";"],
+    Async: ["await ", "<", ">()"],
+    Tests: ["expect<", ">(", ")"],
+    Switches: ["case ", ": return ", ";"],
+    Events: ["on<", ">(", ")"],
+    Templates: ["type T = `${", "}-${", "}`;"],
   },
   Ruby: {
     Conditionals: ["", " if ", "?"],
@@ -88,6 +124,12 @@ const forms = {
     Loops: ["for ", " in ", " do ", " end"],
     Indexing: ["", "[:", "]&.", ""],
     Declarations: ["def ", "(", "); end"],
+    Errors: ["raise ", " unless ", ""],
+    Async: ["Thread.new { ", ".", " }"],
+    Tests: ["expect(", ").to eq ", ""],
+    Switches: ["when ", " then ", ""],
+    Events: ["on(:", ") { ", " }"],
+    Templates: ['"#{', "} #{", '}"'],
   },
   HTML: {
     Conditionals: ['<a href="#', '">', "</a>"],
@@ -100,6 +142,12 @@ const forms = {
     Loops: ["<dt>", "</dt><dd>", "</dd><dd>", "</dd>"],
     Indexing: ["<tr><td>", "</td><td>", "</td></tr>"],
     Declarations: ['<svg id="', '" class="', '"/>'],
+    Errors: ["<s>", "</s> <mark>", "</mark>"],
+    Async: ['<link rel="', '" href="', '">'],
+    Tests: ['<input required title="', '" pattern="', '">'],
+    Switches: ['<option value="', '">', "</option>"],
+    Events: ['<button onclick="', '()">', "</button>"],
+    Templates: ['<slot name="', '">', "</slot>"],
   },
   Assembly: {
     Conditionals: ["cmp ", ", ", ""],
@@ -112,6 +160,12 @@ const forms = {
     Loops: ["", ": loop ", ""],
     Indexing: ["add ", ", [", " * 8 + ", "]"],
     Declarations: ["global ", ", ", ""],
+    Errors: ["jo ", ", ", ""],
+    Async: ["lock xchg ", ", ", ""],
+    Tests: ["test ", ", ", ""],
+    Switches: ["je ", " ; jne ", ""],
+    Events: ["out ", ", ", ""],
+    Templates: ["dw ", ", [", "]"],
   },
 };
 // How each language writes the styles above that have no pattern of their own.
@@ -202,7 +256,9 @@ const traits = {
 export function resolveStyle(mode, index) {
   if (mode !== "Mixed") return mode;
   // Alternate the order on subsequent passes so a repeated chorus can change.
-  const order = [0, 2, 1, 4, 3, 8, 10, 6, 7, 9, 5, 11, 12, 13];
+  const order = [
+    0, 2, 1, 4, 3, 8, 10, 6, 7, 9, 5, 11, 12, 13, 14, 16, 18, 15, 19, 17,
+  ];
   return styles[
     order[(index + 5 * Math.floor(index / order.length)) % order.length]
   ];
@@ -276,6 +332,10 @@ export function expression(text, lang, mode = "Calls", index = 0) {
       lead = start ? pattern[group] : has.join;
       // Type names start with a capital.
       const type =
+        (camel &&
+          style === "Errors" &&
+          !group &&
+          pattern === forms[lang][style]) ||
         (lang === "Java" &&
           (style === "Declarations" ||
             (style === "Bindings" && group === 1))) ||

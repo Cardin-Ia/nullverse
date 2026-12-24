@@ -1,5 +1,6 @@
 // A project folded into a link. Lyrics, timing and look travel in the address
 // itself. Browsers never send the part after # to a server.
+import { cleanTheme } from "./worlds.js";
 import { resolveLink } from "./links.js";
 import { kinds } from "./genre.js";
 const cs = (t) => Math.round(t * 100);
@@ -98,6 +99,7 @@ export function unfold(o, options) {
             .filter((k) => d[k])
             .map((k) => [k, text(d[k], 32)]),
         ),
+        ...(d.world === "Custom" ? { custom: cleanTheme(d.custom) } : {}),
         writing: text(d.writing, 20),
         intensity: number(d.intensity, 0, 1.4),
         ending: text(d.ending, 20),

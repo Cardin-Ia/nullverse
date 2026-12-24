@@ -1,6 +1,8 @@
 // All geometry is in the editor's 1080-wide world. The visible window varies
 // with aspect ratio. Keep frame marks relative to its edges.
 import { hash, clamp, ease } from "./glyphs.js";
+import { finishes, impacts } from "./finishes.js";
+import { worlds } from "./worlds.js";
 const tau = 2 * Math.PI;
 function line(g, x, y, u, v) {
   g.beginPath();
@@ -32,9 +34,15 @@ function glow(g, x, y, r, color) {
   g.fillStyle = v;
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-export function setting(g, world, t, h, palette, i, title) {
+export function setting(g, world, t, h, palette, i, title, custom) {
   const top = 960 - h / 2,
     bottom = top + h;
+  if (worlds[world]) {
+    g.save();
+    worlds[world](g, { t, top, h, c: palette, i, title, custom });
+    g.restore();
+    return;
+  }
   const [red, blue, green] = palette;
   g.save();
   g.font = '500 22px "IBM Plex Mono"';
@@ -266,12 +274,17 @@ export function air(g, name, t, h, colors) {
   }
   g.restore();
 }
-export function finish(g, screen, t, h, amount) {
+export function finish(g, screen, t, h, amount, live) {
   if (!amount || screen === "Clean") return;
   g.save();
   const y = 960 - h / 2;
   g.globalAlpha = clamp(amount);
-  if (screen === "Noir" || screen === "Sepia") {
+  if (finishes[screen]) {
+    g.beginPath();
+    g.rect(0, y, 1080, h);
+    g.clip();
+    finishes[screen](g, { t, y, h, a: clamp(amount), ...live });
+  } else if (screen === "Noir" || screen === "Sepia") {
     g.globalCompositeOperation = "color";
     g.fillStyle = screen === "Noir" ? "#888888" : "#b68656";
     g.fillRect(0, y, 1080, h);
@@ -287,18 +300,6 @@ export function finish(g, screen, t, h, amount) {
     m.addColorStop(1, "#fd395c");
     g.fillStyle = m;
     g.fillRect(0, y, 1080, h);
-  } else if (screen === "Anamorphic") {
-    g.globalCompositeOperation = "screen";
-    glow(g, 200, 966, 490, "#3485fe40");
-    const z = 960 + 99 * Math.cos(t * 0.71);
-    g.fillStyle = "#76ceff51";
-    g.fillRect(0, z, 1080, 2);
-    g.fillStyle = "#76ceff17";
-    g.fillRect(0, z - 9, 1080, 20);
-    g.globalCompositeOperation = "source-over";
-    g.fillStyle = "#010103";
-    g.fillRect(0, y, 1080, h * 0.065);
-    g.fillRect(0, 960 + h * 0.435, 1080, h * 0.065);
   } else if (screen === "Split Lens") {
     g.globalAlpha *= 0.32;
     for (const side of [-1, 1]) {
@@ -322,14 +323,14 @@ export function finish(g, screen, t, h, amount) {
 export function impactAt(pulses, mode) {
   if (mode === "Off") return null;
   const map = {
-    Fracture: "Slash",
-    Explosion: "Burst",
+    Fracture: "Shatter",
+    Explosion: "Glyph Blast",
     Lightning: "Burst",
     Anger: "Slash",
-    Quake: "Burst",
+    Quake: "Shockwave",
     Collision: "Burst",
     Panic: "Slash",
-    Rupture: "Slash",
+    Rupture: "Slice",
     Euphoria: "Halo",
     Heartbeat: "Halo",
     Devotion: "Halo",
@@ -338,7 +339,10 @@ export function impactAt(pulses, mode) {
     Regret: "Iris",
     Tears: "Iris",
     Rebirth: "Halo",
-    Defiance: "Burst",
+    Defiance: "Zoom Punch",
+    Rush: "Speed Lines",
+    Glitch: "Negative",
+    Blood: "Ink",
   };
   const e = pulses.find(
     (p) => p.age < 0.44 && (mode !== "Auto" || map[p.effect]),
@@ -366,7 +370,9 @@ export function impactFrame(g, hit, h, color) {
   const strength = clamp(hit.amount),
     a = 1 - strength;
   g.globalAlpha = strength;
-  if (hit.kind === "Iris") {
+  if (impacts[hit.kind])
+    impacts[hit.kind](g, { a, s: strength, h, seed: hit.seed, color });
+  else if (hit.kind === "Iris") {
     g.fillStyle = "#020208ef";
     g.beginPath();
     g.rect(-541, -961, 1082, 1922);

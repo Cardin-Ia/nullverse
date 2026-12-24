@@ -154,6 +154,7 @@ function portrait(
     glow: emphasis = true,
     effects: scenery = "Cinema",
     world = "Studio",
+    custom,
     screen = "Clean",
     impact = "Off",
     viewHeight = 1920,
@@ -225,7 +226,8 @@ function portrait(
   for (const e of pulses) e.strength *= intensity;
   const feel = mood(pulses);
   const accentHit = impactAt(pulses, q.impact || impact);
-  if (accentHit?.kind === "Burst") feel.kick += accentHit.amount * 1.5;
+  if (/Burst|Blast|Shock|Shatter|Punch/.test(accentHit?.kind))
+    feel.kick += accentHit.amount * 1.5;
   if (accentHit?.kind === "Iris") feel.pull += accentHit.amount * 0.56;
   if (quiet) feel.kick = feel.shake = feel.pull = 0;
   const power = Math.min(1, feel.kick);
@@ -327,7 +329,7 @@ function portrait(
   bg.addColorStop(1, room("#040509"));
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1920);
-  setting(g, world, t, viewHeight, palette, i, title);
+  setting(g, world, t, viewHeight, palette, i, title, custom);
   g.save();
   g.globalAlpha = Math.min(1, intensity);
   if (intensity) {
@@ -609,7 +611,17 @@ function portrait(
       colors[0],
       intensity * rest0,
     );
-  finish(g, screen, t, viewHeight, intensity);
+  // Finishes react to the caret, the beat and the words that land.
+  finish(g, screen, t, viewHeight, intensity, {
+    at: {
+      x: px + Math.cos(angle) * scale * caret,
+      y: py + Math.sin(angle) * scale * caret,
+    },
+    hit: quiet
+      ? 0
+      : clamp(Math.max(hit, power, 0.5 * Math.exp((-phase / beat) * 5))),
+    beat: (t - grid.origin) / beat,
+  });
   const elapsed = t - rangeStart,
     left = rangeEnd - t;
   if (watermark) {
