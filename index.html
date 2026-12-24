@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-CZAEc_jo.js"></script>
+<script type="module" crossorigin src="./assets/index-5UM81qWN.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-DsXpMCCX.css">
+<link rel="stylesheet" crossorigin href="./assets/index-DXd1Dinn.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -282,9 +282,52 @@
               <option>Blueprint</option>
               <option>Signal</option>
               <option>Orbital</option>
+              <option>Synthwave</option>
+              <option>Neon City</option>
+              <option>Underwater</option>
+              <option>Notebook</option>
+              <option>Chalkboard</option>
+              <option>Server Room</option>
+              <option>Cathedral</option>
+              <option>Arcade</option>
+              <option>Custom</option>
             </select></label
           >
         </div>
+        <fieldset id="customTheme" hidden>
+          <legend>Your theme</legend>
+          <div class="swatches">
+            <label>Top<input type="color" data-k="top" /></label
+            ><label>Bottom<input type="color" data-k="bottom" /></label
+            ><label>Accent<input type="color" data-k="accent" /></label>
+          </div>
+          <div class="pairs">
+            <label>Pattern<select data-k="pattern"></select></label
+            ><label>Frame<select data-k="frame"></select></label>
+          </div>
+          <label class="rail"
+            >Density<input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              data-k="amount"
+          /></label>
+          <label class="rail"
+            >Speed<input type="range" min="0" max="3" step="0.1" data-k="speed"
+          /></label>
+          <label class="rail"
+            >Glow<input type="range" min="0" max="1" step="0.05" data-k="glow"
+          /></label>
+          <label
+            >Corner text<input
+              type="text"
+              maxlength="44"
+              placeholder="Optional, {line} shows the lyric number"
+              data-k="label"
+          /></label>
+          <button id="resetTheme">Reset theme</button>
+        </fieldset>
         <div class="styles">
           <label
             >Palette<select id="theme">
@@ -389,6 +432,16 @@
               <option>Anamorphic</option>
               <option>CRT</option>
               <option>Split Lens</option>
+              <option>VHS</option>
+              <option>8mm Film</option>
+              <option>Glitch</option>
+              <option>Chromatic</option>
+              <option>Bloom</option>
+              <option>Halftone</option>
+              <option>Thermal</option>
+              <option>Night Vision</option>
+              <option>Pixel</option>
+              <option>Hologram</option>
             </select></label
           ><label
             >Impact frames<select id="impact">
@@ -398,6 +451,14 @@
               <option>Slash</option>
               <option>Halo</option>
               <option>Iris</option>
+              <option>Shockwave</option>
+              <option>Negative</option>
+              <option>Zoom Punch</option>
+              <option>Slice</option>
+              <option>Speed Lines</option>
+              <option>Shatter</option>
+              <option>Ink</option>
+              <option>Glyph Blast</option>
             </select></label
           >
         </div>
