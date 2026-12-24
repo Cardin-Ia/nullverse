@@ -78,6 +78,79 @@ export function pose(motion, { i, t, age, length, wi = 0, beat, phase, bar }) {
         zoom:
           0.95 + 0.11 * ease(phase / 0.05) * Math.exp((-phase / beat) * 3.4),
       };
+    case "Dolly Zoom":
+      return {
+        ...still,
+        zoom: 1.17 - 0.44 * p,
+        x: side * 95 * (p - 0.5),
+        y: 95 * (0.5 - p),
+        arc: 0.12,
+      };
+    case "Corkscrew":
+      return {
+        ...still,
+        tilt: side * 0.19 * Math.cos(p * Math.PI),
+        zoom: 0.83 + 0.22 * Math.sin(p * Math.PI),
+        y: side * 54 * Math.sin(t * 2),
+      };
+    case "Aftershock": {
+      const kick = Math.exp(-a * 4);
+      return {
+        ...still,
+        x: 77 * kick * Math.sin(32 * a),
+        y: 100 * kick * Math.cos(27 * a),
+        tilt: side * 0.12 * kick,
+        zoom: 0.91 + 0.24 * kick,
+      };
+    }
+    case "Float":
+      return {
+        ...still,
+        x: 65 * Math.sin(t * 0.87),
+        y: 133 * Math.sin(t * 0.72),
+        tilt: 0.05 * Math.sin(t * 0.91),
+        zoom: 0.84 + 0.07 * Math.cos(t * 0.67),
+        arc: 0.1,
+      };
+    case "Rack Slide":
+      return {
+        ...still,
+        x: side * (246 * p - 123),
+        y: side * 55 * Math.cos(p * Math.PI),
+        zoom: 0.88,
+        tilt: -side * 0.048,
+        arc: 0.17,
+      };
+    case "Heartbeat Cam": {
+      const u = ((bar % 2) + 2) % 2;
+      const kick =
+        Math.exp(-(((u - 0.17) / 0.11) ** 2)) +
+        0.6 * Math.exp(-(((u - 0.58) / 0.16) ** 2));
+      return {
+        ...still,
+        zoom: 0.91 + 0.22 * kick,
+        tilt: side * 0.035,
+        y: -35 * kick,
+      };
+    }
+    case "Stair Step":
+      return {
+        ...still,
+        y: [70, 0, -70, 0][wi % 4] ?? 0,
+        x: wi % 2 ? 65 : -65,
+        zoom: wi % 2 ? 0.87 : 1.03,
+        tilt: side * 0.024,
+      };
+    case "Slingshot": {
+      const f = Math.sin(Math.PI * p);
+      return {
+        ...still,
+        x: side * 138 * Math.sin(2 * Math.PI * p),
+        tilt: side * 0.09 * f,
+        zoom: 1.06 - 0.37 * f,
+        arc: 0.19,
+      };
+    }
     case "Dutch Tilt":
       return {
         ...still,

@@ -26,6 +26,14 @@ export const motions = [
   "Pendulum",
   "Pulse",
   "Dutch Tilt",
+  "Dolly Zoom",
+  "Corkscrew",
+  "Aftershock",
+  "Float",
+  "Rack Slide",
+  "Heartbeat Cam",
+  "Stair Step",
+  "Slingshot",
 ];
 export const scenes = [
   "Cinema",
@@ -39,6 +47,11 @@ export const scenes = [
   "Snow",
   "Fireflies",
   "Bokeh",
+  "Warp",
+  "Light Leaks",
+  "Data Fall",
+  "Contours",
+  "Shutters",
 ];
 export const themes = Object.keys(palettes);
 

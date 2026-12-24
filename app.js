@@ -73,7 +73,7 @@ import {
 } from "lucide";
 import { draw, current } from "./scene";
 import { timeline, moveCue } from "./timeline.js";
-import { tokens, tricks } from "./direction.js";
+import { tokens, tricks, writingAt } from "./direction.js";
 import { encode, compact, filename, sliceAudio } from "./encode";
 createIcons({
   icons: {
@@ -209,11 +209,48 @@ ui.lineSyntax.replaceChildren(
   new Option("Use global", ""),
   ...styles.map((style) => new Option(style, style)),
 );
+function wordStrip(q, i) {
+  const words = q.text.match(/\S+/gu) || [];
+  const on =
+    ui.glow.checked &&
+    (q.effect || ui.effects.value) !== "Off" &&
+    +ui.intensity.value > 0;
+  ui.impactHint.textContent = !on
+    ? "Word effects paused"
+    : (q.impact || ui.impact.value) === "Off"
+      ? "Impact frames off"
+      : "Tap a word to preview";
+  ui.triggers.replaceChildren();
+  if (!on) return;
+  for (const [j, word] of words.entries()) {
+    const name = accentFor(q, j, word, words);
+    if (name === "None") continue;
+    const b = document.createElement("button"),
+      s = document.createElement("span");
+    b.textContent = word + " ";
+    s.textContent = name;
+    b.append(s);
+    b.title = catalog[name] || name;
+    b.onclick = () => {
+      audio.pause();
+      const w = state().cues[i].words[j];
+      if (!w) return;
+      seek(Math.min(w.start + 0.16, w.end));
+    };
+    ui.triggers.append(b);
+  }
+  if (!ui.triggers.childElementCount)
+    ui.impactHint.textContent = "No triggers on this line";
+}
 function sample() {
   const i = +ui.tapFrom.value,
     q = cues[i];
   if (!q) return;
+  wordStrip(q, i);
   ui.explain.textContent =
+    (ui.writing.value === "Mixed" && !q.code && !q.syntax
+      ? writingAt("Mixed", i) + " · "
+      : "") +
     (q.code
       ? "Custom code"
       : q.syntax
@@ -2358,6 +2395,7 @@ ui.listenLine.onclick = () =>
 ui.stopLine.onclick = () => audio.pause();
 ui.wordDone.onclick = () => ui.wordPanel.close();
 ui.wordPanel.onclose = () => {
+  sample();
   audio.pause();
   replayEnd = null;
 };
@@ -2806,6 +2844,10 @@ let keys = [],
   saveFailed = false;
 function config() {
   return {
+    world: ui.world.value,
+    screen: ui.screen.value,
+    impact: ui.impact.value,
+    format: ui.format.value,
     writing: ui.writing.value,
     intensity: +ui.intensity.value / 100,
     keys,
@@ -2816,9 +2858,44 @@ function config() {
     watermark: ui.branding.checked,
   };
 }
+function applyFormat(value) {
+  ui.format.value = ui.ratio.value = ui.aspectBadge.textContent = value;
+  const [w, h] = value.split(":").map(Number);
+  canvas.width = w > h ? 1920 : 1080;
+  canvas.height = Math.round((canvas.width * h) / w);
+  canvas.closest(".stage").dataset.format = value;
+}
+ui.format.onchange = () => {
+  applyFormat(ui.format.value);
+  paint();
+  dirty();
+};
+ui.ratio.onchange = () => {
+  applyFormat(ui.ratio.value);
+  paint();
+  dirty();
+};
+ui.editAccents.onclick = () => ui.wordSync.click();
+for (const name of ["world", "screen", "impact"]) {
+  ui[name].onchange = () => {
+    sample();
+    paint();
+    dirty();
+    if (ui.galleryKind.value === name)
+      for (const b of ui.gallery.children)
+        b.classList.toggle("on", ui[name].value === b.value);
+  };
+}
 function restoreStudio(project) {
   const cfg = project?.direction || {};
-  ui.writing.value = cfg.writing || "Creative";
+  for (const k of ["format", "world", "screen", "impact", "writing"]) {
+    const el = ui[k];
+    el.value = Array.from(el.options).some((o) => o.value === cfg[k])
+      ? cfg[k]
+      : el.options[0].value;
+  }
+  if (project && !cfg.impact) ui.impact.value = "Off";
+  applyFormat(ui.format.value);
   ui.intensity.value = Math.round(100 * (cfg.intensity ?? 0.85));
   ui.strength.textContent = ui.intensity.value + "%";
   ui.intro.value = cfg.intro || "Title";
@@ -2947,6 +3024,7 @@ ui.checked.onclick = () => {
 };
 ui.trick.replaceChildren(...tricks.map((v) => new Option(v, v)));
 for (const [el, base] of [
+  [ui.lineImpact, ui.impact],
   [ui.lineMotion, ui.motion],
   [ui.lineEffect, ui.effects],
 ]) {
@@ -2967,6 +3045,7 @@ function lineEdit(place = false) {
     "Inherit · " + ui.writing.value + " / " + ui.syntax.value;
   ui.lineLabel.textContent = lineIndex + 1 + " · " + q.text;
   ui.lineSyntax.value = q.syntax || "";
+  ui.lineImpact.value = q.impact || "";
   ui.lineMotion.value = q.motion || "";
   ui.lineEffect.value = q.effect || "";
   ui.custom.value = q.code || "";
@@ -2992,6 +3071,7 @@ ui.lineDone.onclick = () => {
   Object.assign(q, {
     code: ui.custom.value.trim(),
     syntax: ui.lineSyntax.value,
+    impact: ui.lineImpact.value,
     motion: ui.lineMotion.value,
     effect: ui.lineEffect.value,
     trick: ui.trick.value,
@@ -3035,10 +3115,10 @@ function gallery() {
     const g = img.getContext("2d");
     const mini = document.createElement("canvas");
     mini.width = 216;
-    mini.height = 384;
+    mini.height = 146;
     const s = {
       ...currentState,
-      cues: demoCues(),
+      cues: demoCues().map((q) => ({ ...q, voice: ui.writing.value })),
       duration: 19,
       motion: "Macro Track",
       effects: "Cinema",
@@ -3047,11 +3127,16 @@ function gallery() {
       crash: 1,
       [key]: o.value,
     };
+    if (key === "impact") {
+      s.cues[1].accents = { 3: "Collision" };
+      s.glow = true;
+    }
     const preview = (t) => {
       draw(mini, t, s);
-      g.drawImage(mini, 0, 118, 216, 146, 0, 0, 130, 88);
+      g.drawImage(mini, 0, 0, 130, 88);
     };
-    const at = o.value === "Editor Crash" ? 4.13 : 5.74;
+    const at =
+      key === "impact" ? 5.25 : o.value === "Editor Crash" ? 4.13 : 5.74;
     requestAnimationFrame(() => {
       if (b.isConnected && activeTab === "stylePane") preview(at);
     });

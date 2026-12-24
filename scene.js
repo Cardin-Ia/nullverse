@@ -1,5 +1,6 @@
 import { tokens as format, keyAt, consoleFX } from "./direction.js";
 export { expression } from "./syntax.js";
+import { setting, air, finish, impactAt, impactFrame } from "./scenography.js";
 import { events, emotionLayer, mood, grade, inkWord } from "./emotions.js";
 import { tracking, tapeOverlay } from "./tape.js";
 import { atmosphere, foreground } from "./atmosphere.js";
@@ -151,6 +152,10 @@ function portrait(
     crash,
     glow: emphasis = true,
     effects: scenery = "Cinema",
+    world = "Studio",
+    screen = "Clean",
+    impact = "Off",
+    viewHeight = 1920,
     intensity = 1,
     keys,
     intro,
@@ -215,6 +220,9 @@ function portrait(
   const pulses = fx && emphasis ? events(cues, i, t) : [];
   for (const e of pulses) e.strength *= intensity;
   const feel = mood(pulses);
+  const accentHit = impactAt(pulses, q.impact || impact);
+  if (accentHit?.kind === "Burst") feel.kick += accentHit.amount * 1.5;
+  if (accentHit?.kind === "Iris") feel.pull += accentHit.amount * 0.56;
   if (quiet) feel.kick = feel.shake = feel.pull = 0;
   const power = Math.min(1, feel.kick);
   const vcr = tape > 0 || feel.tape > 0.02 ? tracking(t) : null;
@@ -265,27 +273,38 @@ function portrait(
     ? 0
     : Math.sin(Math.PI * clamp(age / Math.max(0.1, end - q.t)));
   const wide = i % 4 === 3 && i > 1 ? rest * 0.31 : 0;
-  const scale = Math.max(
-    0.43,
-    (1 + (zoom - 1 - wide + 0.015 * Math.sin(t * 1.9)) * intensity) *
-      key.zoom *
-      (1 + 0.052 * feel.kick) *
-      (1 - 0.15 * feel.pull),
-  );
+  const scale =
+    (viewHeight < 850 ? 0.83 : 1) *
+    Math.max(
+      0.43,
+      (1 + (zoom - 1 - wide + 0.015 * Math.sin(t * 1.9)) * intensity) *
+        key.zoom *
+        (1 + 0.052 * feel.kick) *
+        (1 - 0.15 * feel.pull),
+    );
 
   const angle = tilt + 0.055 * arc + feel.shake * 0.021 * Math.sin(t * 47);
-  const px =
+  const desiredX =
     540 +
     key.x +
     intensity * at("x") +
     Math.sin(t * 139) * tension * 11 +
     (vcr?.jitter ?? 0) * wear +
     feel.shake * 26 * Math.sin(t * 61 + 1);
-  const py =
+  const desiredY =
     940 +
     key.y +
     intensity * (at("y") + rest * 66 * Math.sin(i * 2.35)) +
     feel.shake * 20 * Math.sin(t * 53);
+  // Keep the moving caret in frame, even on wide crops with strong keyframes.
+  const caret = mix(frame.x + 78 * frame.position + 6, -350, slide);
+  const px = Math.min(
+    975 - Math.cos(angle) * scale * caret,
+    Math.max(84 - Math.cos(angle) * scale * caret, desiredX),
+  );
+  const py =
+    960 +
+    Math.max(-viewHeight * 0.18, Math.min(viewHeight * 0.18, desiredY - 960));
   const bg = g.createLinearGradient(0, 0, 800, 1920);
   // The room takes on the feeling too, far below the brightness of the type.
   const room = (c) => {
@@ -301,10 +320,18 @@ function portrait(
   bg.addColorStop(1, room("#040509"));
   g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1920);
+  setting(g, world, t, viewHeight, palette, i, title);
   g.save();
   g.globalAlpha = Math.min(1, intensity);
-  if (intensity)
+  if (intensity) {
     scenes((name, colors) => atmosphere(g, t, name, colors, feel.hush));
+    for (const [name, tones, level] of looks) {
+      g.save();
+      g.globalAlpha *= level;
+      air(g, name, t, viewHeight, tones);
+      g.restore();
+    }
+  }
   g.restore();
   for (const pulse of pulses) {
     // Matter leaves from where the word was sung. Once the line moves on, the
@@ -317,14 +344,23 @@ function portrait(
       t,
       until - (cues[k + 1] ? travel(cues, k, until, beat) : 0),
     );
-    const at0 =
-      camera(line, Math.max(line.t, still), until, lang(k), syntax, k).x +
+    const before = camera(
+      line,
+      Math.max(line.t, still),
+      until,
+      lang(k),
+      syntax,
+      k,
+    ).x;
+    const token = parts[pulse.word];
+    if (!token) continue;
+    const prefix =
       parts
         .slice(0, pulse.word)
-        .reduce((n, p) => n + Array.from(p.lead + p.value + p.tail).length, 0) *
-        78;
-    const token = parts[pulse.word];
-    const span = Array.from(token.lead + token.value + token.tail).length * 78;
+        .map((p) => p.lead + p.value + p.tail)
+        .join("") + token.lead;
+    const at0 = before + 78 * Array.from(prefix.split("\n").at(-1)).length;
+    const span = Array.from(token.value).length * 78;
     const rise = (i - k + slide) * step * 0.55;
     const place = (x) => px + x * scale * Math.cos(angle);
     const mid = at0 + span / 2;
@@ -428,12 +464,37 @@ function portrait(
         for (let h = Math.max(0, lines.length - 3); h < lines.length - 1; h++) {
           const text = lines[h].map((v) => v[1]).join("");
           g.save();
-          g.globalAlpha *= 0.75;
+          const titleOverlap =
+            intro === "Title" && viewHeight < 850 && t - rangeStart < 1.25;
+          g.globalAlpha *=
+            0.75 * (titleOverlap ? ease((t - rangeStart - 0.6) / 0.65) : 1);
           g.fillStyle = colors[2];
-          g.fillText(text, -372, y - (lines.length - h - 1) * 166, 764);
+          g.font = '500 70px "IBM Plex Mono"';
+          g.fillText(text, -372, y - (lines.length - h - 1) * 149, 764);
           g.restore();
         }
-        cursor = ink(g, lines.at(-1), x, y, colors, split);
+        // Preserve word highlights inside a block or custom template.
+        let remaining = lines
+          .at(-1)
+          .map((v) => v[1])
+          .join("").length;
+        const row = [];
+        for (
+          let j = parts.length - 1 - (tail ? 1 : 0);
+          j >= 0 && remaining > 0;
+          j--
+        ) {
+          const [role, s] = parts[j],
+            piece = s.slice(-remaining);
+          row.unshift([role, piece, Math.floor(j / 3)]);
+          remaining -= piece.length;
+        }
+        for (const [role, piece, index] of row) {
+          const e = pulses.find((e) => e.line === i && e.word === index);
+          cursor = e
+            ? inkWord(g, [[role, piece]], cursor, y, colors, e, split)
+            : ink(g, [[role, piece]], cursor, y, colors, split);
+        }
         if (tail) ink(g, tail, -372, y + 166, colors, 0);
       } else
         for (let j = 0; j < parts.length; j += 3) {
@@ -511,6 +572,7 @@ function portrait(
     g.fillRect(0, 0, 1080, 1920);
   }
   g.globalAlpha = 1;
+  impactFrame(g, accentHit, viewHeight, colors[0]);
   if (fault && dt >= 0 && dt < 0.82) crashPanel(g, dt);
   g.save();
   if (q.stop && t >= q.stop) {
@@ -526,23 +588,30 @@ function portrait(
       colors[0],
       intensity,
     );
+  finish(g, screen, t, viewHeight, intensity);
   const elapsed = t - rangeStart,
     left = rangeEnd - t;
   if (watermark) {
     g.font = '500 32px "IBM Plex Mono"';
     g.fillStyle = "#fff9";
-    g.fillText("NV / Nullverse", 74, 1200);
+    g.fillText("NV / Nullverse", 74, Math.min(1200, 960 + viewHeight * 0.39));
   }
   if (intro === "Title" && elapsed < 1.25) {
     // Keep the first syllable clear even if there is no instrumental intro.
     const gap = cues[0].t - rangeStart,
-      offset = gap < 1.2 ? -178 : 0;
+      wideTitle = viewHeight < 850,
+      offset = gap < 1.25 ? -Math.min(455, viewHeight * 0.31) : 0;
     g.globalAlpha = 1 - ease((elapsed - 0.6) / 0.65);
     g.translate(540, 960 + offset - 20 * ease(elapsed / 1.25));
+    if (wideTitle) g.scale(0.68, 0.68);
     g.rotate(-0.05);
+    g.fillStyle = "#06060be8";
+    g.beginPath();
+    g.roundRect(-477, wideTitle ? -76 : -128, 954, wideTitle ? 128 : 184, 15);
+    g.fill();
     g.font = '500 40px "IBM Plex Mono"';
     g.fillStyle = colors[0];
-    g.fillText("> nowPlaying(", -442, -72);
+    if (!wideTitle) g.fillText("> nowPlaying(", -442, -72);
     g.font = '500 80px "IBM Plex Mono"';
     g.fillStyle = colors[3];
     const text = title || "Untitled";
@@ -584,6 +653,7 @@ export function draw(canvas, t, state) {
     sh = Math.min(1920, (1080 * h) / w);
   const copy = (src) =>
     dest.drawImage(src, 0, (1920 - sh) / 2, 1080, sh, 0, 0, w, h);
+  state = { ...state, viewHeight: sh };
   portrait(master, t, state);
   copy(master);
   const left = (state.rangeEnd ?? state.duration) - t;

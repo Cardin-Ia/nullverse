@@ -10,7 +10,7 @@ import {
   clear,
 } from "./glyphs.js";
 import { rain, discharge } from "./atmosphere.js";
-import { feelingOf } from "./feelings.js";
+import { plainWord, feelingOf } from "./feelings.js";
 import { catalog } from "./catalog.js";
 import { moments } from "./moments.js";
 
@@ -21,11 +21,62 @@ export const feelings = {
   Fracture: "heartbreak",
   Heartbeat: "love",
 };
-export function accentFor(q, i, raw) {
+const phrases = new Map([
+  ["miss you", "Longing"],
+  ["come home", "Longing"],
+  ["wish you were here", "Longing"],
+  ["need you", "Longing"],
+  ["let me go", "Rupture"],
+  ["walk away", "Rupture"],
+  ["fell apart", "Rupture"],
+  ["fall apart", "Rupture"],
+  ["leave me", "Rupture"],
+  ["its over", "Rupture"],
+  ["never again", "Defiance"],
+  ["stand tall", "Defiance"],
+  ["wont give up", "Defiance"],
+  ["fight back", "Defiance"],
+  ["let you down", "Regret"],
+  ["my fault", "Regret"],
+  ["take it back", "Regret"],
+  ["should have", "Regret"],
+  ["cant breathe", "Panic"],
+  ["losing control", "Panic"],
+  ["freak out", "Panic"],
+  ["feel nothing", "Void"],
+  ["all alone", "Void"],
+  ["fade away", "Void"],
+  ["start again", "Rebirth"],
+  ["born again", "Rebirth"],
+  ["let go", "Rebirth"],
+  ["rise up", "Rebirth"],
+  ["new day", "Rebirth"],
+  ["hold me", "Devotion"],
+  ["by your side", "Devotion"],
+  ["love you", "Devotion"],
+  ["stay with me", "Devotion"],
+  ["so alive", "Euphoria"],
+  ["cloud nine", "Euphoria"],
+  ["weigh me down", "Gravity"],
+  ["let it drop", "Collision"],
+  ["bass drops", "Collision"],
+  ["youre gone", "Grief"],
+  ["youve gone", "Grief"],
+  ["lost you", "Grief"],
+]);
+export function accentFor(q, i, raw, words) {
   if (q.accents?.[i]) return q.accents[i];
   // Chosen by the optional AI check for this line.
   if (q.felt?.[i]) return q.felt[i];
   if (q.punch?.includes(i)) return "Glow";
+  if (i > 0) {
+    const tokens = words || q.text?.match(/\S+/g) || [];
+    const last = tokens.slice(Math.max(0, i - 3), i + 1).map(plainWord);
+    for (let n = last.length; n > 1; n--) {
+      const match = phrases.get(last.slice(-n).join(" "));
+      if (match) return match;
+    }
+  }
   return feelingOf(raw) || (/^[A-Z]{3,}\W*$|!$/.test(raw) ? "Glow" : "None");
 }
 
@@ -64,7 +115,7 @@ export function events(cues, line, t) {
         age = t - w.start;
       if (age < 0) continue;
       if (age > 12) break scan;
-      const effect = accentFor(q, j, tokens[j] || "");
+      const effect = accentFor(q, j, tokens[j] || "", tokens);
       if (effect !== "None")
         recent.push({
           effect,

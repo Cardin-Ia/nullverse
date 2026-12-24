@@ -51,7 +51,8 @@
       <button id="bareOff" aria-label="Show controls" hidden></button>
       <div class="stage">
         <small>● &nbsp; PREVIEW</small
-        ><canvas width="1080" height="1920"></canvas><small>9:16</small>
+        ><canvas width="1080" height="1920"></canvas
+        ><small id="aspectBadge">9:16</small>
         <button id="begin" hidden>
           <i data-lucide="play"></i><strong></strong><span></span>
         </button>
@@ -251,9 +252,28 @@
         </p>
       </div>
       <div class="pane" id="stylePane" hidden>
+        <div class="pairs" id="sceneTools">
+          <label
+            >Format<select id="format">
+              <option value="9:16">Portrait · 9:16</option>
+              <option value="16:9">Landscape · 16:9</option>
+              <option value="1:1">Square · 1:1</option>
+              <option value="4:5">Feed · 4:5</option>
+            </select></label
+          ><label
+            >Scene theme<select id="world">
+              <option>Studio</option>
+              <option>Terminal</option>
+              <option>Film Lab</option>
+              <option>Blueprint</option>
+              <option>Signal</option>
+              <option>Orbital</option>
+            </select></label
+          >
+        </div>
         <div class="styles">
           <label
-            >Theme<select id="theme">
+            >Palette<select id="theme">
               <option>Auto</option>
               <option>Mixed</option>
               <option>Rose</option>
@@ -291,6 +311,14 @@
               <option>Pendulum</option>
               <option>Pulse</option>
               <option>Dutch Tilt</option>
+              <option>Dolly Zoom</option>
+              <option>Corkscrew</option>
+              <option>Aftershock</option>
+              <option>Float</option>
+              <option>Rack Slide</option>
+              <option>Heartbeat Cam</option>
+              <option>Stair Step</option>
+              <option>Slingshot</option>
               <option>Editor Crash</option>
               <option>Restrained</option>
             </select></label
@@ -300,6 +328,7 @@
           <label
             >Writing<select id="writing">
               <option>Creative</option>
+              <option>Mixed</option>
               <option>Literal</option>
               <option>Emotional</option>
             </select></label
@@ -328,8 +357,35 @@
             <option>Snow</option>
             <option>Fireflies</option>
             <option>Bokeh</option>
+            <option>Warp</option>
+            <option>Light Leaks</option>
+            <option>Data Fall</option>
+            <option>Contours</option>
+            <option>Shutters</option>
             <option>Off</option>
           </select>
+        </div>
+        <div class="pairs">
+          <label
+            >Screen finish<select id="screen">
+              <option>Clean</option>
+              <option>Noir</option>
+              <option>Sepia</option>
+              <option>Duotone</option>
+              <option>Anamorphic</option>
+              <option>CRT</option>
+              <option>Split Lens</option>
+            </select></label
+          ><label
+            >Impact frames<select id="impact">
+              <option>Auto</option>
+              <option>Off</option>
+              <option>Burst</option>
+              <option>Slash</option>
+              <option>Halo</option>
+              <option>Iris</option>
+            </select></label
+          >
         </div>
         <div class="punch">
           <label><input id="glow" type="checkbox" checked />Word effects</label
@@ -338,6 +394,11 @@
             ><input id="aiWords" type="checkbox" />AI picks words</label
           >
         </div>
+        <div class="wordStrip">
+          <button id="editAccents">Edit word effects</button
+          ><small id="impactHint"></small>
+        </div>
+        <div id="triggers"></div>
         <p id="aiNote">
           AI sends the lyrics to Google Gemini. Change any word in Word timing.
         </p>
@@ -371,7 +432,10 @@
         <div class="rail">
           <strong>Explore looks</strong
           ><select id="galleryKind" aria-label="Preview type">
+            <option value="world">Themes</option>
             <option>Motion</option>
+            <option value="screen">Screen</option>
+            <option value="impact">Impacts</option>
             <option>Effects</option>
           </select>
         </div>
@@ -395,7 +459,8 @@
       <label>Code override<select id="lineSyntax"></select></label
       ><label>Camera<select id="lineMotion"></select></label
       ><label>Environment<select id="lineEffect"></select></label
-      ><label>Code effect<select id="trick"></select></label>
+      ><label>Code effect<select id="trick"></select></label
+      ><label>Impact frames<select id="lineImpact"></select></label>
     </div>
     <label class="rail"
       >Effect delay · s<input type="number" step=".01" min="0" id="delay"

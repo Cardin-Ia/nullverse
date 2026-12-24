@@ -772,6 +772,7 @@ import { accents } from "./emotions.js";
   Object.assign(directed.cues[0], {
     code: "say({words})",
     trick: "Backspace",
+    impact: "Iris",
     review: true,
     stop: 3.12,
     delay: 0.15,
@@ -779,7 +780,11 @@ import { accents } from "./emotions.js";
     effect: "Rain",
   });
   directed.direction = {
-    writing: "Emotional",
+    writing: "Mixed",
+    world: "Orbital",
+    impact: "Burst",
+    screen: "Noir",
+    format: "16:9",
     intensity: 1.2,
     ending: "Loop",
     intro: "Title",
@@ -1498,5 +1503,44 @@ import { DatabaseSync } from "node:sqlite";
   assert.equal(lines[1].words[0].start, lines[1].t);
   shift(lines, 1, lines[1].t + 0.5, false, 19);
   assert.equal(lines[1].stop, 3.75);
+}
+
+{
+  const { groups } = await import("./catalog.js");
+  const { writingAt, tokens } = await import("./direction.js");
+  const { impactAt } = await import("./scenography.js");
+  const uses = Array.from({ length: 90 }, (_, i) => writingAt("Mixed", i));
+  for (let j = 0; j < 90; j += 3)
+    assert.equal(new Set(uses.slice(j, j + 3)).size, 3);
+  for (const [i, voice] of uses.entries()) {
+    const q = { text: "I miss you" };
+    assert.deepEqual(
+      tokens({ ...q, voice: "Mixed" }, "Python", "Mixed", i),
+      tokens({ ...q, voice }, "Python", "Mixed", i),
+    );
+  }
+  for (const accent of Object.keys(groups["Emotional impact"]))
+    assert.equal(feelingOf(accent), accent);
+  const q = {
+    text: "I miss you",
+    words: [{ start: 0 }, { start: 1 }, { start: 1.7 }],
+  };
+  assert.equal(accentFor(q, 2, "you"), "Longing");
+  q.accents = { 1: "None", 2: "Collision" };
+  const pulse = events([q], 0, 1.74);
+  assert.equal(impactAt(pulse, "Auto").kind, "Burst");
+  assert.equal(impactAt(pulse, "Off"), null);
+  assert.equal(impactAt(events([q], 0, 1.69), "Auto"), null);
+  assert.equal(impactAt(events([q], 0, 2.3), "Auto"), null);
+  assert.equal(
+    impactAt(
+      [
+        { age: 0.02, effect: "Panic" },
+        { age: 0.5, effect: "Panic" },
+      ],
+      "Slash",
+    ),
+    null,
+  );
 }
 console.log("All checks passed");

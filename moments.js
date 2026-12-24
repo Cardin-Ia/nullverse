@@ -46,6 +46,284 @@ const onScreen = (x, pad = 240) => Math.min(1080 - pad, Math.max(pad, x));
 const plain = (s) => s.replace(/[^\p{L}\p{N}'’]/gu, "") || "...";
 
 export const moments = {
+  Grief: {
+    shape: [0.38, 1.25, 2.2],
+    ink: ["#c9d7e8", "#6986bc", 28],
+    feel: { cold: 0.92, hush: 0.7, pull: 0.5 },
+    letters: (e, v, i) => [0, v * (4 + i * 1.1)],
+    paint(g, e, at, p, v) {
+      const x = onScreen(at.x);
+      for (let j = 0; j < 24; j++) {
+        const r = dice(e, j, 31),
+          u = loop(r(1) + e.age * 0.26);
+        put(
+          g,
+          r(3) < 0.5 ? "|" : ":",
+          "#a4c8ff",
+          r(2) * 22 + 13,
+          x + (r(4) - 0.5) * 730,
+          at.y + 64 + u * u * 720,
+          v * Math.sin(u * Math.PI) * 0.72,
+          0,
+          1,
+          1 + u * 3,
+        );
+      }
+    },
+  },
+  Regret: {
+    shape: [0.16, 0.72, 1.8],
+    ink: ["#ffe4ca", "#fa8058", 26],
+    feel: { faded: 0.9, tape: 0.36 },
+    paint(g, e, at, p, v) {
+      for (let k = 0; k < 4; k++)
+        put(
+          g,
+          "<< " + plain(at.text).slice(0, 16),
+          "#ffb992",
+          40,
+          onScreen(at.x) - 65 * e.age,
+          at.y - 140 - k * 69,
+          (v * 0.64) / (1 + k),
+          -0.055,
+        );
+    },
+  },
+  Devotion: {
+    shape: [0.35, 1.1, 1.8],
+    ink: ["#ffe7dc", "#ff637d", 46],
+    feel: { rose: 0.9, warm: 0.35 },
+    paint(g, e, at, p, v) {
+      glowAt(g, at, 520, "#ff61804a", "#7c182c21", v);
+      for (let j = 0; j < 70; j++) {
+        const u = (j * TAU) / 70 + e.age * 0.54;
+        put(
+          g,
+          j % 5 ? "·" : "+",
+          "#ffc2b2",
+          26,
+          onScreen(at.x) + 305 * Math.sin(u),
+          at.y + 129 * Math.sin(2 * u),
+          v * 0.69,
+        );
+      }
+    },
+  },
+  Euphoria: {
+    shape: [0.08, 0.72, 1.35],
+    ink: ["#fffdea", "#ffb52c", 50],
+    feel: { warm: 0.9 },
+    punch: { kick: 0.8 },
+    letters: (e, v, i) => [0, -13 * v * Math.sin(i * 0.55 + e.age * 4)],
+    paint(g, e, at, p, v) {
+      glowAt(g, at, 690, "#ffd96c57", "#ff852c23", v);
+      for (let j = 0; j < 50; j++) {
+        const r = dice(e, j, 47),
+          u = r(1) * TAU,
+          d = 110 + (1 - Math.exp(-e.age * 2)) * r(2) * 591;
+        put(
+          g,
+          j % 2 ? "✦" : "+",
+          j % 3 ? "#ffdfa3" : "#fff7dd",
+          12 + 28 * r(4),
+          onScreen(at.x) + d * Math.cos(u),
+          at.y + d * Math.sin(u) - e.age * 85,
+          v * 0.84,
+          u + e.age,
+        );
+      }
+    },
+  },
+  Panic: {
+    shape: [0.05, 0.47, 1.03],
+    ink: ["#ffcec2", "#ff3636", 36],
+    feel: { red: 0.54, flicker: 0.42 },
+    punch: { shake: 0.8, kick: 0.8 },
+    letters: (e, v, i) => [
+      v * 5 * Math.sin(51 * e.age + i),
+      v * 7 * Math.cos(57 * e.age + i),
+    ],
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 5; j++)
+        for (const side of [-1, 1]) {
+          const d = 262 + j * 39 - 45 * Math.sin(e.age * 12 - j * 0.6);
+          put(
+            g,
+            side < 0 ? "[" : "]",
+            "#ff6868",
+            140,
+            onScreen(at.x) + d * side,
+            at.y,
+            v * (1 - j / 6) * 0.7,
+            0,
+            0.64,
+            1.65,
+          );
+        }
+    },
+  },
+  Rebirth: {
+    shape: [0.38, 0.97, 1.75],
+    ink: ["#c9ffe2", "#77ffae", 34],
+    feel: { warm: 0.55, pull: 0.4 },
+    letters: (e, v, i) => [0, v * 16 * Math.exp(-e.age * 2) * Math.cos(i)],
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 63; j++) {
+        const r = dice(e, j, 63),
+          u = loop(e.age * 0.38 + r(2));
+        put(
+          g,
+          j % 4 ? "^" : "/",
+          "#96ffc9",
+          15 + r(4) * 17,
+          onScreen(at.x) + (r(1) - 0.5) * (120 + u * 720),
+          at.y + 110 - u * 631,
+          v * Math.sin(Math.PI * u) * 0.77,
+          0,
+          1,
+          0.7 + u * 2,
+        );
+      }
+    },
+  },
+  Defiance: {
+    shape: [0.09, 0.68, 1.32],
+    ink: ["#fff3ad", "#ff752f", 42],
+    punch: { kick: 1, shake: 0.38 },
+    feel: { warm: 0.55 },
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 15; j++) {
+        const x = onScreen(at.x) + (j - 7) * 52;
+        put(
+          g,
+          "/",
+          "#ff8b46",
+          72,
+          x,
+          at.y + 116 + 23 * Math.sin(j * 0.47 - e.age * 7),
+          v * 0.74,
+          0,
+          1.3,
+          0.53,
+        );
+      }
+    },
+  },
+  Void: {
+    shape: [0.48, 0.93, 1.64],
+    ink: ["#bac5fc", "#6050cc", 19],
+    feel: { hush: 1, pull: 0.99, cold: 0.65 },
+    letters: (e, v, i) => [
+      0,
+      0,
+      1 - 0.38 * v * (0.5 + 0.5 * Math.cos(e.age * 2 + i)),
+    ],
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 66; j++) {
+        const r = dice(e, j, 28),
+          u = 1 - loop(e.age * 0.49 + r(1)),
+          a = u * 2 + r(2) * TAU;
+        put(
+          g,
+          j % 2 ? "0" : "·",
+          "#a495f7",
+          23,
+          onScreen(at.x) + u * Math.cos(a) * 710,
+          at.y + u * Math.sin(a) * 470,
+          v * 0.53 * Math.sin(u * Math.PI),
+          a,
+        );
+      }
+    },
+  },
+  Collision: {
+    shape: [0.025, 0.32, 0.75],
+    ink: ["#ffffff", "#ff4b24", 51],
+    punch: { shake: 1, kick: 1.6, split: 13 },
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 40; j++) {
+        const u = j * 2.4,
+          d = 100 + ease(e.age * 1.6) * (120 + hash(j) * 600);
+        put(
+          g,
+          "—",
+          j % 2 ? "#ff6033" : "#ffdbac",
+          27,
+          onScreen(at.x) + d * Math.cos(u),
+          at.y + d * Math.sin(u),
+          v * 0.82,
+          u,
+          3,
+          0.78,
+        );
+      }
+    },
+  },
+  Rupture: {
+    shape: [0.055, 0.52, 1.35],
+    ink: ["#ffd4db", "#fc3c73", 38],
+    punch: { split: 11, kick: 1 },
+    feel: { red: 0.49 },
+    letters: (e, v, i, r, f, n) => [0, (i < n / 2 ? -11 : 11) * v],
+    paint(g, e, at, p, v) {
+      for (let j = -16; j <= 16; j++)
+        put(
+          g,
+          "/",
+          j % 2 ? "#ff4670" : "#fff0f4",
+          39,
+          onScreen(at.x) + j * 21 + hash(j) * 23,
+          at.y - j * 41,
+          v * 0.77,
+        );
+    },
+  },
+  Longing: {
+    shape: [0.53, 1.17, 2.02],
+    ink: ["#ffddf3", "#cf6ac4", 44],
+    feel: { rose: 0.55, pull: 0.67, faded: 0.4 },
+    paint(g, e, at, p, v) {
+      for (let j = 0; j < 48; j++) {
+        const u = j / 47;
+        put(
+          g,
+          j % 5 ? "·" : "~",
+          "#ffbfdf",
+          28,
+          1080 * u,
+          at.y + 148 + 88 * Math.sin(Math.PI * 2 * u + e.age),
+          v * (0.39 + 0.42 * Math.cos(u * 5 + e.age)),
+        );
+      }
+    },
+  },
+  Gravity: {
+    shape: [0.15, 0.72, 1.5],
+    ink: ["#dfcbff", "#9879fa", 36],
+    feel: { cold: 0.34, pull: 0.68 },
+    punch: { kick: 1.1 },
+    letters: (e, v, i) => [0, v * 21 * Math.sin(e.age * 2 + i * 0.32)],
+    paint(g, e, at, p, v) {
+      for (let k = 0; k < 7; k++) {
+        const d = loop(k / 7 + e.age * 0.31);
+        g.globalAlpha = clamp(v * Math.sin(d * Math.PI) * 0.61);
+        g.lineWidth = 2;
+        g.strokeStyle = "#ad91ff";
+        g.beginPath();
+        g.ellipse(
+          onScreen(at.x),
+          at.y + 80 + 310 * d,
+          99 + 321 * d,
+          25 + d * 54,
+          0,
+          0,
+          TAU,
+        );
+        g.stroke();
+      }
+    },
+  },
+
   Fire: {
     shape: [0.12, 1, 1.5],
     ink: ["#ffd27a", "#ff5a14", 50],

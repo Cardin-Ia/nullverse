@@ -41,6 +41,7 @@ export function fold(p, precise = false) {
       );
       const extra = {};
       for (const key of [
+        "impact",
         "trick",
         "delay",
         "motion",
@@ -90,20 +91,23 @@ export function unfold(o, options) {
     if (o.direction) {
       const d = o.direction;
       out.direction = {
+        ...Object.fromEntries(
+          ["world", "screen", "impact", "format"]
+            .filter((k) => d[k])
+            .map((k) => [k, text(d[k], 32)]),
+        ),
         writing: text(d.writing, 20),
         intensity: number(d.intensity, 0, 1.4),
         ending: text(d.ending, 20),
         intro: text(d.intro, 20),
         hints: !!d.hints,
         watermark: !!d.watermark,
-        keys: d.keys
-          .slice(0, 5000)
-          .map((k) => ({
-            t: number(k.t, 0, 36000),
-            x: number(k.x, -130, 130),
-            y: number(k.y, -150, 150),
-            zoom: number(k.zoom, 0.55, 1.3),
-          })),
+        keys: d.keys.slice(0, 5000).map((k) => ({
+          t: number(k.t, 0, 36000),
+          x: number(k.x, -130, 130),
+          y: number(k.y, -150, 150),
+          zoom: number(k.zoom, 0.55, 1.3),
+        })),
       };
     }
     looks.forEach((k, i) => {
@@ -140,6 +144,7 @@ export function unfold(o, options) {
         if (options.motion.includes(extra.motion)) q.motion = extra.motion;
         if (options.effects.includes(extra.effect)) q.effect = extra.effect;
         if (extra.code) q.code = text(extra.code, 6000);
+        if (extra.impact) q.impact = text(extra.impact, 20);
         if (extra.trick) q.trick = text(extra.trick, 48);
         if (extra.delay) q.delay = number(extra.delay, 0, 36000);
         if (extra.stop) q.stop = number(extra.stop, 0, 36000);

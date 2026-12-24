@@ -278,6 +278,7 @@ export function fit(data, { duration, cues = [], silent, keep = true }) {
         "punch",
         "code",
         "motion",
+        "impact",
         "effect",
         "trick",
         "delay",

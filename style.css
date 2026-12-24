@@ -2172,3 +2172,73 @@ button.on,
   color: var(--dim);
   margin-bottom: 10px;
 }
+
+#sceneTools {
+  margin-top: 0;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--edge);
+}
+.wordStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 13px 0 8px;
+}
+.wordStrip small {
+  text-align: right;
+}
+#triggers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#triggers button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 6px 9px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--hot) 28%, transparent);
+  background: color-mix(in srgb, var(--hot) 7%, #17171e);
+}
+#triggers span {
+  color: var(--hot);
+  font: 11px "IBM Plex Mono";
+}
+#triggers button:hover {
+  background: #33333e;
+}
+body:not(.karaoke) .stage[data-format]:not([data-format="9:16"]) {
+  padding: 40px 14px 18px;
+}
+body:not(.karaoke) .stage[data-format="16:9"] canvas {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+body:not(.karaoke) .stage[data-format="1:1"] canvas {
+  width: min(100%, 55dvh);
+  height: auto;
+}
+body:not(.karaoke) .stage[data-format="4:5"] canvas {
+  width: min(100%, 47dvh);
+  height: auto;
+}
+@media (max-width: 850px) {
+  body:not(.karaoke) .stage[data-format]:not([data-format="9:16"]) {
+    padding: 27px 6px 6px;
+  }
+  body:not(.karaoke) .stage[data-format="1:1"] canvas {
+    width: min(100%, 31dvh);
+  }
+  body:not(.karaoke) .stage[data-format="4:5"] canvas {
+    width: min(100%, 25dvh);
+  }
+  body:not(.karaoke) .stage[data-format="16:9"] canvas {
+    width: min(100%, 55dvh);
+  }
+  body:not(.karaoke) .stage[data-format]:not([data-format="9:16"]) small {
+    top: 7px;
+  }
+}

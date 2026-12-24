@@ -12,10 +12,34 @@ export const tricks = [
   "Infinite Loop",
   "Terminal Shutdown",
 ];
+import { cycle } from "./looks.js";
+import { feelingOf } from "./feelings.js";
+const states = {
+  Grief: "heart.breaks",
+  Regret: "time.rewinds",
+  Panic: "breath.stops",
+  Devotion: "love.stays",
+  Longing: "you.return",
+  Void: "signal.lost",
+  Defiance: "walls.fall",
+  Euphoria: "joy.rises",
+  Rebirth: "dawn.breaks",
+  Rupture: "we.split",
+  Gravity: "gravity.pulls",
+  Collision: "worlds.collide",
+  Fear: "fear.grows",
+  Hope: "light.returns",
+  Tears: "eyes.fill",
+  Anger: "anger.burns",
+};
+export const writingAt = (voice, i) =>
+  voice === "Mixed"
+    ? cycle(["Creative", "Literal", "Emotional"], i, 81)
+    : voice;
 export function tokens(q, lang, syntax, i) {
   const words = q.text.match(/\S+/gu) || [],
     n = words.length,
-    mode = q.voice || "Creative",
+    mode = writingAt(q.voice, i) || "Creative",
     style = q.syntax || syntax;
   if (!n) return [];
   const python = lang === "Python",
@@ -77,7 +101,11 @@ export function tokens(q, lang, syntax, i) {
   const out = expression(q.text, lang, chosen, i);
   if (mode === "Emotional" && !q.syntax) {
     const verb = loop ? "while" : "if",
-      condition = sad ? "heart.breaks" : loop ? "memory.active" : "heart.beats";
+      condition =
+        words
+          .map((w, j) => states[q.accents?.[j] || q.felt?.[j] || feelingOf(w)])
+          .find(Boolean) ||
+        (sad ? "heart.breaks" : loop ? "memory.active" : "heart.beats");
     const [open, close] =
       lang === "HTML"
         ? ["<section>", "</section>"]

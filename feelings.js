@@ -227,11 +227,83 @@ const more = {
     wasted fast faster stop wait listen look watch believe begging beg please hot heat fever sweat
     sexy seduce temptation tempted tempt paradise body mind truth young vida muerte mort vie`,
 };
+const extra = {
+  Grief: `grief grieving grieve grieved bereavement funeral funerals graveside headstone cemetery
+    obituary elegy requiem goodbye farewell widow widower widowed memorial mourn mourner
+    mournful mourning sorrowful casket tombstone gravestone ashes loss losses eulogy
+    condolences burial buried bury orphan orphaned lifeless lifeline departed passing lament
+    lamentation irreparable inconsolable tragedia duelo luto deuil adieu`,
+  Regret: `regret remorse remorseful guilt guilty guiltless shame ashamed apologize apologise apology
+    apologies sorry unsaid undo undone forgive forgiveness unforgiven unforgivable mistake
+    mistaken misstep fault blame blamed rewind hindsight repent repentance atone redemption
+    coward squander confess confession dishonest betrayal regrets regrettable renounce
+    backtrack pardon regretful culpa perdon perdoname disculpa arrepentido desole`,
+  Devotion: `devotion devoted devote altar vows vow promise promises promised loyal loyalty faithful
+    faithfulness soulmate lifetimes eternity eternal always forever sweetheart darling protect
+    shelter sanctuary guardian cradle treasure cherish cling clingy commitment commit
+    committed dedicate dedication sacred precious beloved wed wedding marriage married marry
+    fiance amorcito carino prometo contigo toujours fidelite`,
+  Euphoria: `euphoria euphoric ecstatic ecstasy rapture elated elation euphorie paradise bliss blissful
+    delight delightful jubilant jubilation exhilaration overjoyed joyous joyride breathless
+    weightless untouchable unstoppable invincible happiness happy thrilled excitement smiling
+    grin laughter giggling celebration delirious blissfully exultant exalted thrill rejoice
+    radiant vibrance alegria felicidad feliz bonheur ivresse`,
+  Panic: `panic panicked panicking anxiety anxious hyperventilate suffocate suffocating suffocation
+    breathless breathlessness claustrophobic agitated alarm alarms sirens siren overwhelmed
+    overthinking overthink restless sleepless insomnia dizzy disoriented nervous nerves nausea
+    nauseous racing paranoia paranoid nightmare frantic hysterical uneasy worry worried
+    worries terror terrified sweating dread flinch shiver tremors meltdown manic ansiedad
+    panico miedo angoisse`,
+  Rebirth: `rebirth reborn newborn renewal renewed revive revival revived resurrect resurrection phoenix
+    dawn sunrise awaken awakening awake restart reboot reset rebuild rebuilt blossom bloom
+    emerge heal healed recovery recover restore restored regenerate return comeback survive
+    survival survivor breathe exhale inhale begin anew change transform transformation
+    butterfly metamorphosis arise mend mended repair renacer despertar amanecer renaitre
+    renaissance`,
+  Defiance: `defiance defy defiant rebel rebellion revolution revolutionary resist resistance refuse
+    refusal fight fighter fearless fearlessly brave bravery courage courageously battle
+    conquer warrior soldier unstoppable unbreakable unshaken undefeated unafraid untamed
+    unchained riot protest rise overthrow never surrender challenge dare daring roar victor
+    victory champion conqueror strength stronger resilient resilience outcast renegade freedom
+    libertad guerrero victoire`,
+  Void: `void numb numbness empty emptiness hollow hollowness absent absence vanish disappear invisible
+    invisibility erase erased nowhere oblivion distant distance silent silence lost
+    disconnected disconnect disassociate dissociate detached detachment meaningless sink
+    sinking abandon abandoned isolation isolate isolated space vacuum abyss mute muted
+    voiceless unseen soulless lonely blank faded blur blurry forgotten ghosted shadowless
+    vacant vacancy desolate deserted drained lifeless vacio silencio vide oublier`,
+  Collision: `collision collide colliding wreck wreckage crash smash slam smack bang bangbang boom kick
+    punch explode explosive clap thunder impact struck strike pounding pound thump thud bass
+    drum drums snare kickdrum drop bassline dubstep stomp blast cannon gunshot shotgun bullets
+    shot bomb detonate demolition shockwave ram knockout uppercut ricochet slamming hammer
+    slay clatter rumble dynamite detonation choque golpe impacto fracas`,
+  Rupture: `rupture rip tear sever separate separation parting split breakup breakups divorce shattered
+    shatter snap splinter divide destroy destruction collapse fracture cracked break breaking
+    betray betrayal abandon departure end ending final finished ruined ruin damage damaged
+    disconnect severed unravel disintegrate disintegration crumble dissolve undone dismantle
+    demolished torn apart cutoff cuttings fallout closure explode dismantled wrecked goodbye
+    adios ruptura romper rompu`,
+  Longing: `longing longed yearn yearning crave craving desire want wish missing miss missed wait waiting
+    hoping ache aching need hunger hungry homesick homesickness wistful wistfulness
+    sentimental nostalgia reminisce memories remembered daydream daydreaming sleepless
+    distance endless unsent unread unreachable unanswered unrequited someday somewhere somehow
+    wishing desperate desperately return lonely lonelyheart doorstep impatient patience
+    impatiently searching seeking lost madrugada extrano saudade manque souvenir`,
+  Gravity: `gravity gravitational weight heavy heavier heaviest weigh weighty burden pressure stressed
+    stress strain crushing crush sinking drown drownings dragging anchor chains chained prison
+    trapped cage falling fall downwards downward downfall bottom depths beneath underground
+    underwater rockbottom burdened unbearable carrying carry carried responsibility load
+    overloaded overload exhausted exhaustion weary tired drained breathless shoulder shoulders
+    mountain mountains endure endurance pull pulling earth ground grounded cement stone
+    concrete hierro pesado poids lourd`,
+};
 const lookup = new Map();
-for (const list of [fresh, core, more])
+for (const list of [fresh, core, more, extra])
   for (const [effect, words] of Object.entries(list))
     for (const word of words.trim().split(/\s+/))
       if (!lookup.has(word)) lookup.set(word, effect);
+for (const effect of Object.keys(extra))
+  lookup.set(effect.toLowerCase(), effect);
 // Too common to deserve an effect each time, or a false friend of a stem.
 for (const word of `time old only no yes now new before back look once run left over want need
   everyone everybody world ever nothing away without none live wait stop baby better last hit cross
