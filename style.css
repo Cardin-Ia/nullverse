@@ -2286,6 +2286,9 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
     --room: calc((100vw - 56vh) / 2);
     left: calc(var(--room) / 2);
     top: 50%;
+    /* Above the start screen, which dims and blurs what is behind it. */
+    z-index: 6;
+    pointer-events: none;
     width: min(320px, calc(var(--room) * 0.66));
     aspect-ratio: 1;
     translate: -50% -50%;

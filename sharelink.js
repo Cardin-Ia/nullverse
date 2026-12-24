@@ -217,7 +217,8 @@ export async function fromHash(hash, options) {
 
 // Hosted shares: a length, the folded project, then the recording as is.
 // A small picture written out as text, never an address to load.
-const cover = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,400000}={0,2}$/;
+const cover =
+  /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,400000}={0,2}$/;
 export function pack(project, audio) {
   const head = new TextEncoder().encode(
     JSON.stringify({
