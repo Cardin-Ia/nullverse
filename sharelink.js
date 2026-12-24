@@ -101,6 +101,7 @@ export function unfold(o, options) {
         ending: text(d.ending, 20),
         intro: text(d.intro, 20),
         hints: !!d.hints,
+        ...(d.breaks === false ? { breaks: false } : {}),
         watermark: !!d.watermark,
         keys: d.keys.slice(0, 5000).map((k) => ({
           t: number(k.t, 0, 36000),

@@ -792,6 +792,7 @@ import { accents } from "./emotions.js";
     hints: true,
     keys: [{ t: 1, x: -1, y: 10, zoom: 1.2 }],
   };
+  directed.direction.breaks = false;
   directed.hosted = { remove: "test-only-marker" };
   const portable = pack(directed);
   assert.ok(!(await portable.text()).includes("test-only-marker"));
@@ -1544,3 +1545,54 @@ import { DatabaseSync } from "node:sqlite";
   );
 }
 console.log("All checks passed");
+
+// Only stretches of more than 15 seconds without a sung word count as breaks.
+{
+  const { gaps, interludeAt } = await import("./interlude.js");
+  const cue = (t, end) => ({ t, text: "la", words: [{ start: t, end }] });
+  const list = gaps([cue(15, 16), cue(31, 32), cue(47.1, 48)], 63);
+  assert.deepEqual(
+    list.map((g) => [g.from, g.to]),
+    [[32, 47.1]],
+  );
+  const wide = [cue(20, 22), cue(60, 62)];
+  assert.deepEqual(
+    gaps(wide, 90).map((g) => [g.from, g.to, g.after, g.before]),
+    [
+      [0, 20, -1, 0],
+      [22, 60, 0, 1],
+      [62, 90, 1, -1],
+    ],
+  );
+  // The screen belongs to the lyrics whenever somebody sings.
+  for (const t of [20, 21, 22, 23.5, 59.7, 60, 61])
+    assert.equal(interludeAt(wide, 90, t)?.level ?? 0, 0);
+  for (const t of [10, 40, 89]) assert.equal(interludeAt(wide, 90, t).level, 1);
+  // Hidden or empty lines are not lyrics, and nothing jumps.
+  assert.equal(gaps([cue(1, 2), { t: 9, text: " " }], 30).length, 1);
+  let was = 0;
+  for (let t = 0; t < 90; t += 1 / 24) {
+    const now = interludeAt(wide, 90, t)?.level ?? 0;
+    assert.ok(Math.abs(now - was) < 0.09, "jump at " + t);
+    was = now;
+  }
+}
+// A tone lights its own band, silence lights none, and seeking changes nothing.
+{
+  const { levels, bands } = await import("./sound.js");
+  const rate = 44100,
+    x = new Float32Array(rate * 12);
+  for (let i = 0; i < rate * 6; i++)
+    x[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate);
+  const sound = {
+    sampleRate: rate,
+    duration: 12,
+    numberOfChannels: 1,
+    getChannelData: () => x,
+  };
+  const tone = levels(sound, 3),
+    band = Math.floor((bands * Math.log(440 / 45)) / Math.log(11000 / 45));
+  assert.ok(tone[band] > 0.8);
+  assert.ok(levels(sound, 10).every((v) => v === 0));
+  assert.deepEqual(levels(sound, 3), tone);
+}

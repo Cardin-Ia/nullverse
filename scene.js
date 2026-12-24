@@ -6,6 +6,7 @@ import { tracking, tapeOverlay } from "./tape.js";
 import { atmosphere, foreground } from "./atmosphere.js";
 import { clamp, ease, mix, hash, tint, faded } from "./glyphs.js";
 import { pose } from "./motion.js";
+import { interlude, interludeAt } from "./interlude.js";
 import { languageAt, motionAt, sceneAt, paletteAt } from "./looks.js";
 export function current(cues, t) {
   return cues.findLastIndex((q) => q.t <= t);
@@ -163,6 +164,8 @@ function portrait(
     title,
     watermark,
     hints,
+    breaks: fill = true,
+    sound,
     rangeStart = 0,
     rangeEnd = duration,
   },
@@ -225,6 +228,9 @@ function portrait(
   if (accentHit?.kind === "Iris") feel.pull += accentHit.amount * 0.56;
   if (quiet) feel.kick = feel.shake = feel.pull = 0;
   const power = Math.min(1, feel.kick);
+  // Long stretches without lyrics clear the old lines and fill the screen.
+  const gap = fill && fx && intensity ? interludeAt(cues, duration, t) : null;
+  const rest0 = gap ? 1 - gap.level : 1;
   const vcr = tape > 0 || feel.tape > 0.02 ? tracking(t) : null;
   const wear = mix(feel.tape * 0.55, 1, tape);
   const split =
@@ -389,6 +395,15 @@ function portrait(
     g.fillRect(0, 750, 1080, 380);
     g.restore();
   }
+  interlude(g, gap, t, {
+    sound,
+    grid,
+    palette,
+    viewHeight,
+    cues,
+    title,
+    amount: Math.min(1, intensity * 1.2),
+  });
   g.save();
   g.translate(px, py);
   g.rotate(angle);
@@ -403,7 +418,9 @@ function portrait(
   );
   glow.addColorStop(1, "#ff990000");
   g.fillStyle = glow;
+  g.globalAlpha = rest0;
   g.fillRect(-1000, -88, 2000, 176);
+  g.globalAlpha = 1;
   g.font = '500 130px "IBM Plex Mono"';
   g.textBaseline = "middle";
   for (let k = Math.max(0, i - 4); k <= i; k++) {
@@ -418,7 +435,9 @@ function portrait(
             [3, p.tail],
           ]);
     let cursor;
-    if (depth > 0) {
+    const kept =
+      !gap || k > gap.after ? 1 : q.stop && t >= q.stop ? 0 : gap.kept;
+    if (depth > 0 && kept > 0.004) {
       // Sample the text plane at lower resolution for optical falloff.
       if (!softLayer) {
         softLayer = document.createElement("canvas");
@@ -443,13 +462,13 @@ function portrait(
       );
       b.restore();
       g.save();
-      g.globalAlpha = ease(depth) / (1 + 1.8 * depth);
+      g.globalAlpha = (kept * ease(depth)) / (1 + 1.8 * depth);
       g.drawImage(softLayer, -1000, y - 110, 2000, 220);
       g.restore();
     }
     if (k === i) {
       g.save();
-      g.globalAlpha = 1 - ease(depth);
+      g.globalAlpha = kept * (1 - ease(depth));
       // A frightened line loses signal for a few frames at a time.
       if (feel.flicker > 0.02) {
         const f = Math.floor(t * 12);
@@ -492,7 +511,7 @@ function portrait(
         for (const [role, piece, index] of row) {
           const e = pulses.find((e) => e.line === i && e.word === index);
           cursor = e
-            ? inkWord(g, [[role, piece]], cursor, y, colors, e, split)
+            ? inkWord(g, [[role, piece]], cursor, y, colors, e, split, kept)
             : ink(g, [[role, piece]], cursor, y, colors, split);
         }
         if (tail) ink(g, tail, -372, y + 166, colors, 0);
@@ -501,7 +520,7 @@ function portrait(
           const word = parts.slice(j, j + 3),
             e = pulses.find((e) => e.line === i && e.word === j / 3);
           cursor = e
-            ? inkWord(g, word, cursor, y, colors, e, split)
+            ? inkWord(g, word, cursor, y, colors, e, split, kept)
             : ink(g, word, cursor, y, colors, split);
         }
       if (
@@ -527,10 +546,10 @@ function portrait(
       g.shadowColor = "#ff3616";
       g.shadowBlur = fx ? (48 + flare * 54) * (1 - 0.6 * feel.hush) : 0;
       g.fillStyle = "#ff352b";
-      g.globalAlpha = 0.9 + 0.1 * Math.cos(t * 11);
+      g.globalAlpha = rest0 * (0.9 + 0.1 * Math.cos(t * 11));
       g.fillRect(cx, -74, 43, 148);
       if (flare > 0.08) {
-        g.globalAlpha = flare;
+        g.globalAlpha = rest0 * flare;
         g.fillRect(cx - 430, -2, 860, 4);
       }
       g.restore();
@@ -575,7 +594,7 @@ function portrait(
   impactFrame(g, accentHit, viewHeight, colors[0]);
   if (fault && dt >= 0 && dt < 0.82) crashPanel(g, dt);
   g.save();
-  if (q.stop && t >= q.stop) {
+  if (q.stop && t >= q.stop && !gap?.level) {
     g.fillStyle = bg;
     g.fillRect(0, 0, 1080, 1920);
   } else if (age >= 0)
@@ -586,7 +605,7 @@ function portrait(
       q,
       cues[i - 1],
       colors[0],
-      intensity,
+      intensity * rest0,
     );
   finish(g, screen, t, viewHeight, intensity);
   const elapsed = t - rangeStart,

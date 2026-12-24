@@ -100,6 +100,8 @@ export async function encode(buffer, state, progress, options = {}) {
   const frames = Math.ceil((end - start) * fps - 1e-7);
   state.rangeStart = start;
   state.rangeEnd = end;
+  // Long breaks between lyrics follow the recording itself.
+  if (buffer.getChannelData) state.sound = buffer;
   for (let i = 0; i < frames; i++) {
     if (options.signal?.aborted) {
       await out.cancel();

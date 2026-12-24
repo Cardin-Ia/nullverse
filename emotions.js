@@ -792,7 +792,7 @@ const inks = {
   Glow: [null, "#ff922b", 46],
 };
 const advance = 78;
-export function inkWord(g, parts, x, y, colors, e, split) {
+export function inkWord(g, parts, x, y, colors, e, split, shown0 = 1) {
   const own = moments[e.effect];
   const v = e.env * e.strength,
     [tone, aura, reach] = inks[e.effect] ?? own?.ink ?? inks.Glow;
@@ -844,7 +844,7 @@ export function inkWord(g, parts, x, y, colors, e, split) {
         const ink = tone
           ? tint(base, hue, v * (role === 3 ? 0.55 : 0.86))
           : base;
-        g.globalAlpha = alpha * (ghost ? 0.36 : 1);
+        g.globalAlpha = shown0 * alpha * (ghost ? 0.36 : 1);
         if (ghost) {
           g.fillStyle = "#28eaff";
           g.fillText(shown, x + dx - split, y + dy - 2);

@@ -138,7 +138,7 @@ function paint() {
   if (!buffer) return;
   let t = audio.currentTime,
     k = current(cues, t);
-  draw(canvas, t, state());
+  draw(canvas, t, { ...state(), sound: buffer });
   if (activeTab === "timePane") timelineUI.tick(t, !audio.paused);
   ui.seek.value = t;
   ui.time.textContent = clock(t);
@@ -1642,7 +1642,7 @@ function replaceTimed(data, strict = false) {
   seek(cues[0].t);
   error("Imported " + cues.length + " lines. Check ! cues.");
 }
-ui.jsonOpen.onclick = () => {
+ui.jsonOpen.onclick = ui.jsonTrack.onclick = () => {
   ui.jsonError.textContent = "";
   ui.jsonPanel.showModal();
 };
@@ -1661,6 +1661,7 @@ ui.jsonApply.onclick = () => {
     replaceTimed(ui.jsonText.value);
     ui.jsonPanel.close();
     ui.jsonText.value = "";
+    if (activeTab === "trackPane") tab("lyricsPane");
   } catch (e) {
     ui.jsonError.textContent = readable(e);
   }
@@ -2854,6 +2855,7 @@ function config() {
     ending: ui.ending.value,
     intro: ui.intro.value,
     hints: ui.hints.checked,
+    breaks: ui.breaks.checked,
     title: ui.title.textContent,
     watermark: ui.branding.checked,
   };
@@ -2901,6 +2903,7 @@ function restoreStudio(project) {
   ui.intro.value = cfg.intro || "Title";
   ui.ending.value = cfg.ending || "Fade";
   ui.hints.checked = !!cfg.hints;
+  ui.breaks.checked = cfg.breaks ?? true;
   ui.branding.checked = !!cfg.watermark;
   keys = cfg.keys || [];
   future = [];
@@ -2973,7 +2976,7 @@ ui.compact.onclick = () => {
   ui.compact.textContent = document.body.classList.toggle("mini") ? "+" : "−";
 };
 ui.dropTrack.onclick = ui.choose.onclick = () => ui.file.click();
-ui.linkOpen.onclick = () => ui.change.click();
+ui.linkOpen.onclick = ui.linkLyric.onclick = () => ui.change.click();
 ui.artOpen.onclick = () => ui.detailsOpen.click();
 for (const b of [ui.dropTrack, ui.choose]) {
   b.ondragover = (e) => {
@@ -3084,6 +3087,7 @@ ui.lineDone.onclick = () => {
 };
 for (const el of [
   ui.writing,
+  ui.breaks,
   ui.hints,
   ui.intro,
   ui.ending,
@@ -3220,6 +3224,7 @@ function spec() {
   c.height = Math.round(o.height / 4);
   draw(c, Math.max(o.start, Math.min(audio.currentTime, o.end - 0.01)), {
     ...state(),
+    sound: buffer,
     rangeStart: o.start,
     rangeEnd: o.end,
   });
