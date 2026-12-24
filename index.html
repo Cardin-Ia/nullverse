@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-Cp74Xkn9.js"></script>
+<script type="module" crossorigin src="./assets/index-KOKcWiVs.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-CTYU67B6.css">
+<link rel="stylesheet" crossorigin href="./assets/index-C4mbARcy.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -148,6 +148,15 @@
           <button id="linkOpen">Open a link</button
           ><button id="artOpen">Name & cover</button>
         </div>
+        <h3>Bring your own timing</h3>
+        <div class="rail">
+          <a
+            href="https://www.gliss.pro/tools/alignment"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Align with Gliss ↗</a
+          ><button id="jsonTrack">Import JSON</button>
+        </div>
         <h3>Start creating</h3>
         <div id="startChoices">
           <button id="autoStart">
@@ -179,20 +188,16 @@
             ><button id="enter">Paste my lyrics</button>
           </div>
           <div class="syncTools">
-            <button id="ai">Align with ElevenLabs</button>
+            <button id="ai">Align with ElevenLabs</button
+            ><a
+              id="gliss"
+              href="https://www.gliss.pro/tools/alignment"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Align with Gliss ↗</a
+            ><button id="jsonOpen">Import JSON</button
+            ><button id="linkLyric">Open a link</button>
           </div>
-          <details>
-            <summary>Advanced import</summary>
-            <div class="rail">
-              <a
-                id="gliss"
-                href="https://www.gliss.pro/tools/alignment"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Align with Gliss ↗</a
-              ><button id="jsonOpen">Import JSON</button>
-            </div>
-          </details>
           <button hidden id="cancelAI">Cancel request</button>
           <p class="tip">
             Align in Gliss, copy its JSON, then choose Import JSON.
@@ -395,6 +400,10 @@
         </div>
         <div class="punch">
           <label><input id="glow" type="checkbox" checked />Word effects</label
+          ><label
+            title="Fills more than 15 seconds without lyrics with visuals that follow the music"
+            ><input id="breaks" type="checkbox" checked />Instrumental
+            visuals</label
           ><label
             title="Gemini reads the lyrics and picks the words that carry emotion"
             ><input id="aiWords" type="checkbox" />AI picks words</label
