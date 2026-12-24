@@ -2376,3 +2376,50 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
   border: 1px solid var(--edge);
   border-radius: 9px;
 }
+
+/* The name, with its maker centered below. */
+.brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+.brand em {
+  margin-top: 3px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  color: #aba9b6;
+}
+/* Shared songs have no header, so they carry the name themselves. */
+#maker {
+  display: none;
+}
+.guest.karaoke:not(.bare) #maker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: max(9px, env(safe-area-inset-top)) 12px 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+.guest.karaoke #maker + .modebar {
+  padding-top: 8px;
+}
+@media (min-width: 1080px) {
+  .guest.karaoke:not(.bare) #maker {
+    position: absolute;
+    top: 0;
+    left: 22px;
+    z-index: 7;
+    height: 55px;
+    padding: 0;
+  }
+  .guest.karaoke #maker + .modebar {
+    padding-top: 10px;
+  }
+}

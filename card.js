@@ -96,8 +96,21 @@ export async function songCard(title, state, cover) {
   } else g.fillRect(56, top - size * 0.5 - 34, 64, 8);
   g.fillStyle = "#fff";
   lines.forEach((l, k) => g.fillText(l, 56, top + k * step, 430));
-  g.font = '700 26px "Space Grotesk"';
-  g.fillStyle = "#ffffffa6";
-  g.fillText("Nullverse", 56, 574);
+  const logo = new Image();
+  logo.src = "./nullverse.svg";
+  const marked = await logo.decode().then(
+    () => true,
+    () => false,
+  );
+  if (marked) g.drawImage(logo, 56, 549, 52, 52);
+  const x = marked ? 120 : 56;
+  g.font = '700 28px "Space Grotesk"';
+  g.fillStyle = "#fff";
+  g.fillText("Nullverse", x, 565);
+  const middle = x + g.measureText("Nullverse").width / 2;
+  g.font = '400 18px "Space Grotesk"';
+  g.fillStyle = "#ffffffb3";
+  g.textAlign = "center";
+  g.fillText("by Cardin Ia", middle, 591);
   return c.toDataURL("image/jpeg", 0.86).split(",")[1];
 }
