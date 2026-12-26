@@ -32,7 +32,7 @@ export function told(
   size,
   words,
   seed,
-  { base = 0.72, gain = 1.9 } = {},
+  { base = 0.72, gain = 1.9, ink: strong = 1 } = {},
 ) {
   const w = picture.width,
     h = picture.height,
@@ -63,7 +63,7 @@ export function told(
     o = out.getContext("2d");
   o.globalAlpha = base;
   o.drawImage(picture, 0, 0);
-  o.globalAlpha = 1;
+  o.globalAlpha = strong;
   o.globalCompositeOperation = "lighter";
   o.drawImage(ink, 0, 0);
   return out;
@@ -92,6 +92,7 @@ function room(S) {
         u.toFixed(2),
         d.toFixed(2),
         S.type,
+        S.soft ? "soft" : "",
       ].join("|"),
     () => {
       const w = Math.ceil((r - l) * s),
@@ -104,8 +105,17 @@ function room(S) {
         return [q0, g];
       };
       const size = cell * 1.62 * s;
+      // In the second edition the room is a picture first, with a hint of type.
       const print = (picture, seed, o) =>
-        S.type && !b.plain ? told(picture, size, S.words, seed, o) : picture;
+        S.type && !b.plain
+          ? told(
+              picture,
+              size,
+              S.words,
+              seed,
+              S.soft ? { base: 1, gain: 0.3, ink: 0.11 } : o,
+            )
+          : picture;
       const [wall0, wg] = start(u, u);
       b.paint(wg, c, area);
       const [lit0, lg] = start(u, u);
@@ -114,7 +124,7 @@ function room(S) {
       lg.setTransform(1, 0, 0, 1, 0, 0);
       if (S.type && !b.plain) {
         lg.globalCompositeOperation = "source-atop";
-        lg.globalAlpha = 0.95;
+        lg.globalAlpha = S.soft ? 0.16 : 0.95;
         const t = type(wall0.width, wall0.height, size, S.words, 21);
         const shade = surface(wall0.width, wall0.height),
           sg = shade.getContext("2d");

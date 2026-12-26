@@ -18,6 +18,7 @@ import arcade from "./arcade.js";
 import lonely from "./lonely.js";
 import christmas from "./christmas.js";
 import lofi from "./lofi.js";
+import { more } from "./more.js";
 export const list = [
   nightDrive,
   cyberpunk,
@@ -37,5 +38,8 @@ export const list = [
   lonely,
   christmas,
   lofi,
+  ...more,
 ];
+// The worlds old projects choose from by themselves.
+export const classic = list.filter((s) => !s.v);
 export const sets = Object.fromEntries(list.map((s) => [s.name, s]));

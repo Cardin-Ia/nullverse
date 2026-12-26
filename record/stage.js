@@ -40,6 +40,8 @@ import { backdrop } from "./room.js";
 import { planner, spiral } from "./way.js";
 import { sets } from "./sets/index.js";
 import { resolve } from "./director.js";
+import { resolve2 } from "./read.js";
+import { live } from "./live.js";
 import { tidy } from "./settings.js";
 import { sleeve } from "./cover.js";
 import {
@@ -129,7 +131,7 @@ function typeWords(cues, set) {
   return out;
 }
 
-function spinAt(t, song, speed, grid) {
+export function spinAt(t, song, speed, grid) {
   if (speed === "33⅓ rpm") return (t * TAU * (100 / 3)) / 60;
   // Very quick or slow songs count every other or half beat.
   const per = turns[speed] ?? 32,
@@ -146,6 +148,7 @@ export function drawRecord(canvas, t, state) {
     detail = state.detail ?? 1,
     out = canvas.getContext("2d");
   state = { ...state, record: tidy(state.record) };
+  const scene = state.record.v === 2 ? live : still;
   if (detail >= 1) return scene(out, W, H, t, state);
   // A smaller picture blown up keeps slow devices moving.
   const w = Math.max(2, Math.round(W * detail)),
@@ -157,12 +160,13 @@ export function drawRecord(canvas, t, state) {
   out.drawImage(pad, 0, 0, W, H);
   return S;
 }
+const pickFor = (want, o) => (want.v === 2 ? resolve2 : resolve)(want, o);
 // What the song is like and what was picked for it, without drawing.
 export function reading(state) {
   const { cues, duration, grid, sound, kind } = state,
     want = tidy(state.record),
     song = study({ sound, cues, duration, grid, kind });
-  return { song, want, pick: resolve(want, { state, song }) };
+  return { song, want, pick: pickFor(want, { state, song }) };
 }
 // A moment that shows the world at its fullest, for covers and thumbnails.
 export function best(state) {
@@ -188,7 +192,7 @@ export function sceneOf(t, state, W, H) {
     kind: state.kind,
   });
   const cover = sleeve(state.cover);
-  const pick = resolve(want, { state, song, cover });
+  const pick = pickFor(want, { state, song, cover });
   const set = sets[pick.set],
     seed = want.seed ?? 0,
     plan = planOf(set, seed);
@@ -345,7 +349,7 @@ export function sceneOf(t, state, W, H) {
   return S;
 }
 
-function scene(g, W, H, t, state) {
+function still(g, W, H, t, state) {
   const S = sceneOf(t, state, W, H),
     want = state.record,
     { song, layout, set, way, plan, c } = S;
@@ -619,7 +623,7 @@ function veil(S) {
   g.fillRect(-W * 0.1, -H * 0.1, W * 1.2, H * 1.2);
 }
 // The Studio's screen finishes work on a 1080 by 1920 page.
-function grade(S, state, W, H) {
+export function grade(S, state, W, H) {
   const look = S.pick.finish;
   if (!look || look === "Clean") return;
   master ??= surface(1080, 1920);

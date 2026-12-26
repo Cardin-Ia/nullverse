@@ -656,55 +656,79 @@ export function deck(S) {
     base = body.color(c),
     { l, r, b, f, h, y } = reach;
   const R = Math.ceil(S.base / 60) * 60;
-  const top = shelf("deck" + [S.body, c.key, R, S.wordKey].join("|"), () => {
-    const w = (r - l) * R * 0.8,
-      d = (f - b) * R * 0.8,
-      q = surface(w, d),
-      p = q.getContext("2d"),
-      m = p.createLinearGradient(0, 0, w, d);
-    m.addColorStop(0, light(base, 0.06));
-    m.addColorStop(0.5, base);
-    m.addColorStop(1, dark(base, 0.35));
-    p.fillStyle = m;
-    p.fillRect(0, 0, w, d);
-    const n = stream(77);
-    if (body.wood || body.brushed)
-      for (let i = 0; i < 160; i++) {
-        p.strokeStyle = fade(
-          i % 2 ? "#000000" : "#ffffff",
-          body.wood ? 0.07 : 0.05,
-        );
-        p.lineWidth = 1 + n() * (body.wood ? 4 : 1);
-        const Y = n() * d;
-        p.beginPath();
-        p.moveTo(0, Y);
-        p.bezierCurveTo(
-          w * 0.3,
-          Y + n() * 14 - 7,
-          w * 0.6,
-          Y + n() * 14 - 7,
-          w,
-          Y + n() * 8 - 4,
-        );
-        p.stroke();
-      }
-    page(p, w, d, Math.max(5, R * 0.03), light(base, 0.45), 0.34, S.words, 5);
-    return q;
-  });
-  const front = shelf("front" + [S.body, c.key, R, S.wordKey].join("|"), () => {
-    const w = (r - l) * R * 0.8,
-      d = h * R * 0.9,
-      q = surface(w, d),
-      p = q.getContext("2d"),
-      m = p.createLinearGradient(0, 0, 0, d);
-    m.addColorStop(0, light(base, 0.22));
-    m.addColorStop(0.1, light(base, 0.05));
-    m.addColorStop(1, dark(base, 0.45));
-    p.fillStyle = m;
-    p.fillRect(0, 0, w, d);
-    page(p, w, d, Math.max(5, R * 0.03), light(base, 0.4), 0.3, S.words, 9);
-    return q;
-  });
+  const top = shelf(
+    "deck" + [S.body, c.key, R, S.wordKey, S.soft].join("|"),
+    () => {
+      const w = (r - l) * R * 0.8,
+        d = (f - b) * R * 0.8,
+        q = surface(w, d),
+        p = q.getContext("2d"),
+        m = p.createLinearGradient(0, 0, w, d);
+      m.addColorStop(0, light(base, 0.06));
+      m.addColorStop(0.5, base);
+      m.addColorStop(1, dark(base, 0.35));
+      p.fillStyle = m;
+      p.fillRect(0, 0, w, d);
+      const n = stream(77);
+      if (body.wood || body.brushed)
+        for (let i = 0; i < 160; i++) {
+          p.strokeStyle = fade(
+            i % 2 ? "#000000" : "#ffffff",
+            body.wood ? 0.07 : 0.05,
+          );
+          p.lineWidth = 1 + n() * (body.wood ? 4 : 1);
+          const Y = n() * d;
+          p.beginPath();
+          p.moveTo(0, Y);
+          p.bezierCurveTo(
+            w * 0.3,
+            Y + n() * 14 - 7,
+            w * 0.6,
+            Y + n() * 14 - 7,
+            w,
+            Y + n() * 8 - 4,
+          );
+          p.stroke();
+        }
+      page(
+        p,
+        w,
+        d,
+        Math.max(5, R * 0.03),
+        light(base, 0.45),
+        S.soft ? 0.1 : 0.34,
+        S.words,
+        5,
+      );
+      return q;
+    },
+  );
+  const front = shelf(
+    "front" + [S.body, c.key, R, S.wordKey, S.soft].join("|"),
+    () => {
+      const w = (r - l) * R * 0.8,
+        d = h * R * 0.9,
+        q = surface(w, d),
+        p = q.getContext("2d"),
+        m = p.createLinearGradient(0, 0, 0, d);
+      m.addColorStop(0, light(base, 0.22));
+      m.addColorStop(0.1, light(base, 0.05));
+      m.addColorStop(1, dark(base, 0.45));
+      p.fillStyle = m;
+      p.fillRect(0, 0, w, d);
+      page(
+        p,
+        w,
+        d,
+        Math.max(5, R * 0.03),
+        light(base, 0.4),
+        S.soft ? 0.1 : 0.3,
+        S.words,
+        9,
+      );
+      return q;
+    },
+  );
   const at = (x, z) => place(v, x, z);
   // Soft shadow on the desk.
   const [mx, mz] = at((l + r) / 2, f - 0.1);

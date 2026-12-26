@@ -438,11 +438,14 @@ export function soft(color, tight = 0) {
     return c;
   });
 }
+// How light adds up. The second edition uses "screen", which never burns out.
+let adding = "lighter";
+export const addLight = (mode) => (adding = mode);
 export function glow(g, color, x, y, rx, ry, alpha, tight = 1) {
   if (alpha < 0.012 || rx < 0.4) return;
   const was = g.globalCompositeOperation,
     a = g.globalAlpha;
-  g.globalCompositeOperation = "lighter";
+  g.globalCompositeOperation = adding;
   g.globalAlpha = a * Math.min(1, alpha);
   g.drawImage(soft(color, tight), x - rx, y - ry, rx * 2, ry * 2);
   g.globalAlpha = a;

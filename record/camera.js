@@ -77,6 +77,17 @@ export const shots = {
     }),
   },
 };
+// Reads the song instead of the clock. live.js moves this one.
+shots.Story = {
+  v: 2,
+  note: "close on quiet lines, wide on the chorus",
+  at: ({ t }) => ({
+    near: 1.02 + 0.012 * Math.sin(t * 0.23),
+    yaw: 0.05 * Math.sin(t * 0.15),
+    x: 0.01 * Math.sin(t * 0.31),
+    y: 0.008 * Math.sin(t * 0.27 + 1),
+  }),
+};
 const mixed = [
   "Steady",
   "Orbit",

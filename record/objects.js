@@ -25,6 +25,7 @@ import {
   wrap,
 } from "./space.js";
 import { part, puff } from "./pieces.js";
+import { moreThings } from "./desk.js";
 
 const table = -0.225;
 const shade = (S, p, r, a = 0.6) => {
@@ -743,6 +744,7 @@ export function gift(S, q, s, h, tone, band) {
     });
 }
 
+Object.assign(things, moreThings);
 // Finds room for what was picked. Portrait has space in front, landscape beside.
 export function objects(S, push) {
   const { layout, v } = S,

@@ -16,6 +16,7 @@ import {
   stream,
   wrap,
 } from "./space.js";
+import { rooms } from "./rooms.js";
 
 export const wash = (g, x, y, w, h, stops, across) => {
   const m = across
@@ -1379,3 +1380,4 @@ export const backdrops = {
     desk: (g, c, a) => boards(g, "#0d0b15", a, 0.15),
   },
 };
+Object.assign(backdrops, rooms);

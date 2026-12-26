@@ -5,7 +5,7 @@
 import { kinds, lyricMood, odds } from "../genre.js";
 import { formsOf } from "../feelings.js";
 import { clamp, hash, textSeed } from "./space.js";
-import { list, sets } from "./sets/index.js";
+import { classic as list, sets } from "./sets/index.js";
 import { backdrops } from "./backdrops.js";
 import { arms, bodies, records } from "./vinyl.js";
 import { skies } from "./weathering.js";
@@ -331,7 +331,7 @@ function choose(want, state, song, colors) {
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const from = (group, k, extra = () => 0) =>
     best(
-      Object.keys(group),
+      Object.keys(group).filter((name) => !group[name].v),
       (name) => 0.8 * fit(group[name], mood) + extra(name),
       k,
     );

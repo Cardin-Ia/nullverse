@@ -7,13 +7,16 @@ import { sets } from "./sets/index.js";
 import { backdrops } from "./backdrops.js";
 import { arms, bodies, records } from "./vinyl.js";
 import { skies } from "./weathering.js";
-import { effects } from "./effects.js";
+import { allFx as effects } from "./fx.js";
 import { things } from "./objects.js";
 import { cameraNames } from "./camera.js";
 import { hours } from "./tones.js";
 import { codeStyles, lyricModes } from "./words.js";
 import { moods } from "./director.js";
 import { spins } from "./spins.js";
+import { feelings, moodNames } from "./read.js";
+import { strengths } from "./spell.js";
+import { library } from "./lexicon.js";
 
 export const themes = [
   "Set",
@@ -65,7 +68,69 @@ export const defaults = Object.freeze({
   type: true,
   colors: null,
   kept: null,
+  // ---- Second edition. Without v: 2 a project looks the way it always did.
+  v: 1,
+  mixed: true,
+  onWords: "Normal",
+  mood: null,
+  season: "Auto",
+  ear: null,
+  pins: {},
+  moments: [],
 });
+// What a new project starts with.
+export const fresh = Object.freeze({ ...defaults, v: 2 });
+export const seasons = ["Auto", "None", "Spring", "Summer", "Autumn", "Winter"];
+export const wordStrengths = Object.keys(strengths);
+export const momentKinds = ["object", "effect", "camera", "set", "tap"];
+export const mostMoments = 400;
+const groups = { set: sets, backdrop: backdrops, effects, objects: things };
+// Whether something only exists in the second edition.
+export const isFresh = (kind, name) =>
+  !!groups[kind]?.[name]?.v || (kind === "camera" && name === "Story");
+const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
+function cleanPins(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, 600))
+    if (
+      /^\d{1,4}\.\d{1,3}$/.test(k) &&
+      Array.isArray(v) &&
+      typeof v[0] === "string" &&
+      v[0].length < 80 &&
+      (v[1] === "None" || Object.hasOwn(library, v[1]))
+    )
+      out[k] = [v[0], v[1]];
+  return out;
+}
+const momentOk = {
+  object: (n) => Object.hasOwn(library, n),
+  effect: (n) => Object.hasOwn(effects, n),
+  camera: (n) => cameraNames.includes(n),
+  set: (n) => Object.hasOwn(sets, n),
+  tap: (n) => typeof n === "string" && n.length < 40,
+};
+// Things put on the timeline or played live: when, what, and where on the record.
+export function cleanMoments(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const m of raw.slice(0, mostMoments)) {
+    if (
+      !m ||
+      !num(m.t, 0, 7200) ||
+      !Object.hasOwn(momentOk, m.k) ||
+      !momentOk[m.k](m.n)
+    )
+      continue;
+    const q = { t: Math.round(m.t * 1000) / 1000, k: m.k, n: m.n };
+    if (num(m.r, 0, 1) && num(m.a, -10, 10))
+      ((q.r = Math.round(m.r * 1000) / 1000),
+        (q.a = Math.round(m.a * 1000) / 1000));
+    if (num(m.d, 0.2, 600)) q.d = Math.round(m.d * 100) / 100;
+    out.push(q);
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
 const color = /^#[0-9a-f]{6}$/i;
 export const cleanColors = (v) =>
   Array.isArray(v) && v.length === 4 && v.every((c) => color.test(c))
@@ -111,10 +176,36 @@ export function clean(raw) {
     const kept = cleanPicks(raw.kept);
     if (
       Object.keys(kept).length === choices.length &&
-      Object.hasOwn(moods, raw.kept.mood)
+      (Object.hasOwn(moods, raw.kept.mood) ||
+        Object.hasOwn(feelings, raw.kept.mood))
     )
       out.kept = { ...kept, mood: raw.kept.mood, sig: raw.kept.sig };
   }
+  // ---- Second edition
+  out.mixed = raw.mixed !== false;
+  if (Object.hasOwn(strengths, raw.onWords)) out.onWords = raw.onWords;
+  if (moodNames.includes(raw.mood)) out.mood = raw.mood;
+  if (seasons.includes(raw.season)) out.season = raw.season;
+  if (raw.ear && num(raw.ear.energy, -1, 1) && num(raw.ear.mood, -1, 1))
+    out.ear = {
+      bpm: num(raw.ear.bpm, 40, 240) ? raw.ear.bpm : 0,
+      energy: raw.ear.energy,
+      mood: raw.ear.mood,
+    };
+  out.pins = cleanPins(raw.pins);
+  out.moments = cleanMoments(raw.moments);
+  // Anything new brings the new look with it.
+  const f = out.fixed;
+  if (
+    raw.v === 2 ||
+    out.moments.length ||
+    Object.keys(out.pins).length ||
+    out.mood ||
+    isFresh("camera", f.camera) ||
+    ["set", "backdrop"].some((k) => isFresh(k, f[k])) ||
+    ["effects", "objects"].some((k) => f[k]?.some((n) => isFresh(k, n)))
+  )
+    out.v = 2;
   return out;
 }
 // Only what differs from a fresh start, to keep links short.
