@@ -659,7 +659,8 @@ function choose(want, state, song) {
     sure: order[0][1],
   };
   if (!canHave(pick.set, pick.weather))
-    pick.weather = canHave(pick.set, set.weather) ? set.weather : "None";
+    pick.weather =
+      set.weather && canHave(pick.set, set.weather) ? set.weather : "None";
   // ---- Part by part: the same world, in another state.
   const said = song.parts.map((p) => {
     const lines = state.cues
