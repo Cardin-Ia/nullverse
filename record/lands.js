@@ -86,6 +86,8 @@ const tracer = (R, way) => {
   const { points } = way;
   const spot = (i, off) => {
     const p = points[i];
+    if (p.nx !== undefined)
+      return [R + (p.x + p.nx * off) * R, R + (p.y + p.ny * off) * R];
     return [
       R + Math.cos(p.a) * (p.r + off) * R,
       R + Math.sin(p.a) * (p.r + off) * R,

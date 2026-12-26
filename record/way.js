@@ -70,6 +70,83 @@ export function spiral({
   };
   return { points: pts, width, length: total, at, nearest };
 }
+// A way through any points [x, y] on the record, with its corners rounded. It
+// answers the same questions as the spiral, and knows its own left and right.
+export function trail(points, { width = 0.12, soft = 3 } = {}) {
+  let line = points;
+  for (let n = 0; n < soft; n++) {
+    const out = [line[0]];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = [line[i], line[i + 1]];
+      out.push(
+        [mix(a[0], b[0], 0.25), mix(a[1], b[1], 0.25)],
+        [mix(a[0], b[0], 0.75), mix(a[1], b[1], 0.75)],
+      );
+    }
+    out.push(line.at(-1));
+    line = out;
+  }
+  const far = [0];
+  for (let i = 1; i < line.length; i++)
+    far.push(
+      far[i - 1] +
+        Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]),
+    );
+  const total = far.at(-1),
+    pts = [];
+  for (let i = 0, j = 0; i <= N; i++) {
+    const want = (i / N) * total;
+    while (j < line.length - 2 && far[j + 1] < want) j++;
+    const f = clamp((want - far[j]) / (far[j + 1] - far[j] || 1)),
+      x = mix(line[j][0], line[j + 1][0], f),
+      y = mix(line[j][1], line[j + 1][1], f);
+    pts.push({ x, y, r: Math.hypot(x, y), a: Math.atan2(y, x) });
+  }
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 2)],
+      b = pts[Math.min(N, i + 2)],
+      l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    p.nx = (b.y - a.y) / l;
+    p.ny = -(b.x - a.x) / l;
+  });
+  const at = (s) => {
+    const p = clamp(s) * N,
+      i = Math.min(N - 1, Math.floor(p)),
+      f = p - i,
+      a = pts[i],
+      b = pts[i + 1],
+      x = mix(a.x, b.x, f),
+      y = mix(a.y, b.y, f),
+      nx = mix(a.nx, b.nx, f),
+      ny = mix(a.ny, b.ny, f);
+    return {
+      r: Math.hypot(x, y),
+      a: Math.atan2(y, x),
+      dir: Math.atan2(nx, -ny),
+      x,
+      y,
+      nx,
+      ny,
+    };
+  };
+  const nearest = (r, a) => {
+    let best = 9,
+      s = 0;
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r;
+    for (let i = 0; i <= N; i += 2) {
+      const d = Math.hypot(pts[i].x - x, pts[i].y - y);
+      if (d < best - 0.012) ((best = d), (s = i / N));
+    }
+    return { d: best, s };
+  };
+  return { points: pts, width, length: total, at, nearest };
+}
+// A place beside the way, to its right for more than nothing.
+export const beside = (p, off) =>
+  p.nx === undefined
+    ? [Math.cos(p.a) * (p.r + off), Math.sin(p.a) * (p.r + off)]
+    : [p.x + p.nx * off, p.y + p.ny * off];
 // Spots beside the way. side: 1 outside, -1 inside. Nothing overlaps.
 export function planner(way, seed) {
   const r = stream(seed * 7919 + 13),

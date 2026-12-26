@@ -362,21 +362,30 @@ export function discPicture(S) {
 // The land of a set, and the way through it, from above.
 export function groundPicture(S) {
   const R = crisp(S.base);
-  return shelf("ground" + [S.set.name, S.c.key, R, S.wordKey].join("|"), () => {
-    const q = surface(2 * R, 2 * R),
-      g = q.getContext("2d");
-    S.set.ground(g, R, S.c, S.words, S.way);
-    return q;
-  });
+  const own = S.lay ? "|" + S.lay.name : "";
+  return shelf(
+    "ground" + [S.set.name, S.c.key, R, S.wordKey].join("|") + own,
+    () => {
+      const q = surface(2 * R, 2 * R),
+        g = q.getContext("2d");
+      if (S.lay?.paint) S.lay.paint(g, R, S.c);
+      else S.set.ground(g, R, S.c, S.words, S.way);
+      return q;
+    },
+  );
 }
 export function pathPicture(S) {
   const R = crisp(S.base);
-  return shelf("path" + [S.set.name, S.c.key, R, S.wordKey].join("|"), () => {
-    const q = surface(2 * R, 2 * R),
-      g = q.getContext("2d");
-    S.set.path(g, R, S.c, S.way, S.words);
-    return q;
-  });
+  const own = S.lay ? "|" + S.lay.name : "";
+  return shelf(
+    "path" + [S.set.name, S.c.key, R, S.wordKey].join("|") + own,
+    () => {
+      const q = surface(2 * R, 2 * R),
+        g = q.getContext("2d");
+      S.set.path(g, R, S.c, S.way, S.words);
+      return q;
+    },
+  );
 }
 const lay = (g, picture, r = 1) => g.drawImage(picture, -r, -r, 2 * r, 2 * r);
 
@@ -408,6 +417,12 @@ function pressing(disc, ground, way, cover) {
   pressed.length = Math.min(pressed.length, 3);
   return q;
 }
+// A plan with ground of its own hides the paper label. Only the grooves show.
+const landCover = (S) =>
+  S.lay?.paint ? 1 : (records[S.record].ground ?? 1) * (S.set.cover ?? 1);
+// The same picture for ground that is lifted out of the record.
+export const landPicture = (S) =>
+  pressing(discPicture(S), groundPicture(S), pathPicture(S), landCover(S));
 // Outline of the opening that eats across the record from the needle.
 function hole(g, u, seed) {
   const reach = 0.02 + u * 2.35;
@@ -454,7 +469,7 @@ export function platter(S) {
   g.fill();
   // The row of dots a light picks out as they pass.
   const dots = 132,
-    spin = v.turn * 1;
+    spin = v.wheel ?? v.turn;
   for (let i = 0; i < dots; i++) {
     const w = wrap((i / dots) * TAU + spin, TAU);
     if (w > Math.PI) continue;
@@ -487,15 +502,7 @@ export function platter(S) {
     disc = discPicture(S);
   if (S.live)
     flat(v, 0, v.turn, () =>
-      lay(
-        g,
-        pressing(
-          disc,
-          groundPicture(S),
-          pathPicture(S),
-          (style.ground ?? 1) * (S.set.cover ?? 1),
-        ),
-      ),
+      lay(g, pressing(disc, groundPicture(S), pathPicture(S), landCover(S))),
     );
   else flat(v, 0, v.turn, () => lay(g, disc));
   // The land comes in through a growing hole with a burning edge.
@@ -516,7 +523,7 @@ export function platter(S) {
         g.clip();
         g.rotate(v.turn - v.yaw);
       }
-      g.globalAlpha = (style.ground ?? 1) * (S.set.cover ?? 1);
+      g.globalAlpha = landCover(S);
       lay(g, ground);
       g.globalAlpha = 1;
       if (!whole) {
@@ -584,7 +591,13 @@ export function platter(S) {
   });
   flat(v, 0, v.yaw, () => {
     g.globalCompositeOperation = "color-dodge";
-    g.globalAlpha = clamp(shine * (S.live ? 0.66 : 0.55));
+    // By day, and under a grey sky, there is no lamp to catch.
+    g.globalAlpha = clamp(
+      shine *
+        (S.live
+          ? 0.66 * mix(0.3, 1, c.night) * (1 - 0.8 * (S.pick.grey ?? 0))
+          : 0.55),
+    );
     lay(g, sheen);
     if (S.live) return;
     g.globalCompositeOperation = "lighter";
@@ -635,8 +648,13 @@ export function road(S) {
       const j = Math.min(n, i),
         p = way.points[j],
         q = way.points[Math.min(n, j + 1)],
-        f = i === last ? end - last : 0,
-        r = mix(p.r, q.r, f) + sideways,
+        f = i === last ? end - last : 0;
+      if (p.nx !== undefined)
+        return g.lineTo(
+          mix(p.x, q.x, f) + p.nx * sideways,
+          mix(p.y, q.y, f) + p.ny * sideways,
+        );
+      const r = mix(p.r, q.r, f) + sideways,
         a = mix(p.a, q.a, f);
       g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
     };

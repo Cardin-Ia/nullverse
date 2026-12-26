@@ -22,6 +22,7 @@ import {
 import { dancer } from "./pieces.js";
 import { burst, fireworks } from "./weathering.js";
 import { reach } from "./vinyl.js";
+import { beside } from "./way.js";
 
 const big = (S) => clamp(0.25 + 0.55 * S.level + 0.5 * S.drop);
 export const effects = {
@@ -95,9 +96,9 @@ export const effects = {
             g.lineWidth = 0.014 * f + 0.002;
             g.beginPath();
             for (let j = i; j <= Math.min(end, i + 5); j++) {
-              const p = way.points[j],
-                r = p.r + off + 0.008 * Math.sin(j * 0.3);
-              g.lineTo(Math.cos(p.a) * r, Math.sin(p.a) * r);
+              g.lineTo(
+                ...beside(way.points[j], off + 0.008 * Math.sin(j * 0.3)),
+              );
             }
             g.stroke();
           }

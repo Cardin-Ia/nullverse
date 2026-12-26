@@ -22,6 +22,10 @@ import { puff } from "./pieces.js";
 import { flame } from "./effects.js";
 import { worlds } from "./worlds.js";
 
+import { layoutOf } from "./layouts.js";
+import { moved, riseAt, within } from "./terrain.js";
+import { shape, skinOf } from "./shapes.js";
+
 const dyes = {
   roof: ["#b8453a", "#4d6fa8", "#7a5ea8", "#c98a3c", "#4b8b80", "#8d4a5e"],
   grey: ["#6d7f8c", "#52626f", "#7e7f86", "#5b7480"],
@@ -61,125 +65,200 @@ export function parse(list) {
       };
     });
 }
-const layers = { tall: [0.3, 0.88], mid: [0.2, 0.92], small: [0.15, 0.95] };
 const made = new Map();
-export function worldOf(set, way, seed, old = []) {
+// How many of each kind, and how large. Few and large reads better on a phone
+// than many and small.
+const share = { tall: 1, mid: 0.9, small: 0.5 },
+  grow = { tall: 1.06, mid: 1.12, small: 1.65 };
+export const heightOf = (o) =>
+  (shape(o.name) ?? modelOf(o.name))?.tall * o.size || 0;
+export function worldOf(set, seed, old = []) {
   // Room for a model is measured, so a town laid out before they arrive is not kept.
   const key = set.name + "|" + seed + "|" + modelsReady();
   let w = made.get(key);
   if (w) return w;
-  const spec = worlds[set.name] ?? {},
+  const lay = layoutOf(set, seed),
+    { way } = lay,
+    spec = worlds[set.name] ?? {},
     r = stream((textSeed(set.name + "world") % 9973) + seed * 57),
-    list = [];
-  const at = (R, A) => [Math.cos(A) * R, Math.sin(A) * R];
+    list = [],
+    taken = [];
   const free = (x, y, size, slack = 1) => {
-    for (const o of list)
+    for (const o of taken)
       if (Math.hypot(o.px - x, o.py - y) < (o.size0 + size) * slack)
         return false;
+    return true;
+  };
+  const add = (o) => {
+    taken.push(o);
+    list.push(o);
+    return o;
+  };
+  const near = (x, y) => way.nearest(Math.hypot(x, y), Math.atan2(y, x));
+  const point = (s) => {
+    const p = way.at(s);
+    return p.x === undefined
+      ? [Math.cos(p.a) * p.r, Math.sin(p.a) * p.r]
+      : [p.x, p.y];
+  };
+  const chance = () => ({ rank: r(), r1: r(), r2: r(), r4: r() });
+  // The heroes choose first, and keep a little room around them.
+  lay.heroes.forEach((o, i) => {
+    const m = shape(o.name) ?? modelOf(o.name);
+    if (!m) return;
+    add({
+      ...o,
+      kind: "model",
+      layer: "tall",
+      hero: true,
+      flags: [],
+      r: Math.hypot(o.x, o.y),
+      a: Math.atan2(o.y, o.x),
+      px: o.x,
+      py: o.y,
+      s: 0,
+      h0: lay.high(o.x, o.y),
+      size0: o.size * Math.min(0.42, m.wide * 0.46),
+      scale: o.size,
+      tone: dyes[o.dye]?.[i % dyes[o.dye].length],
+      ...chance(),
+    });
+  });
+  if (lay.center)
+    taken.push({
+      px: lay.center.x,
+      py: lay.center.y,
+      size0: 0.15 * lay.center.s,
+    });
+  // Words need open ground.
+  for (const [x, y] of lay.turns ? [] : lay.plots)
+    taken.push({ px: x, py: y, size0: 0.13 });
+  // A place in the zone the layout keeps for this kind of thing.
+  const settleAt = (layer, size0, i, name, tries = 60) => {
+    const wants = lay.wants(name),
+      wet = wants && !!lay.sea,
+      zone = wet
+        ? lay.sea
+        : (lay[layer] ?? (layer === "crowd" ? lay.small : null) ?? null);
+    for (let n = 0; n < tries; n++) {
+      let x, y;
+      if (zone) [x, y] = zone(r, i + n);
+      else {
+        // The old round: beside the way, or anywhere.
+        const [inner, outer] = {
+          tall: [0.3, 0.88],
+          mid: [0.24, 0.92],
+          small: [0.2, 0.95],
+          crowd: [0.2, 0.9],
+        }[layer];
+        const R = Math.sqrt(mix(inner * inner, outer * outer, r())),
+          A = r() * TAU;
+        [x, y] = [Math.cos(A) * R, Math.sin(A) * R];
+      }
+      if (Math.hypot(x, y) > 0.975 - size0 * 0.9) continue;
+      if (lay.sea && lay.isWet(x, y) !== wet) continue;
+      const q = near(x, y),
+        gap = layer === "small" || layer === "crowd" ? 0.75 : 1;
+      if (q.d < way.width * 0.56 + size0 * gap) continue;
+      if (!free(x, y, size0, n > tries * 0.7 ? 0.74 : 0.92)) continue;
+      const [wx, wy] = point(q.s);
+      return {
+        px: x,
+        py: y,
+        r: Math.hypot(x, y),
+        a: Math.atan2(y, x),
+        s: q.s,
+        h0: lay.high(x, y),
+        // Fronts look toward the way, and never quite away from us.
+        look: lay.face
+          ? lay.face(x, y)
+          : lay.turns
+            ? Math.atan2(wy - y, wx - x)
+            : Math.atan2(Math.max(0.25, wy - y + 0.3), (wx - x) * 0.7),
+      };
+    }
+    return null;
+  };
+  const put = (item, layer, i) => {
+    const m = modelOf(item.name),
+      size = item.size * grow[layer],
+      foot = m ? Math.min(0.62, Math.max(0.24, (m.wide ?? 0.6) * 0.5)) : 0.4,
+      size0 = size * foot,
+      q = settleAt(layer, size0, i, item.name);
+    if (!q) return false;
+    const tones = dyes[item.dye];
+    add({
+      ...item,
+      ...q,
+      kind: "model",
+      layer,
+      size0,
+      look: q.look + (item.flags.includes("free") ? r() * TAU : 0),
+      scale: size * mix(0.88, 1.1, r()),
+      tone: tones ? tones[Math.floor(r() * tones.length)] : undefined,
+      ...chance(),
+    });
     return true;
   };
   // Worlds made from models alone need more of everything than those that also
   // have the pieces of the first edition.
   const more = old.length
     ? { tall: 1, mid: 1, small: 1 }
-    : { tall: 1.5, mid: 1.8, small: 2.4 };
-  const plenty = (x, layer) => ({
-    ...x,
-    n: Math.max(x.n, Math.round(x.n * more[layer])),
-  });
-  // Keep the middle for the centerpiece.
-  const core = spec.core ?? 0.19;
-  const put = (item, layer, j) => {
-    const [inner, outer] = layers[layer],
-      m = modelOf(item.name),
-      foot = m ? Math.min(0.62, Math.max(0.24, (m.wide ?? 0.6) * 0.5)) : 0.4,
-      size0 = item.size * foot;
-    for (let n = 0; n < 44; n++) {
-      // Things of one kind start in different quarters of the record.
-      const beside = layer !== "small" ? n % 3 < 2 : n % 2 === 0;
-      let R, A, s;
-      if (beside) {
-        s = clamp((j + r()) / item.n);
-        const p = way.at(s),
-          side = r() < (p.r > 0.62 ? 0.42 : 0.6) ? 1 : -1;
-        R =
-          p.r +
-          side *
-            (way.width / 2 +
-              size0 * 1.02 +
-              0.006 +
-              r() * (layer === "tall" ? 0.09 : 0.05));
-        A = p.a;
-      } else {
-        A = TAU * ((j + r()) / item.n) + r() * 0.4;
-        R = Math.sqrt(mix(inner * inner, outer * outer, r()));
-      }
-      if (R < Math.max(core + size0 * 0.8, 0.1) || R > 0.975 - size0) continue;
-      const near = way.nearest(R, A);
-      if (near.d < way.width * 0.5 + size0 * (layer === "small" ? 0.6 : 0.92))
-        continue;
-      const [x, y] = at(R, A);
-      if (!free(x, y, size0, n > 30 ? 0.72 : 0.9)) continue;
-      const w0 = way.at(near.s),
-        [wx, wy] = at(w0.r, w0.a),
-        tones = dyes[item.dye];
-      list.push({
-        ...item,
-        kind: "model",
-        layer,
-        r: R,
-        a: A,
-        px: x,
-        py: y,
-        s: near.s,
-        size0,
-        // Fronts look toward the way.
-        look:
-          Math.atan2(wy - y, wx - x) +
-          (item.flags.includes("free") ? r() * TAU : 0),
-        scale: item.size * mix(0.86, 1.12, r()),
-        tone: tones ? tones[Math.floor(r() * tones.length)] : undefined,
-        rank: r(),
-        r1: r(),
-        r2: r(),
-        r4: r(),
-      });
-      return true;
+    : { tall: 1.5, mid: 1.5, small: 1.7 };
+  let turn = 0;
+  const plenty = (layer) => {
+    for (const item of parse(spec[layer])) {
+      const n = Math.max(1, Math.round(item.n * more[layer] * share[layer]));
+      for (let j = 0; j < n; j++) put(item, layer, turn++);
     }
-    return false;
   };
-  for (const layer of ["tall", "mid"])
-    for (const item of parse(spec[layer]).map((x) => plenty(x, layer)))
-      for (let j = 0; j < item.n; j++) put(item, layer, j);
-  // What the set always had moves into the room that is left.
-  // Of the many it had of one kind, a fair share, spread along the way.
-  const count = {};
-  for (const o of old) count[o.kind] = (count[o.kind] ?? 0) + 1;
-  const seen = {};
-  for (const o of old) {
-    const [x, y] = at(o.r, o.a),
-      n = count[o.kind],
-      i = (seen[o.kind] = (seen[o.kind] ?? 0) + 1),
-      share = Math.min(1, 78 / n);
-    if (Math.floor(i * share) === Math.floor((i - 1) * share)) continue;
-    if (spec.drop?.includes(o.kind)) continue;
-    if (!free(x, y, o.size0 * 0.9, 0.85)) continue;
-    list.push({
-      ...o,
-      px: x,
-      py: y,
-      layer: o.tall ? "tall" : o.size0 > 0.024 ? "mid" : "small",
-      old: true,
-      rank: hash(o.r * 991 + o.a * 77),
-    });
+  plenty("tall");
+  // What the set always had moves into its zone: a few of each kind, larger.
+  const by = {};
+  for (const o of old) (by[o.kind] ??= []).push(o);
+  for (const [kind, all] of Object.entries(by)) {
+    if (spec.drop?.includes(kind)) continue;
+    const [n, big] = lay.keep?.[kind] ?? [0, 1];
+    for (let j = 0; j < Math.min(n, all.length); j++) {
+      const o = all[Math.floor(((j + 0.5) / n) * all.length)],
+        size0 = Math.max(0.02, o.size0 * big),
+        layer = o.tall ? "tall" : o.size0 > 0.024 ? "mid" : "small",
+        q = settleAt(layer, size0, turn++, kind);
+      if (!q) continue;
+      add({
+        ...o,
+        ...q,
+        // Pieces keep notes of their own under this name.
+        look: undefined,
+        size0,
+        big,
+        layer,
+        old: true,
+        // Old pieces face inward when their turn is nothing.
+        turn: q.look - Math.PI / 2 - (q.a + Math.PI / 2),
+        rank: r(),
+      });
+    }
   }
-  for (const item of parse(spec.small).map((x) => plenty(x, "small")))
-    for (let j = 0; j < item.n; j++) put(item, "small", j);
+  plenty("mid");
+  plenty("small");
   // Those who stay near one spot need that spot.
   const movers = [];
   parse(spec.movers).forEach((item, k) => {
-    for (let j = 0; j < item.n; j++) {
-      const m = { ...item, j, k, r1: r(), r2: r(), r3: r(), r4: r() };
+    // Three quarters of the people, a little larger.
+    const n = Math.max(1, Math.round(item.n * (item.n > 3 ? 0.75 : 1)));
+    for (let j = 0; j < n; j++) {
+      const m = {
+        ...item,
+        n,
+        size: item.size * (item.path === "way" ? 1.1 : 1.22),
+        j,
+        k,
+        r1: r(),
+        r2: r(),
+        r3: r(),
+        r4: r(),
+      };
       if (dyes[item.dye])
         m.tone = dyes[item.dye][Math.floor(m.r3 * dyes[item.dye].length)];
       if (
@@ -194,29 +273,34 @@ export function worldOf(set, way, seed, old = []) {
           "bob",
         ].includes(item.path)
       ) {
-        const before = list.length;
-        put({ ...item, name: item.name, flags: [] }, "small", j);
-        const got = list.length > before ? list.pop() : null;
-        if (!got) continue;
-        Object.assign(m, { r: got.r, a: got.a, s: got.s, look: got.look });
-        list.push({ ...got, kind: "none", size0: Math.max(got.size0, 0.02) });
+        const size0 = m.size * 0.36,
+          q = settleAt("crowd", size0, turn++, item.name, 90);
+        if (!q) continue;
+        Object.assign(m, { r: q.r, a: q.a, s: q.s, look: q.look, h0: q.h0 });
+        taken.push({ px: q.px, py: q.py, size0 });
       }
       movers.push(m);
     }
   });
-  const kinds = new Set([
-    ...list
-      .filter((o) => o.kind !== "none")
-      .map((o) => (o.old ? o.kind : o.name)),
-  ]);
-  w = { list: list.filter((o) => o.kind !== "none"), movers, spec, kinds };
+  // Room for what was sung before.
+  const keeps = [];
+  for (let i = 0; i < 24 && keeps.length < 9; i++) {
+    const q = settleAt("small", 0.05, turn++, "keep", 30);
+    if (!q) continue;
+    taken.push({ px: q.px, py: q.py, size0: 0.055 });
+    keeps.push(q);
+  }
+  const kinds = new Set(list.map((o) => (o.old ? o.kind : o.name)));
+  w = { list, movers, spec, kinds, lay, keeps };
   // The first two thirds and more stand from the start, a fair share of each layer.
   for (const layer of ["tall", "mid", "small"]) {
-    const mine = w.list
+    const mine = list
       .filter((o) => o.layer === layer)
-      .sort((a, b) => a.rank - b.rank);
+      .sort((a, b) => !!b.hero - !!a.hero || a.rank - b.rank);
     mine.forEach(
-      (o, i) => (o.first = i < mine.length * (layer === "tall" ? 0.84 : 0.76)),
+      (o, i) =>
+        (o.first =
+          !!o.hero || i < mine.length * (layer === "tall" ? 0.84 : 0.76)),
     );
   }
   if (made.size > 80) made.clear();
@@ -233,7 +317,11 @@ export function standing(S, o, p) {
   const { name, layer } = o;
   let up = 1,
     size = o.scale * p.rise;
-  if (layer !== "small" && size > 0.12) {
+  if (o.hero) {
+    // The landmarks keep their height wherever they stand.
+    const h = (modelOf(name)?.tall ?? 1) * size;
+    if (h > p.most) up = Math.max(0.55, p.most / h);
+  } else if (layer !== "small" && size > 0.12) {
     // Low in front, tall behind, so nothing hides the middle.
     const back = ease((0.42 - p.z) / 0.95),
       hard = size > 0.2 ? 0.26 : 0.55;
@@ -260,6 +348,8 @@ export function standing(S, o, p) {
     season && leafy
       ? dyes[season][Math.floor(o.r2 * dyes[season].length)]
       : o.tone;
+  // Whoever walks behind a landmark is seen through it.
+  const behind = p.behind ?? 0;
   const sway = /tree|oak|palm|fern|grass|flower|pine|bush/.test(name)
     ? 0.02 * S.sway * (0.5 + o.r1) + 0.07 * S.gust
     : 0;
@@ -272,7 +362,9 @@ export function standing(S, o, p) {
     size,
     up,
     dye,
+    skin: modelOf(name)?.made ? skinOf(S, name) : undefined,
     face: 0,
+    alpha: 1 - 0.72 * behind,
     lit: bright(S, o),
     steady: S.lampsOn * mix(0.42, 1, o.woke),
     lamp: 0.86 + 0.24 * S.kick * (o.r1 < 0.4 ? 1 : 0.3),
@@ -365,29 +457,32 @@ export function moving(S, push, o) {
     // Tapped, they jump.
     const poke = S.tapped(p.x, p.z, o.name, 0.3);
     if (poke) p = { ...p, y: (p.y ?? 0) + 0.09 * poke };
-    push(p.z, () => {
-      if (!p.y || p.y < 0.03) shadow(S, p, size * 0.34, size * 0.4, 0.55 * a);
-      const o2 = {
-          size,
-          dye: o.tone,
-          lit: S.lamps,
-          seed: o.j,
-          alpha: Math.min(1, a * 2),
-          ...x,
-        },
-        got = act
-          ? actor(
-              S,
-              o.name === "someone"
-                ? people[(o.j * 5 + o.k * 3 + (S.seed % 12)) % 12]
-                : o.name,
-              p,
-              { ...o2, act, u },
-            )
-          : model(S, o.name, p, o2);
-      if (got) S.touch?.(got, o.name, p, o);
-      x.after?.(got, p);
-    });
+    const h0 = x.h0 ?? o.h0 ?? S.lift(p);
+    push(p.z, () =>
+      within(S, h0 ? moved(S.v, 0, 0, h0) : S.v, () => {
+        if (!p.y || p.y < 0.03) shadow(S, p, size * 0.34, size * 0.4, 0.55 * a);
+        const o2 = {
+            size,
+            dye: o.tone,
+            lit: S.lamps,
+            seed: o.j,
+            alpha: Math.min(1, a * 2),
+            ...x,
+          },
+          got = act
+            ? actor(
+                S,
+                o.name === "someone"
+                  ? people[(o.j * 5 + o.k * 3 + (S.seed % 12)) % 12]
+                  : o.name,
+                p,
+                { ...o2, act, u },
+              )
+            : model(S, o.name, p, o2);
+        if (got) S.touch?.(got, o.name, p, o);
+        x.after?.(got, p, S.v);
+      }),
+    );
   };
   const walks = !!modelOf(o.name)?.acts || o.name === "someone";
   switch (o.path) {
@@ -416,8 +511,9 @@ export function moving(S, push, o) {
         p,
         {
           alpha: edge,
+          h0: riseAt(S.lay, u),
           high: 1 + 0.05 * hit,
-          after: (got) => {
+          after: (got, p, v) => {
             if (!got || walks || !o.flags.includes("lights")) return;
             const f = size * 0.55;
             glow(
@@ -457,7 +553,10 @@ export function moving(S, push, o) {
         q = high
           ? {
               x: Math.cos(A) * R,
-              z: Math.sin(A) * R * 0.8 - 0.1,
+              // Clouds keep to the far edge, so nothing disappears under them.
+              z: /^cloud/.test(o.name)
+                ? -0.84 + 0.14 * Math.sin(A)
+                : Math.sin(A) * R * 0.8 - 0.1,
               turn: A + (dir * Math.PI) / 2,
             }
           : { ...S.polar(R, A), turn: A + v.turn + (dir * Math.PI) / 2 };
@@ -465,13 +564,14 @@ export function moving(S, push, o) {
         ...q,
         y: high
           ? mix(0.3, 0.62, o.r3) +
+            (/^cloud/.test(o.name) ? 0.24 : 0) +
             0.03 * Math.sin(t * 1.4 + o.r1 * 9) +
             0.05 * hit
           : 0,
       };
       body(
         p,
-        { high: 1 + 0.08 * hit },
+        { high: 1 + 0.08 * hit, h0: high ? 0 : undefined },
         walks ? "walk" : null,
         clock * (high ? 1.6 : 1.2) + o.r1,
       );

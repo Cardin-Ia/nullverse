@@ -13,7 +13,7 @@ export const worlds = {
     small:
       "lamp*7:.14 hydrant*3:.032 cone*4:.026 dumpster*2:.05 bench*2:.055 hedge*3:.045",
     movers:
-      "taxi=way*3:.12/kick~lights sedan=way*3:.12/kick@car~lights van=way*1:.13/bass~lights someone=stroll*5:.085/snare cloud=fly*2:.22/bass police=way*1:.12/hat~lights",
+      "taxi=way*3:.12/kick~lights sedan=way*3:.12/kick@car~lights van=way*1:.13/bass~lights someone=stroll*5:.085/snare cloud=fly*1:.22/bass police=way*1:.12/hat~lights",
     drop: ["lamp", "tree"],
     walk: {
       name: "sport",
@@ -68,7 +68,7 @@ export const worlds = {
     small:
       "lamp-old*5:.12 bin*3:.034 crate*3:.034 hedge*4:.045 bench*2:.055 cactus-pot*2:.036",
     movers:
-      "someone=stroll*8:.09/snare taxi=way*3:.12/kick~lights tram=ring*1:.2/bass van=way*1:.12/bass~lights cat=stroll*2:.055/hat cloud=fly*2:.22/bass",
+      "someone=stroll*8:.09/snare taxi=way*3:.12/kick~lights tram=ring*1:.2/bass van=way*1:.12/bass~lights cat=stroll*2:.055/hat cloud=fly*1:.22/bass",
     walk: { name: "ella-e", size: 0.2 },
     desk: ["Ramen Bowl", "Lucky Cat", "Umbrella", "Camera", "Table Lamp"],
     never: "Leaves",
@@ -82,7 +82,7 @@ export const worlds = {
     small:
       "lamp-post*5:.13 logs*3:.05 barrel*3:.036 garden-bench*2:.055 sack*2:.034 stump*3:.035",
     movers:
-      "someone=stroll*6:.09/snare husky=stroll*2:.08/hat deer=stroll*2:.1/bass horse=stroll*1:.09/kick someone=cheer*3:.085/kick cloud=fly*3:.22/bass",
+      "someone=stroll*6:.09/snare husky=stroll*2:.08/hat deer=stroll*2:.1/bass horse=stroll*1:.09/kick someone=cheer*3:.085/kick cloud=fly*1:.22/bass",
     drop: ["house"],
     walk: { name: "horse", size: 0.2, with: ["cart", 0.16, 0.1, 0] },
     desk: [
@@ -103,7 +103,7 @@ export const worlds = {
     small:
       "barrel*4:.034 crate*3:.032 lily*3:.04 coconut*3:.024 flag*3:.06 canoe*2:.09",
     movers:
-      "fish=bob*6:.08/hat freighter=way*2:.14/bass rowboat=bob*3:.1/kick crab=stroll*3:.05/snare cloud=fly*3:.24/bass jelly=bob*3:.07/voice",
+      "fish=bob*6:.08/hat freighter=way*2:.14/bass rowboat=bob*3:.1/kick crab=stroll*3:.05/snare cloud=fly*1:.24/bass jelly=bob*3:.07/voice",
     walk: { name: "ship", size: 0.24, water: true, trail: "#c9f4ff" },
     desk: ["Message Bottle", "Ship Model", "Shells", "Lantern", "Compass"],
     never: "Leaves Petals Embers Confetti",
@@ -144,7 +144,7 @@ export const worlds = {
     small:
       "rock-a*6:.05 barrel*3:.034 cone*3:.026 crate*2:.03 road-post*3:.05 stone-a*3:.04",
     movers:
-      "truck=way*2:.13/bass~lights suv=way*2:.13/kick~lights@car someone=idle*2:.09/snare horse=stroll*2:.1/hat cloud-small=fly*3:.18/bass wolf=stroll*1:.085/snare",
+      "truck=way*2:.13/bass~lights suv=way*2:.13/kick~lights@car someone=idle*2:.09/snare horse=stroll*2:.1/hat cloud-small=fly*2:.18/bass wolf=stroll*1:.085/snare",
     walk: {
       name: "truck",
       size: 0.21,
@@ -164,7 +164,7 @@ export const worlds = {
     small:
       "flag*5:.07 bin*3:.032 barrier*4:.05 crate*4:.034 keg*2:.04 soda*3:.03",
     movers:
-      "someone=dance*16:.1/kick someone=cheer*6:.1/snare taxi=way*1:.12/bass~lights van=way*2:.13/kick~lights@car cloud=fly*2:.2/bass bat=fly*2:.045/hat",
+      "someone=dance*16:.1/kick someone=cheer*6:.1/snare taxi=way*1:.12/bass~lights van=way*2:.13/kick~lights@car cloud=fly*1:.2/bass bat=fly*2:.045/hat",
     walk: { name: "van", size: 0.22, lights: true, dye: "#ff7a4a" },
     desk: ["Speakers", "Soda Can", "Tickets", "Headphones", "Glow Drum"],
     never: "Snow Petals Leaves",
@@ -192,7 +192,7 @@ export const worlds = {
     small:
       "flower-p*6:.04 flower-r*5:.04 lily*3:.04 bush*4:.05@pink fern*3:.045 mushrooms*2:.03",
     movers:
-      "someone=stroll*5:.09/voice cat=stroll*2:.055/hat fish=bob*3:.055/bass bee=fly*3:.04/hat cloud=fly*3:.2/bass deer=stroll*2:.1/snare",
+      "someone=stroll*5:.09/voice cat=stroll*2:.055/hat fish=bob*3:.055/bass bee=fly*3:.04/hat cloud=fly*1:.2/bass deer=stroll*2:.1/snare",
     walk: { name: "ella-a", size: 0.19, pet: "shiba" },
     desk: ["Tea Set", "Flower Vase", "Letters", "Candle", "Polaroids"],
     never: "Snow Embers Storm Confetti",
@@ -206,7 +206,7 @@ export const worlds = {
     small:
       "cone_ice*3:.05 donut*2:.045 hotdog*2:.05 soda*3:.036 flag*5:.07 barrel*3:.034 pumpkin*2:.036",
     movers:
-      "someone=dance*7:.09/kick someone=stroll*7:.085/snare horse=ring*4:.1/bass duck=bob*3:.05/hat engine=way*1:.13/kick~lights cloud=fly*2:.2/bass",
+      "someone=dance*7:.09/kick someone=stroll*7:.085/snare horse=ring*4:.1/bass duck=bob*3:.05/hat engine=way*1:.13/kick~lights cloud=fly*1:.2/bass",
     walk: { name: "ella-b", size: 0.19 },
     desk: ["Popcorn", "Tickets", "Teddy Bear", "Ice Cream", "Fairy Lights"],
     never: "Snow Petals Embers",
@@ -220,7 +220,7 @@ export const worlds = {
     small:
       "pumpkin*7:.045 candles*3:.045 rubble*3:.05 stump*3:.04 mushrooms*3:.034 stone-a*4:.04",
     movers:
-      "bat=fly*6:.07/hat skeleton=stroll*4:.1/snare wolf=stroll*2:.1/bass skeleton=dance*2:.1/kick cat=stroll*2:.055/hat cloud=fly*3:.22/bass",
+      "bat=fly*6:.07/hat someone=stroll*3:.1/snare wolf=stroll*2:.1/bass someone=dance*2:.1/kick cat=stroll*2:.055/hat cloud=fly*1:.22/bass",
     walk: { name: "max-e", size: 0.19, with: ["candles", 0.06, 0.05, 0.03] },
     desk: ["Jack-o'-Lantern", "Candle Trio", "Old Books", "Skull", "Hourglass"],
     never: "Petals Confetti Snow",
@@ -234,7 +234,7 @@ export const worlds = {
     small:
       "coconut*4:.028 melon*3:.04 cone_ice*2:.05 duck*2:.04 sandbox*1:.07 cocktail*3:.045 rock-a*3:.045",
     movers:
-      "someone=dance*4:.09/kick someone=stroll*5:.09/snare crab=stroll*4:.05/hat fish=bob*4:.06/bass rowboat=bob*2:.11/bass cloud-small=fly*3:.18/bass shiba=stroll*1:.065/hat",
+      "someone=dance*4:.09/kick someone=stroll*5:.09/snare crab=stroll*4:.05/hat fish=bob*4:.06/bass rowboat=bob*2:.11/bass cloud-small=fly*2:.18/bass shiba=stroll*1:.065/hat",
     walk: { name: "van", size: 0.21, dye: "#4fc3d9", lights: true },
     desk: ["Sunglasses", "Cocktail", "Shells", "Ice Cream", "Radio"],
     never: "Rain Storm Snow Fog Leaves Embers",
@@ -276,7 +276,7 @@ export const worlds = {
     small:
       "crate*5:.04 teddy*3:.055 candles*3:.045 cake*2:.045 bush*3:.05 garden-bench*2:.055",
     movers:
-      "someone=stroll*6:.09/snare deer=stroll*3:.11/bass someone=cheer*4:.085/kick engine=ring*1:.17/kick~lights husky=stroll*2:.07/hat cloud=fly*2:.2/bass",
+      "someone=stroll*6:.09/snare deer=stroll*3:.11/bass someone=cheer*4:.085/kick engine=ring*1:.17/kick~lights husky=stroll*2:.07/hat cloud=fly*1:.2/bass",
     walk: { name: "engine", size: 0.2, lights: true, trail: "#fff3d0" },
     desk: [
       "Gift Boxes",
@@ -311,7 +311,7 @@ export const worlds = {
     small:
       "lamp-post*6:.13 picket*4:.075 garden-bench*3:.065 grass*7:.05@sea stone-a*4:.05 barrel*2:.034 sack*2:.034 anchor*1:.06 mailbox*1:.05",
     movers:
-      "someone=stroll*5:.095/voice freighter=ring*1:.13/bass sedan=way*1:.115/kick@grey~lights crab=stroll*2:.045/hat rowboat=bob*3:.1/bass cloud=fly*5:.27/bass husky=stroll*1:.075/snare",
+      "someone=stroll*5:.095/voice freighter=ring*1:.13/bass sedan=way*1:.115/kick@grey~lights crab=stroll*2:.045/hat rowboat=bob*3:.1/bass cloud=fly*2:.27/bass husky=stroll*1:.075/snare",
     walk: { name: "ella-c", size: 0.2 },
     desk: [
       "Knit Sweater",
@@ -332,7 +332,7 @@ export const worlds = {
     small:
       "pumpkin*6:.042 haybale*3:.055 lamp-old*5:.12 garden-bench*3:.06 mailbox*2:.05 picket*3:.07 mushrooms*3:.032",
     movers:
-      "someone=stroll*6:.09/snare fox=stroll*2:.08/hat sedan=way*2:.12/kick@car~lights shiba=stroll*2:.065/hat cloud=fly*3:.2/bass tractor=way*1:.12/bass",
+      "someone=stroll*6:.09/snare fox=stroll*2:.08/hat sedan=way*2:.12/kick@car~lights shiba=stroll*2:.065/hat cloud=fly*1:.2/bass tractor=way*1:.12/bass",
     walk: { name: "ella-f", size: 0.19, pet: "shiba" },
     desk: ["Pumpkin", "Knit Sweater", "Old Books", "Coffee Mug", "Candle"],
     never: "Petals Snow Confetti Fireworks",
@@ -346,7 +346,7 @@ export const worlds = {
     small:
       "cocktail*4:.045 planter*4:.055 cushion*3:.045 stool*4:.045 soda*3:.034 hedge*4:.05 keg*1:.045",
     movers:
-      "someone=dance*10:.1/kick someone=stroll*4:.09/snare taxi=way*2:.115/kick~lights cloud=fly*2:.2/bass bat=fly*2:.04/hat someone=sit*3:.09/voice",
+      "someone=dance*10:.1/kick someone=stroll*4:.09/snare taxi=way*2:.115/kick~lights cloud=fly*1:.2/bass bat=fly*2:.04/hat someone=sit*3:.09/voice",
     walk: { name: "max-a", size: 0.2 },
     desk: ["Cocktail", "Fairy Lights", "Speakers", "Sunglasses", "Phone"],
     never: "Snow Leaves Petals Embers",
@@ -356,7 +356,7 @@ export const worlds = {
   },
   "Underwater City": {
     tall: "column*4:.27 broken-column*3:.22 castle*1:.36@sea obelisk*2:.24",
-    mid: "arch*2:.18 ruin*2:.15 rock-tall*3:.17@sea stone-head*2:.15 ship*1:.24 chest*3:.08",
+    mid: "arch*2:.18 ruin*2:.15 rock-tall*3:.17@sea column*2:.17 ship*1:.24 chest*3:.08",
     small:
       "fern*8:.07@sea crystal*4:.055 gem*4:.036 barrel*2:.032 coins*2:.045 stone-a*4:.045 anchor*2:.07",
     movers:
@@ -375,7 +375,7 @@ export const worlds = {
     small:
       "speaker*4:.05 soda*3:.036 burger*2:.045 hotdog*3:.05 cone*4:.026 lamp*5:.13 bin*2:.032 fries*2:.04",
     movers:
-      "someone=sit*4:.09/voice someone=stroll*5:.09/snare hatch=way*2:.12/kick@car~lights bat=fly*2:.045/hat cloud=fly*3:.2/bass someone=wave*2:.09/kick",
+      "someone=sit*4:.09/voice someone=stroll*5:.09/snare hatch=way*2:.12/kick@car~lights bat=fly*2:.045/hat cloud=fly*1:.2/bass someone=wave*2:.09/kick",
     walk: { name: "sedan", size: 0.21, lights: true, dye: "#4fb3bf" },
     desk: ["Popcorn", "Soda Can", "Tickets", "Radio", "Polaroids"],
     never: "Snow Petals Embers Storm",
@@ -389,7 +389,7 @@ export const worlds = {
     small:
       "cone*7:.03 bench*4:.06 bin*3:.034 hydrant*2:.034 soda*4:.034 pizza*2:.045 crate*3:.034",
     movers:
-      "someone=dance*5:.095/kick max-a=ring*3:.1/snare someone=stroll*5:.09/hat shiba=stroll*2:.065/hat van=way*1:.125/bass@car~lights cloud-small=fly*3:.17/bass",
+      "someone=dance*5:.095/kick max-a=ring*3:.1/snare someone=stroll*5:.09/hat shiba=stroll*2:.065/hat van=way*1:.125/bass@car~lights cloud-small=fly*2:.17/bass",
     walk: { name: "max-f", size: 0.2 },
     desk: ["Sneakers", "Boombox", "Soda Can", "Spray Paint", "Headphones"],
     never: "Snow Petals Fireflies",
@@ -403,7 +403,7 @@ export const worlds = {
     small:
       "logs*4:.06 stump*5:.045 lamp-post*3:.12 barrel*3:.034 stone-a*4:.05 fern*4:.05 road-post*2:.05",
     movers:
-      "wolf=stroll*3:.1/bass deer=stroll*2:.11/snare cloud=fly*6:.28/bass truck=way*1:.125/kick~lights bat=fly*3:.05/hat someone=idle*2:.09/voice",
+      "wolf=stroll*3:.1/bass deer=stroll*2:.11/snare cloud=fly*2:.28/bass truck=way*1:.125/kick~lights bat=fly*3:.05/hat someone=idle*2:.09/voice",
     walk: { name: "max-c", size: 0.2, with: ["torch", 0.07, 0.05, 0.05] },
     desk: ["Lantern", "Hiking Boots", "Whiskey", "Candle Trio", "Knit Sweater"],
     never: "Petals Confetti Fireworks Fireflies",
@@ -441,11 +441,11 @@ export const worlds = {
   },
   "Cathedral of Light": {
     tall: "church*2:.34 column*5:.27 arch*3:.23 obelisk*2:.24",
-    mid: "pillar*4:.18 candles*4:.08 banner*4:.13 stone-head*1:.13 broken-column*2:.13 bench*4:.075",
+    mid: "pillar*4:.18 candles*4:.08 banner*4:.13 column*1:.2 broken-column*2:.13 bench*4:.075",
     small:
       "candles*6:.045 torch*4:.08 flower-r*4:.04 book-pile*2:.04 chest*1:.05 flower-p*3:.04 rubble*2:.04",
     movers:
-      "someone=idle*6:.095/voice cloud=fly*4:.2/bass bee=fly*2:.035/hat someone=cheer*4:.095/kick deer=stroll*1:.1/snare horse=stroll*1:.1/bass",
+      "someone=idle*6:.095/voice cloud=fly*2:.2/bass bee=fly*2:.035/hat someone=cheer*4:.095/kick deer=stroll*1:.1/snare horse=stroll*1:.1/bass",
     walk: { name: "ella-e", size: 0.2, dry: true },
     desk: [
       "Candle Trio",
@@ -465,7 +465,7 @@ export const worlds = {
     small:
       "campfire*4:.06 barrel*6:.04 rubble*5:.05 crate*3:.034 cone*2:.026 stone-a*4:.045 torch*3:.08",
     movers:
-      "skeleton=stroll*3:.095/snare robot=stroll*2:.11/kick truck=way*2:.13/bass~lights@ember wolf=stroll*2:.09/hat bat=fly*4:.055/hat meteor=fly*3:.06/bass",
+      "someone=stroll*3:.095/snare robot=stroll*2:.11/kick truck=way*2:.13/bass~lights@ember wolf=stroll*2:.09/hat bat=fly*4:.055/hat meteor=fly*3:.06/bass",
     walk: {
       name: "truck",
       size: 0.22,
@@ -485,7 +485,7 @@ export const worlds = {
     small:
       "cloud-small*8:.075 flower-p*4:.042 gem*4:.036 flag*4:.07 flower-y*4:.04 lamp-post*3:.12",
     movers:
-      "dragon=fly*1:.18/bass cloud=fly*5:.2/bass horse=stroll*2:.1/snare bee=fly*3:.045/hat someone=stroll*4:.09/voice ship=fly*1:.2/kick",
+      "dragon=fly*1:.18/bass cloud=fly*2:.2/bass horse=stroll*2:.1/snare bee=fly*3:.045/hat someone=stroll*4:.09/voice ship=fly*1:.2/kick",
     walk: { name: "ella-a", size: 0.19, float: true, dry: true },
     desk: [
       "Dream Journal",
@@ -533,7 +533,7 @@ export const worlds = {
     small:
       "crate*5:.045 box*4:.055 soda*5:.034 pizza*3:.05 lamp-old*3:.12 cushion*3:.045 radio*1:.055 candles*2:.045",
     movers:
-      "someone=dance*12:.105/snare someone=cheer*5:.1/kick skeleton=dance*1:.1/bass cat=stroll*1:.05/hat radio=spot*2:.05/bass bat=fly*2:.045/hat",
+      "someone=dance*12:.105/snare someone=cheer*5:.1/kick someone=dance*1:.1/bass cat=stroll*1:.05/hat radio=spot*2:.05/bass bat=fly*2:.045/hat",
     walk: { name: "max-e", size: 0.21, dry: true },
     desk: ["Black Rose", "Sneakers", "Guitar Pick", "Phone", "Skull"],
     never: "Petals Snow Leaves Fireflies Rain Storm Fog Confetti",
@@ -547,7 +547,7 @@ export const worlds = {
     small:
       "planter*4:.055 crate*3:.036 signal*3:.12 soda*2:.034 cactus-pot*3:.04 lamp*3:.13 book-pile*2:.04",
     movers:
-      "someone=idle*3:.095/voice tram=ring*1:.2/bass cat=stroll*2:.06/hat cloud=fly*5:.26/bass someone=sit*2:.095/kick someone=stroll*3:.09/snare",
+      "someone=idle*3:.095/voice tram=ring*1:.2/bass cat=stroll*2:.06/hat cloud=fly*2:.26/bass someone=sit*2:.095/kick someone=stroll*3:.09/snare",
     walk: { name: "ella-d", size: 0.2 },
     desk: ["Letters", "Camera", "Soda Can", "Headphones", "Manga Stack"],
     never: "Snow Embers Fog",

@@ -78,6 +78,31 @@ function dyes(colors, list) {
   for (const i of list) out[i] = lum(i) / mean;
   return out;
 }
+// A model made here instead of read from the file. It joins the same book.
+export function addModel(name, o) {
+  const m = {
+    ...o,
+    name,
+    v: o.pose.length / 3,
+    f: o.paint.length,
+    poses: [o.pose],
+    both: 1,
+    colors: Float32Array.from(
+      o.colors.flatMap((c) =>
+        [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255),
+      ),
+    ),
+    glass: Uint8Array.from(o.glass),
+    panes: [...new Set(o.paint)].some((i) => o.glass[i]),
+    floors: 0,
+    dyed: null,
+    reach: Math.hypot(Math.max(-o.lo[0], o.hi[0]), Math.max(-o.lo[2], o.hi[2])),
+    tall: o.hi[1],
+    wide: Math.max(o.hi[0] - o.lo[0], o.hi[2] - o.lo[2]),
+  };
+  book.set(name, m);
+  return m;
+}
 export const modelNames = () => [...book.keys()];
 export const modelOf = (name) => book.get(name);
 export const modelsReady = () => landed;
@@ -99,7 +124,7 @@ let room = 0,
   depth,
   ink,
   lamp;
-const seen = new Float32Array(3 * 6000);
+const seen = new Float32Array(3 * 9000);
 const pack = (r, g, b) =>
   0xff000000 |
   (Math.max(0, Math.min(255, b * 255 + 0.5)) << 16) |
@@ -120,6 +145,7 @@ export function raster(m, o) {
     seed = 0,
     dye,
     up: lift = 1,
+    colors = m.colors,
   } = o;
   const fine = px > 420 ? 1 : 2,
     scale = px * fine,
@@ -211,9 +237,9 @@ export function raster(m, o) {
       mid = (pts[i + 1] + pts[j + 1] + pts[k + 1]) / 3 / (m.tall || 1),
       // Feet of things sit in their own shade.
       foot = 0.72 + 0.28 * Math.min(1, mid * 3.2);
-    let r = m.colors[c * 3],
-      g = m.colors[c * 3 + 1],
-      u = m.colors[c * 3 + 2];
+    let r = colors[c * 3],
+      g = colors[c * 3 + 1],
+      u = colors[c * 3 + 2];
     const shade = dye && m.dyed ? m.dyed[c] : -1;
     if (shade >= 0) {
       r = dye[0] * shade;

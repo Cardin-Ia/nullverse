@@ -1,11 +1,24 @@
 // The one we follow. Twice the size of anyone else, in a pool of light, and
 // awake to the song: waits, walks, runs, stops to look up, waves at the end.
-import { TAU, clamp, ease, glow, hash, mix, pool, wrap } from "./space.js";
+import { TAU, clamp, ease, glow, mix, pool } from "./space.js";
 import { modelOf } from "./mesh.js";
 import { actor, model, shadow } from "./cast.js";
 import { beams } from "./pieces.js";
-import { drawPicture } from "./pictures.js";
+import { skinOf } from "./shapes.js";
+import { riseAt } from "./terrain.js";
 
+// Light from everywhere, for the edge around them.
+const bright = {
+  id: "edge",
+  sun: [0, 1, 0],
+  key: [0.2, 0.2, 0.2],
+  fill: [2, 2, 2],
+  low: [1, 1, 1],
+  lamp: [1, 1, 1],
+  rim: 0,
+  snow: 0,
+  lit: 0,
+};
 export function mood(S) {
   const { t, song } = S,
     { part } = S;
@@ -23,13 +36,13 @@ export function traveller(S, push, at) {
     how = S.traveller,
     now = mood(S);
   S.doing = now;
-  const size = 1.42 * (how.size ?? 0.2),
+  const size = 1.62 * (how.size ?? 0.2),
     m = modelOf(how.name);
   if (!m) return;
   const go = S.go * (now === "look" ? 0.25 : 1),
     alive = !!m.acts;
   // Distance walked, so feet keep pace with the ground.
-  const feet = (S.s * S.way.length) / (size * 0.62);
+  const feet = (S.s * S.way.length * (S.lay.turns ? 1 : 2.4)) / (size * 0.62);
   const leap =
       S.wow("rise") * 0.2 +
       S.act("fly") * 0.1 +
@@ -110,9 +123,23 @@ export function traveller(S, push, at) {
           (S.part.type === "drop" ? 0.03 * Math.sin(S.beat * Math.PI) : 0),
       high: 1 + 0.04 * S.kick * S.level,
     };
-    // A bright edge: the same picture, a little larger, in light.
+    // A bright edge all round: the same picture, a little larger, in light.
     const q = { ...p, y: p.y + hop },
-      hit = alive ? actor(S, how.name, q, o) : model(S, how.name, q, o);
+      edge = {
+        ...o,
+        size: size * 1.06,
+        dye: undefined,
+        lit: 0,
+        tint: [1, 0.96, 0.88, 0.92],
+        alpha: 0.85,
+      };
+    const look = S.look;
+    S.look = bright;
+    alive
+      ? actor(S, how.name, { ...q, y: q.y - size * 0.022 }, edge)
+      : model(S, how.name, { ...q, y: q.y - size * 0.012 }, edge);
+    S.look = look;
+    const hit = alive ? actor(S, how.name, q, o) : model(S, how.name, q, o);
     if (!hit) return;
     S.heroHit = hit;
     // And a small mark floats over them, gone when we stand close.
@@ -131,27 +158,25 @@ export function traveller(S, push, at) {
     S.touch?.(hit, "traveller", q, how);
     const wet = S.wet > 0.25 || S.wow("rain") > 0.3;
     if (alive && !how.dry && wet)
-      drawPicture(
+      model(
         S,
-        "☂️",
-        hit.X + hit.px * 0.06,
-        hit.top + hit.px * 0.12,
-        hit.px * 0.78,
-        { tilt: 0.12 * S.sway * 0.3 },
+        "umbrella",
+        {
+          x: q.x + size * 0.12,
+          z: q.z + 0.01,
+          y: q.y + size * 0.5,
+          turn: 0.4 * S.sway,
+        },
+        {
+          size: size * 0.95,
+          skin: skinOf(S, "umbrella"),
+          lean: 0.04 * S.sway + 0.1 * S.gust,
+        },
       );
     if (how.with) {
       const [name, s, dx, dy] = how.with;
       model(S, name, { ...q, x: q.x + dx, y: q.y + dy }, { size: s });
     }
-    if (now === "look")
-      drawPicture(
-        S,
-        S.part.type === "breakdown" ? "✨" : "💭",
-        hit.X + hit.px * 0.4,
-        hit.top - hit.px * 0.12,
-        hit.px * 0.3,
-        { alpha: 0.9 },
-      );
     if (how.lights) {
       const f = size * 0.46;
       glow(
@@ -175,12 +200,13 @@ export function traveller(S, push, at) {
     }
     if (how.trail && S.go > 0.1)
       for (let j = 1; j < 9; j++) {
-        const q2 = S.spot(Math.max(0, S.s - j * 0.006));
+        const s2 = Math.max(0, S.s - j * 0.006),
+          q2 = { ...S.spot(s2), s: s2 };
         glow(
           g,
           how.trail,
           v.X(q2.x),
-          v.Y(y + 0.03, q2.z),
+          v.Y(y + 0.03 + riseAt(S.lay, q2.s) - S.heroHigh, q2.z),
           hit.px * 0.18 * (1 - j / 10),
           hit.px * 0.14 * (1 - j / 10),
           0.6 * (1 - j / 9) * S.go,
@@ -204,5 +230,4 @@ export function traveller(S, push, at) {
       });
     });
   }
-  void [wrap, hash];
 }

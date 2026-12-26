@@ -25,8 +25,9 @@ import {
   tube,
   wrap,
 } from "./space.js";
-import { model, puffs } from "./cast.js";
-import { drawPicture } from "./pictures.js";
+import { actor, model, people, puffs, shadow } from "./cast.js";
+import { skinOf } from "./shapes.js";
+import { beside } from "./way.js";
 import { flame } from "./effects.js";
 import { burst } from "./weathering.js";
 import { moon as drawMoon, sun as drawSun } from "./sky.js";
@@ -103,64 +104,98 @@ function riseOf(S, a, n, speed, draw, seed = 0) {
     draw(v.X(x), v.Y(1.15 * u, z), j, u, a * Math.sin(Math.PI * u), z);
   }
 }
-// A hand of light: a palm and five fingers, thumb first, drawn once per bend.
-const handOf = (color, bend) =>
-  keep("hand" + color + bend, () => {
-    const n = 420,
-      q = surface(n, n),
-      g = q.getContext("2d"),
-      reach = [
-        [-0.2, 0.16, -0.5, -0.06, -0.6, -0.3, 0.15],
-        [-0.2, -0.2, -0.27, -0.56, -0.31, -0.86, 0.135],
-        [-0.06, -0.26, -0.08, -0.66, -0.08, -1.0, 0.14],
-        [0.09, -0.24, 0.13, -0.6, 0.15, -0.9, 0.135],
-        [0.23, -0.14, 0.31, -0.42, 0.37, -0.66, 0.12],
-      ];
-    g.translate(n / 2, n * 0.55);
-    g.scale(n * 0.44, n * 0.44);
-    g.lineCap = g.lineJoin = "round";
-    const shape = (w) => {
-      g.beginPath();
-      g.roundRect(-0.29 - w / 2, -0.32 - w / 2, 0.58 + w, 0.66 + w, 0.2);
-      g.roundRect(-0.18 - w / 2, 0.1, 0.36 + w, 0.86, 0.12);
-      g.fill();
-      reach.forEach(([x0, y0, x1, y1, x2, y2, d], i) => {
-        const f = bend * (0.6 + 0.1 * i);
-        g.lineWidth = d + w;
-        g.beginPath();
-        g.moveTo(x0, y0);
-        g.quadraticCurveTo(x1, y1, mix(x2, x1 * 0.8, f), mix(y2, y1 * 0.92, f));
-        g.stroke();
-      });
-    };
-    const m = g.createLinearGradient(0, -0.9, 0, 0.95);
-    m.addColorStop(0, "#ffffff");
-    m.addColorStop(0.55, light(color, 0.55));
-    m.addColorStop(0.8, color);
-    m.addColorStop(1, fade(color, 0));
-    g.fillStyle = g.strokeStyle = fade(color, 0.28);
-    shape(0.07);
-    g.globalCompositeOperation = "destination-out";
-    g.fillStyle = g.strokeStyle = "#000000";
-    shape(0);
-    g.globalCompositeOperation = "source-over";
-    g.fillStyle = g.strokeStyle = m;
-    shape(0);
-    // Lines of the palm.
-    g.strokeStyle = fade(dark(color, 0.35), 0.4);
-    g.lineWidth = 0.022;
-    for (const [x0, y0, x1, y1, x2, y2] of [
-      [-0.24, -0.04, 0, -0.1, 0.26, -0.14],
-      [-0.25, 0.04, 0, 0, 0.2, 0.12],
-      [-0.16, 0.0, -0.06, 0.16, -0.1, 0.32],
-    ]) {
-      g.beginPath();
-      g.moveTo(x0, y0);
-      g.quadraticCurveTo(x1, y1, x2, y2);
-      g.stroke();
-    }
-    return q;
-  });
+// Small drawn things in the tones of the set: a leaf, a note, a banknote, a coin,
+// a pair of wings. All of them are cut from flat paper, like the town.
+const leafAt = (S, x, y, s, turn, wide, color) => {
+  const { g } = S;
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.scale(wide, 1);
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(0, -s * 0.5);
+  g.quadraticCurveTo(s * 0.42, -s * 0.08, 0, s * 0.42);
+  g.quadraticCurveTo(-s * 0.42, -s * 0.08, 0, -s * 0.5);
+  g.fill();
+  g.fillStyle = "#00000030";
+  g.beginPath();
+  g.moveTo(0, -s * 0.5);
+  g.quadraticCurveTo(s * 0.42, -s * 0.08, 0, s * 0.42);
+  g.fill();
+  g.restore();
+};
+const noteAt = (S, x, y, s, two, color) => {
+  const { g } = S;
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = g.strokeStyle = color;
+  g.lineWidth = s * 0.09;
+  const head = (a, b) => {
+    g.beginPath();
+    g.ellipse(a * s, b * s, s * 0.17, s * 0.12, -0.35, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.moveTo((a + 0.14) * s, b * s);
+    g.lineTo((a + 0.14) * s, (b - 0.62) * s);
+    g.stroke();
+  };
+  if (two) {
+    head(-0.28, 0.34);
+    head(0.18, 0.26);
+    g.lineWidth = s * 0.16;
+    g.beginPath();
+    g.moveTo(-0.18 * s, -0.22 * s);
+    g.lineTo(0.36 * s, -0.31 * s);
+    g.stroke();
+  } else {
+    head(-0.06, 0.32);
+    g.beginPath();
+    g.moveTo(0.08 * s, -0.28 * s);
+    g.quadraticCurveTo(0.36 * s, -0.16 * s, 0.26 * s, 0.08 * s);
+    g.stroke();
+  }
+  g.restore();
+};
+const billAt = (S, x, y, s, turn, high, color) => {
+  const { g } = S;
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.scale(1, high);
+  g.fillStyle = color;
+  g.fillRect(-s * 0.5, -s * 0.24, s, s * 0.48);
+  g.fillStyle = dark(color, 0.28);
+  g.fillRect(-s * 0.43, -s * 0.18, s * 0.86, s * 0.36);
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(0, 0, s * 0.13, s * 0.13, 0, 0, TAU);
+  g.fill();
+  g.restore();
+};
+const wingsAt = (S, x, y, s, turn, open, color) => {
+  const { g } = S;
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  for (const m of [-1, 1]) {
+    g.save();
+    g.scale(m * open, 1);
+    g.fillStyle = m < 0 ? color : dark(color, 0.2);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(s * 0.5, -s * 0.46);
+    g.lineTo(s * 0.54, -s * 0.04);
+    g.lineTo(s * 0.12, s * 0.06);
+    g.lineTo(s * 0.36, s * 0.38);
+    g.lineTo(s * 0.06, s * 0.3);
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = dark(color, 0.7);
+  g.fillRect(-s * 0.03, -s * 0.22, s * 0.06, s * 0.5);
+  g.restore();
+};
 // Lightning from one point to another.
 export function bolt(g, x0, y0, x1, y1, seed, wide, color, forks = 2) {
   const N = 11,
@@ -312,135 +347,88 @@ const shards = (seed) =>
 export const shows = {
   // ---- Worn and touched
   knit: {
-    among(S, push, a, o) {
-      // A sweater knits itself around the middle, row by row.
+    base(S, a, o) {
+      // The rim of the land is knitted, stitch by stitch, from the back to us.
       const { v, c, g } = S,
-        rows = 13,
-        up = ease(Math.min(1, o.u / 1.1)) * a,
-        r = 0.255 + 0.02 * o.n,
-        h = 0.3,
-        base = tone(S, blend(c.a, "#e8dcc8", 0.3), o),
-        other = tone(S, "#f6efe0", o);
-      const belt = (front) => {
-        const n = 46;
-        // The cloth under the stitches.
-        const wall = (q) => r * (1 - 0.16 * q * q);
-        g.fillStyle = dark(base, front ? 0.22 : 0.55);
-        g.globalAlpha = clamp(a * 1.4);
-        g.beginPath();
-        for (let j = 0; j <= 24; j++) {
-          const b = (front ? 0 : Math.PI) + (j / 24) * Math.PI;
-          g.lineTo(v.X(Math.cos(b) * wall(0)), v.Y(0, Math.sin(b) * wall(0)));
-        }
-        for (let j = 24; j >= 0; j--) {
-          const b = (front ? 0 : Math.PI) + (j / 24) * Math.PI;
-          g.lineTo(
-            v.X(Math.cos(b) * wall(up)),
-            v.Y(h * up, Math.sin(b) * wall(up)),
-          );
-        }
-        g.fill();
-        for (let j = 0; j < rows * up; j++) {
-          const y = (j / rows) * h,
-            R = r * (1 - 0.16 * (j / rows) ** 2) * (1 + 0.012 * S.bass),
-            s = (R * TAU * v.k) / n;
-          const band = j % 6 === 3 || j % 6 === 4;
-          for (let i = 0; i < n; i++) {
-            const b = (i / n) * TAU + v.turn * 0.5,
-              z = Math.sin(b) * R;
-            if (z >= 0 !== front) continue;
-            const X = v.X(Math.cos(b) * R),
-              Y = v.Y(y, z),
-              lit = 0.55 + 0.45 * Math.cos(b + 2.2),
-              look = blend(
-                band && (i + j) % 4 < 2 ? other : base,
-                "#000000",
-                (front ? 0.1 : 0.45) + 0.4 * (1 - lit),
-              );
-            g.strokeStyle = look;
-            g.lineWidth = Math.max(1, s * 0.62);
-            g.lineCap = "round";
-            const w = s * 0.36 * Math.max(0.25, Math.abs(Math.sin(b)) + 0.2),
-              q = (h / rows) * v.k * v.cp;
+        up = ease(Math.min(1, o.u / 1.6)),
+        rows = 4 + Math.min(2, o.n),
+        base = tone(S, blend(blend(c.a, c.shelf, 0.35), "#8a7a70", 0.4), o),
+        other = tone(S, blend(c.cream ?? "#f0e8da", c.shelf, 0.2), o),
+        n = 84;
+      flat(v, 0.003, v.turn, () => {
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        g.globalAlpha = 0.9 * a;
+        for (let j = 0; j < rows; j++) {
+          const R = 0.965 - j * 0.036,
+            w = (R * TAU) / n;
+          for (const under of [true, false]) {
+            g.strokeStyle = under
+              ? dark(j % 3 === 1 ? other : base, 0.4)
+              : j % 3 === 1
+                ? other
+                : base;
+            g.lineWidth = under ? 0.026 : 0.017;
             g.beginPath();
-            g.moveTo(X - w, Y - q * 0.85);
-            g.lineTo(X, Y);
-            g.lineTo(X + w, Y - q * 0.85);
+            for (let i = 0; i < n * up; i++) {
+              const b = -Math.PI / 2 + (i % 2 ? 1 : -1) * (i / 2) * (TAU / n),
+                at = (d, r) => [Math.cos(b + d) * r, Math.sin(b + d) * r];
+              g.moveTo(...at(-0.4 * (w / R), R + 0.015));
+              g.lineTo(...at(0, R - 0.013));
+              g.lineTo(...at(0.4 * (w / R), R + 0.015));
+            }
             g.stroke();
           }
         }
         g.lineCap = "butt";
-      };
-      push(-r * 0.6, () => belt(false));
-      push(r * 0.72, () => {
-        belt(true);
-        // Two sleeves hug the front, two needles work the last row.
-        for (const s of [-1, 1]) {
-          const X0 = v.X(s * r * 0.97),
-            Y0 = v.Y(h * 0.7 * up, 0.05),
-            X1 = v.X(s * 0.05),
-            Y1 = v.Y(0.07, r + 0.03);
-          g.strokeStyle = dark(base, 0.18);
-          g.lineCap = "round";
-          g.lineWidth = 0.085 * v.k * up;
-          g.beginPath();
-          g.moveTo(X0, Y0);
-          g.quadraticCurveTo(v.X(s * r * 1.05), v.Y(0.02, r * 0.9), X1, Y1);
-          g.stroke();
-          g.strokeStyle = light(base, 0.12);
-          g.lineWidth = 0.055 * v.k * up;
-          g.stroke();
-          g.strokeStyle = other;
-          g.lineWidth = 0.09 * v.k * up;
-          g.beginPath();
-          g.moveTo(X1 + s * 0.012 * v.k, Y1 - 0.004 * v.k);
-          g.lineTo(X1, Y1);
-          g.stroke();
-          g.lineCap = "butt";
-        }
-        if (up < 0.98)
-          for (const s of [-1, 1]) {
-            g.strokeStyle = "#f3e2b8";
-            g.lineWidth = 0.014 * v.k;
-            g.beginPath();
-            g.moveTo(v.X(s * 0.06), v.Y(h * up, r * 0.8));
-            g.lineTo(
-              v.X(s * (0.4 + 0.03 * Math.sin(S.t * 14))),
-              v.Y(h * up + 0.26, 0),
-            );
-            g.stroke();
-          }
+        g.lineJoin = "miter";
+        g.globalAlpha = 1;
       });
     },
   },
   hands: {
-    front(S, a, o) {
-      // Two giant hands of light reach over the record.
-      const { g, v, t, c } = S,
-        come = settle(Math.min(1, o.u / 0.9)) * a,
-        color = tone(S, blend(c.warm, "#ffd9a0", 0.4), o),
-        up = o.party ? 1 : 0;
-      for (const s of [-1, 1]) {
-        const x = v.X(s * mix(1.5, up ? 0.6 : 0.54, come)),
-          y =
-            v.Y(mix(0.5, up ? 0.62 : 0.36, come), up ? 0.2 : 0.12) +
-            v.k * 0.02 * Math.sin(t * 1.4 + s),
-          k = 1.0 * v.k * (1 + 0.05 * S.kick + 0.06 * Math.min(3, o.n)),
-          bend =
-            Math.round(
-              (up ? 0.1 + 0.2 * S.kick : 0.28 + 0.14 * Math.sin(t * 1.6 + s)) *
-                14,
-            ) / 14;
-        glow(g, color, x, y, k * 0.8, k * 0.8, 0.5 * a, 0);
-        g.save();
-        g.translate(x, y);
-        g.rotate(s * (up ? -0.12 : -0.86) + 0.05 * Math.sin(t * 1.1 + s * 2));
-        g.scale(-s, 1);
-        g.globalAlpha = 0.9 * clamp(a * 1.2);
-        g.drawImage(handOf(color, bend), -k / 2, -k * 0.55, k, k);
-        g.restore();
+    base(S, a, o) {
+      // Two pools of warm light come together around the traveller.
+      const { v, c, hero, t } = S,
+        come = ease(Math.min(1, o.u / 1.1)) * a,
+        color = tone(S, c.warm, o);
+      for (const s of [-1, 1])
+        pool(
+          v,
+          color,
+          hero.x + s * mix(0.75, 0.14 + 0.02 * Math.sin(t * 1.5), come),
+          hero.z,
+          0.34,
+          0.62 * a,
+          0,
+        );
+    },
+    among(S, push, a, o) {
+      // And people near the way reach up.
+      const n = o.party ? 9 : 4,
+        { hero } = S;
+      for (let j = 0; j < n; j++) {
+        const side = j % 2 ? 1 : -1,
+          r = 0.24 + 0.075 * Math.floor(j / 2),
+          p = {
+            x: hero.x + side * r,
+            z: hero.z + 0.03 - 0.05 * (j % 3),
+            y:
+              0.03 * Math.abs(Math.sin((S.beat + j * 0.3) * Math.PI)) * S.level,
+            turn: Math.PI / 2 - side * 0.7,
+          };
+        if (Math.hypot(p.x, p.z) > 0.9) continue;
+        push(p.z, () => {
+          const size = 0.17 * settle(clamp((o.u - j * 0.07) / 0.5)) * a;
+          if (size < 0.03) return;
+          shadow(S, p, size * 0.34, size * 0.4, 0.5 * a);
+          actor(S, people[(j * 5 + 1) % 12], p, {
+            size,
+            act: o.party || j % 3 ? "cheer" : "wave",
+            u: S.beat / 2 + j * 0.23,
+          });
+        });
       }
-      if (!up) pool(v, color, 0, 0.1, 0.6, 0.5 * a, 0);
     },
   },
   ripple: {
@@ -459,32 +447,36 @@ export const shows = {
   },
   kiss: {
     base(S, a, o) {
-      // Lip prints land on the vinyl and turn with it.
-      const { g, v } = S;
-      flat(v, 0.003, v.turn, () => {
-        for (let j = 0; j < 4 + 2 * Math.min(3, o.n); j++) {
-          const u = clamp((o.u - j * 0.18) / 0.22);
-          if (!u) continue;
-          const r = 0.34 + 0.5 * hash(j * 3 + 1),
-            b = j * 2.4 + 0.4;
-          g.globalAlpha = 0.92 * a;
-          drawPicture(
-            { ...S, g },
-            "💋",
-            Math.cos(b) * r,
-            Math.sin(b) * r,
-            0.26 * (1.6 - 0.6 * ease(u)),
-            { tilt: b + 1.2, grey: o.neg },
-          );
-        }
+      // Two rings of light widen until they are one.
+      const { g, v, c } = S,
+        near = 0.3 * (1 - ease(Math.min(1, o.u / 1.6)));
+      flat(v, 0.003, 0, () => {
+        g.globalCompositeOperation = "screen";
+        for (const s of [-1, 1])
+          for (let j = 0; j < 3; j++) {
+            const u = wrap(o.u * 0.4 + j / 3, 1);
+            g.globalAlpha = 0.8 * a * (1 - u);
+            g.strokeStyle = tone(S, s < 0 ? c.a : c.warm, o);
+            g.lineWidth = 0.014 * (1 - u) + 0.003;
+            g.beginPath();
+            g.arc(s * near, 0.1, 0.06 + 0.5 * u, 0, TAU);
+            g.stroke();
+          }
       });
     },
     front(S, a, o) {
       const { g, c } = S;
-      riseOf(S, a, 16, 0.22, (x, y, j, u, b) => {
-        g.globalAlpha = clamp(b * 1.2);
-        g.fillStyle = tone(S, j % 3 ? c.a : light(c.a, 0.5), o);
-        heart(g, x, y, S.v.k * (0.014 + 0.016 * hash(j)));
+      riseOf(S, a, 14, 0.2, (x, y, j, u, b) => {
+        g.globalAlpha = clamp(b);
+        leafAt(
+          S,
+          x,
+          y,
+          S.v.k * (0.03 + 0.02 * hash(j)),
+          S.t * (0.6 + hash(j)) + j,
+          Math.cos(S.t * 1.6 + j),
+          tone(S, j % 3 ? c.a : light(c.a, 0.4), o),
+        );
       });
       g.globalAlpha = 1;
     },
@@ -548,48 +540,42 @@ export const shows = {
   },
   eyes: {
     behind(S, a, o) {
+      // Two searchlights open behind the town and follow the traveller.
       const { g, v, c, t, hero } = S,
-        shut = wrap(t * 0.3, 1) < 0.045 ? 0.1 : 1,
-        open = ease(Math.min(1, o.u / 0.5)) * a * shut;
-      for (const s of [-1, 1]) {
-        const x = v.X(s * 0.46 - 0.08),
-          y = v.Y(1.05, -1.1),
-          w = 0.34 * v.k,
-          h = 0.17 * v.k * open;
-        glow(g, tone(S, c.a, o), x, y, w * 1.7, w * 1.2, 0.5 * a, 0);
-        g.save();
-        g.beginPath();
-        g.moveTo(x - w, y);
-        g.quadraticCurveTo(x, y - h * 2, x + w, y);
-        g.quadraticCurveTo(x, y + h * 2, x - w, y);
-        g.globalAlpha = a;
-        g.fillStyle = "#fbf4ee";
-        g.fill();
-        g.clip();
-        const ix = x + hero.x * w * 0.4,
-          iy = y + h * 0.15;
-        g.fillStyle = tone(S, c.b, o);
-        g.beginPath();
-        g.arc(ix, iy, w * 0.4, 0, TAU);
-        g.fill();
-        g.fillStyle = "#0d0a12";
-        g.beginPath();
-        g.arc(ix, iy, w * 0.2 * (1 + 0.2 * S.kick), 0, TAU);
-        g.fill();
-        g.fillStyle = "#ffffff";
-        g.beginPath();
-        g.arc(ix - w * 0.13, iy - w * 0.15, w * 0.07, 0, TAU);
-        g.fill();
-        g.restore();
-        g.globalAlpha = a;
-        g.strokeStyle = "#140d18";
-        g.lineWidth = w * 0.075;
-        g.beginPath();
-        g.moveTo(x - w * 1.04, y);
-        g.quadraticCurveTo(x, y - h * 2.05, x + w * 1.04, y);
-        g.stroke();
-        g.globalAlpha = 1;
-      }
+        open = ease(Math.min(1, o.u / 0.6)) * a;
+      add(g, () => {
+        for (const s of [-1, 1]) {
+          const x = v.X(s * 0.72),
+            y = v.Y(0.1, -1.05),
+            lean = (hero.x - s * 0.72) * 0.35 + 0.12 * Math.sin(t * 0.6 + s),
+            l = 1.7 * v.k,
+            m = g.createLinearGradient(x, y, x + lean * l, y - l),
+            color = tone(S, c.glass, o);
+          m.addColorStop(0, fade(color, 0.42 * open));
+          m.addColorStop(1, fade(color, 0));
+          g.fillStyle = m;
+          g.beginPath();
+          g.moveTo(x - 0.02 * v.k, y);
+          g.lineTo(x + (lean - 0.17) * l, y - l);
+          g.lineTo(x + (lean + 0.17) * l, y - l);
+          g.lineTo(x + 0.02 * v.k, y);
+          g.fill();
+        }
+      });
+    },
+    base(S, a, o) {
+      const { v, c, hero } = S,
+        near = 0.4 * (1 - ease(Math.min(1, o.u / 0.9)));
+      for (const s of [-1, 1])
+        pool(
+          v,
+          tone(S, c.glass, o),
+          hero.x + s * (near + 0.09),
+          hero.z,
+          0.26,
+          0.6 * a,
+          0,
+        );
     },
   },
   tears: {
@@ -603,38 +589,21 @@ export const shows = {
           Y = v.Y(1.5 * (1 - u ** 1.7), z),
           s = v.k * 0.05;
         if (u < 0.93) {
-          const m = g.createLinearGradient(X - s, Y - s, X + s, Y + s);
-          m.addColorStop(0, "#eaf8ff");
-          m.addColorStop(1, tone(S, "#4f9fe8", o));
-          g.globalAlpha = a * 0.9;
-          g.fillStyle = m;
-          g.beginPath();
-          g.moveTo(X, Y - s * 1.8);
-          g.bezierCurveTo(
-            X + s * 0.35,
-            Y - s * 0.9,
-            X + s,
-            Y - s * 0.2,
-            X + s * 0.75,
-            Y + s * 0.45,
-          );
-          g.bezierCurveTo(
-            X + s * 0.45,
-            Y + s * 1.05,
-            X - s * 0.45,
-            Y + s * 1.05,
-            X - s * 0.75,
-            Y + s * 0.45,
-          );
-          g.bezierCurveTo(
-            X - s,
-            Y - s * 0.2,
-            X - s * 0.35,
-            Y - s * 0.9,
-            X,
-            Y - s * 1.8,
-          );
-          g.fill();
+          // Heavy drops, long and thin, caught by the lamp on one side.
+          for (const [w, own, q] of [
+            [0.3, tone(S, blend(S.c.b, "#9fc4dc", 0.6), o), 0.55],
+            [0.1, "#ffffff", 0.8],
+          ]) {
+            g.globalAlpha = a * q;
+            g.strokeStyle = own;
+            g.lineWidth = s * w;
+            g.lineCap = "round";
+            g.beginPath();
+            g.moveTo(X, Y - s * (1 + 2.4 * u));
+            g.lineTo(X, Y);
+            g.stroke();
+          }
+          g.lineCap = "butt";
         } else
           flat(v, 0.002, 0, () => {
             const q = (u - 0.93) / 0.07;
@@ -1004,7 +973,7 @@ export const shows = {
     base(S, a) {
       const { g, v } = S;
       flat(v, 0.002, v.turn, () => {
-        g.globalAlpha = 0.85 * a;
+        g.globalAlpha = 0.5 * a;
         g.globalCompositeOperation = "screen";
         g.drawImage(rime(), -1, -1, 2, 2);
       });
@@ -1014,12 +983,12 @@ export const shows = {
       const { g, W, H } = S,
         m = mix(0.36, 0, ease(a));
       g.save();
-      g.globalAlpha = 0.85 * a;
+      g.globalAlpha = 0.6 * a;
       g.globalCompositeOperation = "screen";
       g.drawImage(crystals(), -W * m, -H * m, W * (1 + 2 * m), H * (1 + 2 * m));
       g.restore();
-      edge(S, "#cfe6ff", 0.55 * a, W / 2, H / 2, 0.8, 1.9);
-      wash(S, "#9cc8f0", 0.24 * a);
+      edge(S, "#cfe6ff", 0.34 * a, W / 2, H / 2, 0.8, 1.9);
+      wash(S, "#9cc8f0", 0.1 * a);
     },
   },
   wind: {
@@ -1069,11 +1038,11 @@ export const shows = {
       for (let j = 0; j < 7 + Math.min(3, o.n); j++) {
         const x =
             wrap(t * 0.035 * (1 + 0.5 * hash(j)) + hash(j * 3), 1) * 3 - 1.5,
-          z = -0.8 + 1.1 * hash(j * 7);
+          z = -1 + 0.3 * hash(j * 7);
         cloudAt(
           S,
           x,
-          0.42 + 0.4 * hash(j * 11),
+          0.62 + 0.45 * hash(j * 11),
           z,
           0.26 + 0.2 * hash(j),
           0.85 * a * Math.min(1, (1.5 - Math.abs(x)) * 3),
@@ -1405,13 +1374,13 @@ export const shows = {
       // And some come down among the houses.
       const { v } = S;
       riseOf(S, a, 18, 0.09, (x, y, j, u, b) =>
-        drawPicture(
+        speck(
           S,
-          j % 3 ? "⭐" : "🌟",
+          j % 3 ? "#ffffff" : S.c.warm,
           x,
           y,
-          v.k * (0.05 + 0.05 * hash(j)),
-          { alpha: b, tilt: Math.sin(S.t + j) * 0.3 },
+          v.k * (0.03 + 0.03 * hash(j)),
+          b,
         ),
       );
     },
@@ -1797,52 +1766,50 @@ export const shows = {
   // ---- Things that fly, fall and grow
   bloom: {
     among(S, push, a, o) {
-      const { v } = S,
-        n = 26 + 8 * Math.min(4, o.n),
-        list = o.neg ? ["🥀"] : ["🌸", "🌼", "🌷", "🌹", "🌻"];
+      const n = 20 + 6 * Math.min(4, o.n),
+        list = ["flower-r", "flower-p", "flower-y"];
       for (let j = 0; j < n; j++) {
-        const b = hash(j * 7) * TAU + v.turn,
-          r = 0.24 + 0.7 * Math.sqrt(hash(j * 3)),
-          z = Math.sin(b) * r,
-          q = settle(clamp((o.u - r * 1.1) / 0.5)) * a;
+        const r = 0.3 + 0.62 * Math.sqrt(hash(j * 3)),
+          p = S.polar(r, hash(j * 7) * TAU),
+          q = settle(clamp((o.u - r * 1.1) / 0.5)) * a,
+          name = list[j % 3];
         if (q < 0.03) continue;
-        push(z, () => {
-          const s = v.k * (0.1 + 0.06 * hash(j)) * q;
-          drawPicture(
-            S,
-            list[j % list.length],
-            v.X(Math.cos(b) * r),
-            v.Y(0, z) - s * 0.42,
-            s,
-            { tilt: 0.12 * Math.sin(S.t * 1.6 + j), high: 1 + 0.12 * S.kick },
-          );
-        });
+        push(p.z, () =>
+          model(S, name, p, {
+            size: (0.08 + 0.05 * hash(j)) * q,
+            skin: skinOf(S, name, o.neg),
+            lean: (o.neg ? 0.5 : 0) + 0.08 * Math.sin(S.t * 1.6 + j),
+            high: 1 + 0.12 * S.kick,
+          }),
+        );
       }
     },
   },
   butterflies: {
     front(S, a, o) {
-      const { v, t } = S;
+      const { g, v, t, c } = S;
+      g.globalAlpha = a;
       for (let j = 0; j < 14 + 3 * Math.min(4, o.n); j++) {
         const b = t * (0.25 + 0.2 * hash(j)) + j * 2.1,
           r = 0.35 + 0.55 * hash(j * 3);
-        drawPicture(
+        wingsAt(
           S,
-          "🦋",
           v.X(Math.cos(b) * r),
           v.Y(
             0.3 + 0.3 * hash(j * 5) + 0.07 * Math.sin(t * 2.4 + j),
             Math.sin(b) * r * 0.8,
           ),
-          v.k * (0.09 + 0.05 * hash(j * 7)),
-          {
-            alpha: a,
-            wide: 0.35 + 0.65 * Math.abs(Math.sin(t * 7 + j)),
-            tilt: 0.4 * Math.sin(b),
-            grey: o.neg,
-          },
+          v.k * (0.055 + 0.03 * hash(j * 7)),
+          0.4 * Math.sin(b),
+          0.3 + 0.7 * Math.abs(Math.sin(t * 7 + j)),
+          tone(
+            S,
+            blend([c.a, c.b, c.warm][j % 3], c.cream ?? "#efe6d8", 0.35),
+            o,
+          ),
         );
       }
+      g.globalAlpha = 1;
     },
   },
   birds: {
@@ -1945,40 +1912,51 @@ export const shows = {
   },
   leaves: {
     over(S, a, o) {
-      rainOf(S, a, 46, 0.13, (x, y, j, u, b) =>
-        drawPicture(
+      const { c } = S;
+      rainOf(S, a, 46, 0.13, (x, y, j, u, b) => {
+        S.g.globalAlpha = b;
+        leafAt(
           S,
-          j % 3 ? "🍂" : "🍃",
           x + S.W * 0.06 * Math.sin(u * 7 + j),
           y,
-          S.layout.k * (0.06 + 0.05 * hash(j)),
-          {
-            alpha: b,
-            tilt: S.t * (1 + hash(j)) + j,
-            wide: Math.cos(S.t * 2 + j),
-            grey: o.neg,
-          },
-        ),
-      );
+          S.layout.k * (0.045 + 0.04 * hash(j)),
+          S.t * (1 + hash(j)) + j,
+          Math.cos(S.t * 2 + j),
+          tone(
+            S,
+            blend(["#b0602c", "#8f3f28", "#b98a3c"][j % 3], c.warm, 0.25),
+            o,
+          ),
+        );
+      });
+      S.g.globalAlpha = 1;
     },
   },
   money: {
     over(S, a, o) {
-      rainOf(S, a, 34 + 8 * Math.min(4, o.n), 0.17, (x, y, j, u, b) =>
-        drawPicture(
-          S,
-          j % 4 ? "💵" : "🪙",
-          x,
-          y,
-          S.layout.k * (0.09 + 0.05 * hash(j)),
-          {
-            alpha: b,
-            tilt: S.t * 1.4 + j * 2,
-            high: 0.35 + 0.65 * Math.abs(Math.cos(S.t * 2.6 + j)),
-            grey: o.neg,
-          },
-        ),
-      );
+      const { g, c } = S;
+      rainOf(S, a, 30 + 8 * Math.min(4, o.n), 0.17, (x, y, j, u, b) => {
+        g.globalAlpha = b;
+        const s = S.layout.k * (0.08 + 0.04 * hash(j)),
+          flip = 0.35 + 0.65 * Math.abs(Math.cos(S.t * 2.6 + j));
+        if (j % 4)
+          billAt(
+            S,
+            x,
+            y,
+            s,
+            S.t * 1.4 + j * 2,
+            flip,
+            tone(S, blend("#8fa184", c.cream ?? "#e0dcc8", 0.3), o),
+          );
+        else {
+          g.fillStyle = tone(S, blend("#b8924e", c.warm, 0.4), o);
+          g.beginPath();
+          g.ellipse(x, y, s * 0.3, s * 0.3 * flip, S.t + j, 0, TAU);
+          g.fill();
+        }
+      });
+      g.globalAlpha = 1;
     },
   },
   confetti: {
@@ -2072,20 +2050,17 @@ export const shows = {
   },
   notes: {
     front(S, a, o) {
-      riseOf(S, a, 22 + 5 * Math.min(4, o.n), 0.15, (x, y, j, u, b) =>
-        drawPicture(
+      riseOf(S, a, 22 + 5 * Math.min(4, o.n), 0.15, (x, y, j, u, b) => {
+        S.g.globalAlpha = clamp(b * 1.2);
+        noteAt(
           S,
-          j % 2 ? "🎵" : "🎶",
           x,
           y,
-          S.v.k * (0.08 + 0.06 * hash(j)),
-          {
-            alpha: clamp(b * 1.3),
-            tilt: 0.3 * Math.sin(S.beat * 1.5 + j),
-            grey: o.neg,
-          },
-        ),
-      );
+          S.v.k * (0.06 + 0.045 * hash(j)),
+          j % 2,
+          tone(S, light([S.c.a, S.c.b, S.c.warm][j % 3], 0.3), o),
+        );
+      });
     },
   },
   steps: {
@@ -2099,10 +2074,9 @@ export const shows = {
             s = clamp(S.s + 0.012 - (at - i) * 0.007),
             p = S.way.at(s);
           if (s <= 0) continue;
-          const side = i % 2 ? 1 : -1,
-            r = p.r + side * 0.024;
+          const side = i % 2 ? 1 : -1;
           g.save();
-          g.translate(Math.cos(p.a) * r, Math.sin(p.a) * r);
+          g.translate(...beside(p, side * 0.024));
           g.rotate(p.dir);
           g.globalAlpha = a * (1 - j / n);
           g.fillStyle = "#fff3cf";
@@ -2223,51 +2197,24 @@ export const shows = {
     },
   },
   crown: {
-    among(S, push, a, o) {
-      push(0.05, () => {
-        const { g, v, t } = S,
-          X = v.X(0),
-          Y = v.Y(
-            mix(1.5, 0.5, settle(Math.min(1, o.u / 0.9))) +
-              0.012 * Math.sin(t * 1.5),
-            0,
-          ),
-          w = 0.27 * v.k * (1 + 0.04 * S.kick),
-          h = w * 0.85,
-          gold = tone(S, "#ffc93c", o);
-        g.save();
-        g.globalAlpha = a;
-        glow(g, gold, X, Y - h * 0.4, w * 2.2, w * 1.9, 0.6 * a, 0);
-        const m = g.createLinearGradient(X - w, 0, X + w, 0);
-        m.addColorStop(0, dark(gold, 0.35));
-        m.addColorStop(0.35, light(gold, 0.5));
-        m.addColorStop(0.6, gold);
-        m.addColorStop(1, dark(gold, 0.4));
-        g.fillStyle = m;
+    base(S, a, o) {
+      // A ring of gold light settles on the middle of the record.
+      const { g, v, c } = S,
+        gold = tone(S, blend("#e0ae52", c.warm, 0.4), o),
+        come = ease(Math.min(1, o.u / 0.9));
+      pool(v, gold, 0, 0, 0.8, 0.5 * a, 0);
+      flat(v, 0.003, S.t * 0.2, () => {
+        g.globalCompositeOperation = "screen";
+        g.strokeStyle = gold;
+        g.globalAlpha = 0.85 * a;
+        g.lineWidth = 0.012;
         g.beginPath();
-        g.moveTo(X - w, Y);
-        g.lineTo(X - w * 1.08, Y - h * 0.8);
-        g.lineTo(X - w * 0.5, Y - h * 0.36);
-        g.lineTo(X, Y - h * 1.05);
-        g.lineTo(X + w * 0.5, Y - h * 0.36);
-        g.lineTo(X + w * 1.08, Y - h * 0.8);
-        g.lineTo(X + w, Y);
-        g.quadraticCurveTo(X, Y + h * 0.36, X - w, Y);
-        g.fill();
-        for (const [x, y, q] of [
-          [-1.08, -0.84, "#ff5a7a"],
-          [0, -1.1, "#6ae0ff"],
-          [1.08, -0.84, "#ff5a7a"],
-          [0, 0.02, "#8aff9a"],
-          [-0.55, -0.03, "#ff5a7a"],
-          [0.55, -0.03, "#ff5a7a"],
-        ]) {
-          g.fillStyle = tone(S, q, o);
-          g.beginPath();
-          g.arc(X + x * w, Y + y * h, w * 0.1, 0, TAU);
-          g.fill();
+        for (let j = 0; j <= 36; j++) {
+          const r = mix(1, 0.52, come) + (j % 2 ? 0.07 : 0),
+            b = (j / 36) * TAU;
+          g.lineTo(Math.cos(b) * r, Math.sin(b) * r);
         }
-        g.restore();
+        g.stroke();
       });
     },
     front: (S, a, o) => shows.glitter.front(S, a * 0.7, o),
@@ -2282,7 +2229,8 @@ export const shows = {
           open = settle(Math.min(1, o.u / 1.1)),
           flap = 0.16 * Math.sin(t * 2.2),
           color = tone(S, "#fff8ea", o);
-        glow(g, "#fff0c8", X, Y, v.k * 0.9, v.k * 0.6, 0.45 * a, 0);
+        glow(g, "#fff0c8", X, Y, v.k * 0.9, v.k * 0.6, 0.3 * a, 0);
+        g.globalCompositeOperation = "screen";
         for (const s of [-1, 1])
           for (let j = 10; j >= 0; j--) {
             const b = mix(-0.35, 1.15, j / 10) * open + flap * (j / 10),
@@ -2295,10 +2243,11 @@ export const shows = {
                 ) *
                 open;
             g.save();
+            g.globalCompositeOperation = "screen";
             g.translate(X + s * v.k * 0.05, Y);
             g.rotate(s * -b);
             g.scale(s, 1);
-            g.globalAlpha = 0.94 * a;
+            g.globalAlpha = 0.3 * a;
             g.fillStyle = blend(color, "#9fb0dc", 0.4 * (1 - j / 10));
             g.beginPath();
             g.moveTo(0, 0);

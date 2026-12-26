@@ -1,92 +1,90 @@
-// More to lay on the desk. One line each: a picture or a #model, its size in
-// record radii, and how it lives. All of them stand in their own shadow.
+// More to lay on the desk. One line each: a model or a shape, its size in record
+// radii, and how it lives. All of them stand in their own shadow.
 //   name | what | size | how it moves | mood | note
 import { TAU, clamp, glow, hash, soft, wrap } from "./space.js";
-import { drawPicture } from "./pictures.js";
 import { model } from "./cast.js";
+import { skinOf } from "./shapes.js";
 
 const table = -0.225;
 const rows = `
-Radio | #radio | .34 | sing | Night Chill | an old radio that hums along
-Toy Car | #racer | .3 | drive | Night Hype | rolls back and forth
-Soda Can | 🥤 | .3 | hop | Party Hype | a cold one, fizzing
-Game Console | 🎮 | .34 | hop | Hype Party | buttons press themselves
-Computer | #computer | .4 | shine | Party Hype | a screen that glows with the hats
-Energy Drink | 🧃 | .28 | hop | Party Hype | jumps on the snare
-Robot Toy | #robot | .32 | dance | Party Hype | dances on the desk
-Keyboard | 🎹 | .38 | hop | Chill Party | plays itself
-Ramen Bowl | 🍜 | .32 | steam | Night Sad | steaming hot
-Lucky Cat | 🐱 | .32 | nod | Night Party | nods in time
-Umbrella | ☂️ | .42 | still | Sad | still wet
-Camera | 📷 | .3 | flash | Love Wonder | flashes now and then
-Table Lamp | #table-lamp | .32 | lamp | Night Chill Sad | a warm bulb
-Hot Cocoa | ☕ | .28 | steam | Chill Love | with steam
-Candle Trio | #candles | .3 | fire | Sad Love | three small flames
-Snow Boots | 🥾 | .3 | still | Chill | drying off
-Teddy Bear | 🧸 | .32 | nod | Love Chill | keeps you company
-Message Bottle | 🍾 | .34 | rock | Wonder Sad | rocks like it is at sea
-Ship Model | #ship | .42 | rock | Wonder | sails nowhere
-Shells | 🐚 | .26 | still | Wonder Chill | picked up on the beach
-Lantern | 🏮 | .32 | lamp | Night Chill Sad | swings a little
-Compass | 🧭 | .28 | turn | Wonder | cannot decide
-Rocket Toy | 🚀 | .36 | float | Wonder Hype | lifts off a little
-Globe | 🌍 | .34 | turn | Wonder | turns with the record
-Telescope | 🔭 | .38 | nod | Wonder | looks for something
-Hiking Boots | 🥾 | .3 | still | Chill | muddy
-Map | 🗺️ | .34 | still | Wonder | well used
-Marshmallow Cocoa | ☕ | .28 | steam | Chill | one marshmallow
-Cowboy Hat | 🤠 | .32 | nod | Chill Hype | tips to the beat
-Cactus Pot | #cactus-pot | .26 | dance | Chill | dances when nobody looks
-Whiskey | 🥃 | .26 | hop | Sad Hard | ripples on the kick
-Tickets | 🎟️ | .28 | still | Party | two of them
-Glow Drum | 🥁 | .34 | hop | Party Hype | hit on the snare
-Sneakers | 👟 | .34 | tap | Hype | taps along
-Boombox | 📻 | .4 | sing | Hype Party | louder than it looks
-Gold Chain | 📿 | .28 | shine | Hype | catches the light
-Basketball | 🏀 | .28 | bounce | Hype | bounces on the kick
-Tea Set | 🫖 | .32 | steam | Love Chill | still warm
-Flower Vase | 💐 | .36 | sway | Love | moves in the air
-Letters | 💌 | .3 | still | Love Sad | never sent
-Popcorn | 🍿 | .32 | hop | Party | pops on the hats
-Ice Cream | 🍦 | .32 | drip | Party | melting
-Jack-o'-Lantern | 🎃 | .36 | lamp | Hard | flickers
-Old Books | #book-pile | .32 | still | Sad Wonder | read many times
-Skull | 💀 | .3 | nod | Hard | nods in time
-Hourglass | ⏳ | .3 | turn | Sad Wonder | running out
-Sunglasses | 🕶️ | .3 | still | Party Hype | for later
-Cocktail | 🍹 | .32 | hop | Party Love | ice clinks
-Coin Stack | 🪙 | .28 | hop | Hype | jumps on the snare
-Pizza Slice | 🍕 | .3 | still | Party | the last one
-Cold Coffee | ☕ | .26 | still | Sad | forgotten
-Phone | 📱 | .3 | buzz | Sad Night | buzzes when the voice comes in
-Tissues | 🧻 | .28 | still | Sad | half empty
-Gingerbread | 🍪 | .28 | hop | Chill | still warm
-Monstera Plant | #monstera | .42 | sway | Chill Wonder | big leaves
-Book Pile | #book-pile | .32 | still | Chill | next to read
-Knit Sweater | 🧥 | .42 | sway | Sad Chill | over the chair
-Pumpkin | #pumpkin | .32 | still | Chill | from the field
-Treasure | #chest | .34 | shine | Wonder | from the deep
-Fish Bowl | 🐠 | .3 | float | Wonder | round and round
-Spray Paint | 🎨 | .32 | still | Hype | fresh
-Metro Card | 💳 | .28 | still | Night Sad | one ride left
-Flip Phone | 📞 | .3 | buzz | Party | somebody calls
-Lip Gloss | 💄 | .28 | still | Party Love | glitter pink
-CD Stack | 💿 | .32 | turn | Party Hype | burned at home
-Angel Wings | 🪽 | .38 | float | Wonder | beat slowly
-Gas Mask | 😷 | .32 | still | Hard | keep it close
-Dream Journal | 📓 | .3 | still | Wonder | written half asleep
-Music Box | 🎁 | .3 | turn | Wonder Love | a small tune
-Black Rose | 🥀 | .34 | sway | Hard Sad | does not wilt
-Guitar Pick | 🎸 | .42 | nod | Hard | the guitar that goes with it
-Manga Stack | 📚 | .32 | still | Wonder | volume nine is missing
+Radio | radio | .34 | sing | Night Chill | an old radio that hums along
+Toy Car | racer | .3 | drive | Night Hype | rolls back and forth
+Soda Can | soda | .3 | hop | Party Hype | a cold one, fizzing
+Game Console | console | .34 | hop | Hype Party | buttons press themselves
+Computer | computer | .4 | shine | Party Hype | a screen that glows with the hats
+Energy Drink | soda | .28 | hop | Party Hype | jumps on the snare
+Robot Toy | robot | .32 | dance | Party Hype | dances on the desk
+Keyboard | keyboard | .38 | hop | Chill Party | plays itself
+Ramen Bowl | bowl | .32 | steam | Night Sad | steaming hot
+Lucky Cat | cat | .32 | nod | Night Party | nods in time
+Umbrella | umbrella | .42 | still | Sad | still wet
+Camera | camera | .3 | flash | Love Wonder | flashes now and then
+Table Lamp | table-lamp | .32 | lamp | Night Chill Sad | a warm bulb
+Hot Cocoa | mug | .28 | steam | Chill Love | with steam
+Candle Trio | candles | .3 | fire | Sad Love | three small flames
+Snow Boots | boots | .3 | still | Chill | drying off
+Teddy Bear | teddy | .32 | nod | Love Chill | keeps you company
+Message Bottle | bottles | .34 | rock | Wonder Sad | rocks like it is at sea
+Ship Model | ship | .42 | rock | Wonder | sails nowhere
+Shells | shellhorn | .26 | still | Wonder Chill | picked up on the beach
+Lantern | lantern | .32 | lamp | Night Chill Sad | swings a little
+Compass | compass | .28 | turn | Wonder | cannot decide
+Rocket Toy | rocket | .36 | float | Wonder Hype | lifts off a little
+Globe | globe | .34 | turn | Wonder | turns with the record
+Telescope | telescope | .38 | nod | Wonder | looks for something
+Hiking Boots | boots | .3 | still | Chill | muddy
+Map | map | .34 | still | Wonder | well used
+Marshmallow Cocoa | mug | .28 | steam | Chill | one marshmallow
+Cowboy Hat | hat | .32 | nod | Chill Hype | tips to the beat
+Cactus Pot | cactus-pot | .26 | dance | Chill | dances when nobody looks
+Whiskey | bottles | .26 | hop | Sad Hard | ripples on the kick
+Tickets | tickets | .28 | still | Party | two of them
+Glow Drum | drums | .34 | hop | Party Hype | hit on the snare
+Sneakers | boots | .34 | tap | Hype | taps along
+Boombox | radio | .4 | sing | Hype Party | louder than it looks
+Gold Chain | chain | .28 | shine | Hype | catches the light
+Basketball | basket | .28 | bounce | Hype | bounces on the kick
+Tea Set | teapot | .32 | steam | Love Chill | still warm
+Flower Vase | rosebush | .36 | sway | Love | moves in the air
+Letters | letters | .3 | still | Love Sad | never sent
+Popcorn | popcorn | .32 | hop | Party | pops on the hats
+Ice Cream | cone_ice | .32 | drip | Party | melting
+Jack-o'-Lantern | pumpkin | .36 | lamp | Hard | flickers
+Old Books | book-pile | .32 | still | Sad Wonder | read many times
+Skull | skullcandle | .3 | fire | Hard | a candle burned low
+Hourglass | hourglass2 | .3 | turn | Sad Wonder | running out
+Sunglasses | shades | .3 | still | Party Hype | for later
+Cocktail | cocktail | .32 | hop | Party Love | ice clinks
+Coin Stack | coins | .28 | hop | Hype | jumps on the snare
+Pizza Slice | pizza | .3 | still | Party | the last one
+Cold Coffee | mug | .26 | still | Sad | forgotten
+Phone | handset | .3 | buzz | Sad Night | buzzes when the voice comes in
+Tissues | tissues | .28 | still | Sad | half empty
+Gingerbread | cake | .28 | hop | Chill | still warm
+Monstera Plant | monstera | .42 | sway | Chill Wonder | big leaves
+Book Pile | book-pile | .32 | still | Chill | next to read
+Knit Sweater | sweater | .42 | sway | Sad Chill | over the chair
+Pumpkin | pumpkin | .32 | still | Chill | from the field
+Treasure | chest | .34 | shine | Wonder | from the deep
+Fish Bowl | fishbowl | .3 | float | Wonder | round and round
+Spray Paint | paints | .32 | still | Hype | fresh
+Metro Card | card | .28 | still | Night Sad | one ride left
+Flip Phone | handset | .3 | buzz | Party | somebody calls
+Lip Gloss | jars | .28 | still | Party Love | glitter pink
+CD Stack | disc2 | .32 | turn | Party Hype | burned at home
+Angel Wings | wingframe | .38 | float | Wonder | beat slowly
+Gas Mask | gas-tank | .32 | still | Hard | air for the way home
+Dream Journal | openbook | .3 | still | Wonder | written half asleep
+Music Box | gift | .3 | turn | Wonder Love | a small tune
+Black Rose | rosebush | .34 | sway | Hard Sad | does not wilt
+Guitar Pick | guitar | .42 | nod | Hard | the guitar that goes with it
+Manga Stack | book-pile | .32 | still | Wonder | volume nine is missing
 `;
 export const moreThings = {};
-export const deskPictures = [];
 for (const row of rows.trim().split("\n")) {
   const [name, what, size, how, fits, note] = row
     .split("|")
     .map((x) => x.trim());
-  if (what[0] !== "#") deskPictures.push(what);
   moreThings[name] = {
     v: 2,
     note,
@@ -203,34 +201,27 @@ function lay(S, p, name) {
       0,
     );
   }
-  if (what[0] === "#") {
-    const got = model(S, what.slice(1), q, {
-      size,
-      wide,
-      high,
-      lean: tilt,
-      lit: S.lamps,
-    });
-    if (got) S.touch?.(got, name, q, { desk: true });
-    if (how === "fire")
-      for (const s of [-0.2, 0.02, 0.24])
-        glow(
-          g,
-          "#ffd28a",
-          X + px * s,
-          Y - px * (0.5 + 0.06 * Math.sin(t * 13 + s * 20)),
-          px * 0.1,
-          px * 0.16,
-          0.95,
-        );
-  } else {
-    drawPicture(S, what, X, Y - (px * high) / 2 + px * 0.05, px, {
-      tilt,
-      wide,
-      high,
-    });
-    S.touch?.({ X, Y, top: Y - px, px }, name, q, { desk: true });
-  }
+  const got = model(S, what, q, {
+    size,
+    wide,
+    high,
+    lean: tilt,
+    lit: Math.max(0.4, S.lamps),
+    steady: 1,
+    skin: skinOf(S, what),
+  });
+  if (got) S.touch?.(got, name, q, { desk: true });
+  if (name === "Candle Trio")
+    for (const s of [-0.2, 0.02, 0.24])
+      glow(
+        g,
+        "#ffd28a",
+        X + px * s,
+        Y - px * (0.5 + 0.06 * Math.sin(t * 13 + s * 20)),
+        px * 0.1,
+        px * 0.16,
+        0.95,
+      );
   if (how === "steam")
     for (let j = 0; j < 5; j++) {
       const u = wrap(t * 0.22 + j / 5 + r, 1);
@@ -248,14 +239,19 @@ function lay(S, p, name) {
   if (how === "sing" && S.voice > 0.2)
     for (let j = 0; j < 2; j++) {
       const u = wrap(b / 2 + j / 2, 1);
-      drawPicture(
-        S,
-        "🎵",
-        X + px * (0.4 + 0.3 * u) * (j ? 1 : -1),
-        Y - px * (0.7 + 0.6 * u),
-        px * 0.24,
-        { alpha: (1 - u) * S.voice * live, tilt: 0.3 * Math.sin(b + j) },
+      g.globalAlpha = (1 - u) * S.voice * live;
+      g.strokeStyle = c.warm;
+      g.lineWidth = Math.max(1, px * 0.03);
+      g.beginPath();
+      g.arc(
+        X + px * 0.36 * (j ? 1 : -1),
+        Y - px * 0.4,
+        px * (0.1 + 0.28 * u),
+        j ? -0.8 : Math.PI - 0.8,
+        j ? 0.8 : Math.PI + 0.8,
       );
+      g.stroke();
+      g.globalAlpha = 1;
     }
 }
 void TAU;

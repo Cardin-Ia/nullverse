@@ -136,6 +136,7 @@ export function model(S, name, p, o = {}) {
     look.id,
     o.dye ?? "",
     tint,
+    o.skin?.id ?? "",
   ].join("~");
   const on = (o.lit ?? 0) * (m.panes ? 1 : 0),
     glows = on > 0.04,
@@ -161,10 +162,14 @@ export function model(S, name, p, o = {}) {
         yaw: (n / turns) * TAU,
         sp: Math.sin(tilt),
         cp: Math.cos(tilt),
-        look: glows ? { ...look, lit: some } : look,
+        look:
+          glows || o.tint
+            ? { ...look, lit: some, tint: o.tint ?? look.tint }
+            : look,
         pose,
         dye: o.dye ? rgb(o.dye) : null,
         up: lift,
+        colors: o.skin?.colors,
         lights: glows,
         seed,
       });
@@ -258,108 +263,7 @@ export function actor(S, name, p, o = {}) {
   const [from, n] = m.acts?.[o.act] ?? m.acts?.idle ?? m.acts?.walk ?? [0, 1],
     u = o.u ?? 0,
     pose = from + (Math.floor((((u % 1) + 1) % 1) * n) % n);
-  const hit = model(S, name, p, { ...o, pose });
-  if (hit && hit.px > 20 && /^(ella|max)-/.test(name)) face(S, m, hit, pose, o);
-  return hit;
-}
-// The people come without faces, so they get eyes and a mouth here. The four
-// corners of the front of the head are found once and followed through poses.
-const fronts = new Map();
-function corners(m) {
-  let c = fronts.get(m);
-  if (c) return c;
-  const p = m.poses[0],
-    best = [null, null, null, null],
-    s = [9, 9, -9, -9];
-  for (let i = 0; i < m.v; i++) {
-    const x = p[i * 3],
-      y = p[i * 3 + 1],
-      z = p[i * 3 + 2];
-    if (
-      y < 0.5 ||
-      y > 0.8 + 0.12 * (m.tall - 1) + 0.02 ||
-      z < 0.18 ||
-      z > 0.27 ||
-      Math.abs(x) > 0.27
-    )
-      continue;
-    const q = [x + y * 1.5, -x + y * 1.5, x + 0 - y * 1.5, -x - y * 1.5];
-    q.forEach((v, j) => {
-      const now = j < 2 ? v < s[j] : -v > s[j];
-      if (now) ((s[j] = j < 2 ? v : -v), (best[j] = i));
-    });
-  }
-  fronts.set(m, (c = best.includes(null) ? [] : best));
-  return c;
-}
-function face(S, m, hit, pose, o) {
-  const c = corners(m);
-  if (!c.length) return;
-  const { g, v } = S,
-    pts = m.poses[pose % m.poses.length],
-    a = Math.cos(hit.yaw),
-    b = Math.sin(hit.yaw),
-    k = hit.px,
-    see = (i) => {
-      const x = pts[i * 3],
-        y = pts[i * 3 + 1],
-        z = pts[i * 3 + 2];
-      return [
-        hit.X + (x * a - z * b) * k * (o.wide ?? 1),
-        hit.Y + ((x * b + z * a) * v.sp - y * v.cp) * k * (o.high ?? 1),
-      ];
-    },
-    [ll, lr, ul, ur] = c.map(see),
-    // Which way round the four points run tells whether they face us.
-    turn =
-      (lr[0] - ll[0]) * (ul[1] - ll[1]) - (lr[1] - ll[1]) * (ul[0] - ll[0]);
-  if (turn > -0.012 * k * k) return;
-  const at = (x, y) =>
-      [0, 1].map((i) => mix(mix(ll[i], lr[i], x), mix(ul[i], ur[i], x), y)),
-    wide = Math.hypot(lr[0] - ll[0], lr[1] - ll[1]) / (0.36 * k),
-    shut =
-      (S.t * 0.31 + (o.seed ?? 0) * 0.37 + m.v * 0.013) % 1 < 0.035 ||
-      (o.act === "sit" && S.asleep > 0.5),
-    r = 0.034 * k;
-  const was = g.globalAlpha;
-  g.globalAlpha = was * (o.alpha ?? 1);
-  g.fillStyle = "#1b1420";
-  for (const x of [0.24, 0.76]) {
-    const [X, Y] = at(x, 0.52);
-    g.beginPath();
-    g.ellipse(
-      X,
-      Y,
-      Math.max(0.5, r * 0.8 * wide),
-      shut ? r * 0.2 : r * 1.3,
-      0,
-      0,
-      TAU,
-    );
-    g.fill();
-  }
-  if (k > 60) {
-    g.fillStyle = "#ffffff";
-    if (!shut)
-      for (const x of [0.24, 0.76]) {
-        const [X, Y] = at(x, 0.6);
-        g.beginPath();
-        g.arc(X - r * 0.2, Y, r * 0.36, 0, TAU);
-        g.fill();
-      }
-    const l = at(0.4, 0.23),
-      n = at(0.5, (S.pick?.grey ?? 0) > 0.2 && o.act !== "cheer" ? 0.25 : 0.12),
-      q = at(0.6, 0.23);
-    g.strokeStyle = "#5a2a28";
-    g.lineWidth = Math.max(1, r * 0.42);
-    g.lineCap = "round";
-    g.beginPath();
-    g.moveTo(...l);
-    g.quadraticCurveTo(...n, ...q);
-    g.stroke();
-    g.lineCap = "butt";
-  }
-  g.globalAlpha = was;
+  return model(S, name, p, { ...o, pose });
 }
 // A real cloud: round puffs, lit from above, grey below.
 export function puffs(S, p, size, seed = 0, a = 1) {

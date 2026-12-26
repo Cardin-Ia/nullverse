@@ -1,9 +1,10 @@
-// What a sung word puts on the record. One line each:
+// What a sung word does to the record. One line each:
 //   name | words and phrases | how it shows | themes it speaks for | pull
-// How it shows: an emoji is a picture that stands on the record, #name is a 3D
-// model, !name is a change of the whole scene (see wonders.js). Several may be
-// joined with a space. Themes steer the Auto Director. pull says how much one
+// How it shows: !name is a change of the whole scene (see shows.js). An emoji or
+// a #model is only the word's picture on buttons. What it builds on the record
+// is listed in things.js. Themes steer the Auto Director. pull says how much one
 // mention tells about a song: common words like love or night tell very little.
+import { answers, built } from "./things.js";
 const table = `
 Sweater | sweater sweaters hoodie hoodies jumper cardigan pullover | !knit 🧥 | cold autumn cozy | 1.6
 Scarf | scarf scarves mittens beanie | 🧣 | cold autumn cozy | 1.4
@@ -317,9 +318,12 @@ for (const line of table.trim().split("\n")) {
     pictures: shows.filter((s) => !/^[#!]/.test(s)),
     models: shows.filter((s) => s[0] === "#").map((s) => s.slice(1)),
     wonders: shows.filter((s) => s[0] === "!").map((s) => s.slice(1)),
+    things: built[name] ?? [],
     themes: themes.split(/\s+/),
     pull: +pull,
   };
+  if (answers[name] && !library[name].wonders.length)
+    library[name].wonders.push(answers[name]);
 }
 export const entryNames = Object.keys(library);
 

@@ -47,10 +47,12 @@ import { lyricsOver, signsIn } from "./words.js";
 import { fullness, moving, standing, worldOf } from "./world.js";
 import { canHave } from "./worlds.js";
 import { traveller } from "./traveller.js";
-import { lookOf, model } from "./cast.js";
+import { lookOf } from "./cast.js";
 import { modelOf } from "./mesh.js";
-import { drawPicture } from "./pictures.js";
-import { casting, spellAmong, spellOf } from "./spell.js";
+import { group } from "./group.js";
+import { layoutOf } from "./layouts.js";
+import { lifted, moved, riseAt, terrain, upon, within } from "./terrain.js";
+import { casting, sitesNow, spellAmong, spellOf } from "./spell.js";
 import { shows } from "./shows.js";
 import { library } from "./lexicon.js";
 import { allFx } from "./fx.js";
@@ -93,6 +95,8 @@ export function liveScene(t, state, W, H) {
     { song, part, pick } = S,
     act = S.act;
   S.live = true;
+  S.lay = layoutOf(S.set, S.seed);
+  S.way = S.lay.way;
   S.swapAge = swap ? t - swap.t : 99;
   S.t = t;
   S.season = pick.season;
@@ -220,17 +224,10 @@ export function liveScene(t, state, W, H) {
       S.taps.push({ ...m, u: t - m.t });
   for (const m of state.pokes ?? [])
     S.taps.push({ n: m.n, x: m.x, z: m.z, u: (m.now ?? 0) - m.at, free: true });
-  S.world = worldOf(S.set, S.way, S.seed, S.plan.list);
+  S.world = worldOf(S.set, S.seed, S.plan.list);
   S.traveller = S.world.spec.walk ?? { name: "ella-a", size: 0.2 };
   S.moments = moments;
   S.look = lookOf(S);
-  S.wordLook = {
-    ...S.look,
-    id: S.look.id + "|word",
-    key: S.look.key.map((x) => Math.min(0.95, x * 1.25 + 0.12)),
-    fill: S.look.fill.map((x) => Math.min(0.72, x * 1.1 + 0.12)),
-  };
-  S.kept = [];
   S.tints = [];
   S.veil = [];
   S.mist = [];
@@ -387,11 +384,19 @@ function frame(g, W, H, t, state) {
     { song, layout, set, way, c, world, strength } = S;
   S.g = g;
   S.base = layout.k;
-  const spin =
-    -(
+  S.spin0 = want.spin;
+  S.turnAt = (t) =>
+    spinAt(song.depart, song, want.spin, state.grid) -
+    spinAt(t, song, want.spin, state.grid);
+  const { lay } = S,
+    turned = -(
       spinAt(t, song, want.spin, state.grid) -
       spinAt(song.depart, song, want.spin, state.grid)
-    ) + (state.look?.spin ?? 0);
+    ),
+    hand = state.look?.spin ?? 0,
+    // A plan with a front swings to and fro on the turning record. A hand on the
+    // vinyl still takes it all the way round.
+    spin = (lay.turns ? turned : swing(S, want.spin)) + hand;
   const shot = lastOf(S.moments, "camera", t),
     parts =
       shot && t - shot.t < (shot.d ?? 8)
@@ -475,6 +480,7 @@ function frame(g, W, H, t, state) {
     spin,
   }));
   v.tilted = !!roll;
+  v.wheel = turned + hand + cam.yaw;
   S.polar = (r, a) => {
     const at = a + v.turn;
     return {
@@ -489,7 +495,15 @@ function frame(g, W, H, t, state) {
     return { ...S.polar(p.r, p.a), turn: p.dir + v.turn, r: p.r, a: p.a };
   };
   S.spotAt = S.polar;
-  const hero = (S.hero = { ...S.spot(S.s), y: 0, rise: 1 });
+  const hero = (S.hero = { ...S.spot(S.s), y: 0, rise: 1 }),
+    heroHigh = (S.heroHigh = riseAt(lay, S.s));
+  // How high the ground is under a place on the screen.
+  S.lift = (p) => {
+    if (!lay.raise.length) return 0;
+    const cos = Math.cos(v.turn),
+      sin = Math.sin(v.turn);
+    return lay.high(p.x * cos + p.z * sin, p.z * cos - p.x * sin);
+  };
   // Something was tapped: it hops, spins and throws sparks.
   const tapped = (x, z, name, reach = 0.07) => {
     let q = 0;
@@ -544,9 +558,10 @@ function frame(g, W, H, t, state) {
   platter(S);
   // The whole way is pressed into it. The part already travelled shines.
   road(S);
+  terrain(S);
   shine(S);
   weatherOn(S);
-  set.base?.(S);
+  if (lay.turns || /^(Underwater|Haunted)/.test(set.name)) set.base?.(S);
   effectsBase(S);
   each(S, "base");
 
@@ -575,6 +590,7 @@ function frame(g, W, H, t, state) {
       );
     return most;
   };
+  S.sites = sitesNow(S, S.spell);
   const late = arrival(S),
     unders = [],
     warmUp = ease(S.progress * 2.4);
@@ -587,19 +603,26 @@ function frame(g, W, H, t, state) {
     o.now = rise * (o.first ? 0.9 + 0.1 * warmUp : 1);
     if (S.asleep > 0) rise *= 1 - 0.12 * ease(S.asleep * 2 - o.r1);
     rise *= 1 - 0.4 * S.wow("fall") * o.r2;
+    // What is small makes room for what the words build.
+    if (!o.hero && o.layer !== "tall")
+      for (const q of S.sites) {
+        const d = Math.hypot(o.px - q.px, o.py - q.py);
+        if (d < q.size * 0.55 + o.size0) rise *= 1 - 0.9 * q.a;
+      }
     if (rise < 0.03) return;
     const at = o.a + v.turn,
       x = Math.cos(at) * o.r,
       z = Math.sin(at) * o.r,
       X = v.X(x),
-      Y = v.Y(0, z);
+      Y = v.Y(o.h0, z);
     if (X < -0.3 * k || X > W + 0.3 * k || Y < -0.15 * k || Y > H + 0.6 * k)
       return;
     o.woke = ease(clamp(since / 1.6 + 0.2));
     o.grown = clamp(0.35 * warmUp + 0.65 * ease(since / 3 + 0.1));
     const poke = S.taps.length ? tapped(x, z) : 0,
       hop = 1 + S.hop * (0.4 + 0.8 * o.r4) * (o.heavy ? 0.35 : 1) + 0.35 * poke;
-    const most = limits(x, z, o.old ? (o.w ?? 0.06) / 2 : o.size0),
+    const big = o.big ?? 1,
+      most = limits(x, z, o.old ? ((o.w ?? 0.06) / 2) * big : o.size0) / big,
       wave = 0.05 * S.wow("rise") * o.r1 + 0.16 * poke;
     if (o.old) {
       const p = {
@@ -621,15 +644,18 @@ function frame(g, W, H, t, state) {
         if (most < h) p.rise *= Math.max(0.12, most / h);
         p.h = h;
       }
-      if (set.under) unders.push(() => set.under(S, o, p));
+      // Drawn a little larger than it was, on its own spot.
+      const near = moved(v, x * (1 - big), z * (1 - big), o.h0, big);
+      if (set.under)
+        unders.push(() => within(S, near, () => set.under(S, o, p)));
       push(z + (o.near ?? 0), () => {
-        set.pieces[o.kind](S, o, p);
+        within(S, near, () => set.pieces[o.kind](S, o, p));
         S.touch?.(
           {
             X,
             Y,
-            top: Y - (p.h ?? 0.1) * v.k * v.cp,
-            px: Math.max(0.05, p.h ?? 0.1) * v.k,
+            top: Y - (p.h ?? 0.1) * big * v.k * v.cp,
+            px: Math.max(0.05, p.h ?? 0.1) * big * v.k,
           },
           o.kind,
           p,
@@ -639,14 +665,29 @@ function frame(g, W, H, t, state) {
       return;
     }
     const p = { x, z, y: wave, turn: o.look + v.turn + 1.5 * poke, rise, most };
-    if (o.size > 0.09 && !S.lean) unders.push(() => cast(S, p, o));
-    push(z, () => standing(S, o, p));
+    if (o.hero) {
+      const h = (modelOf(o.name)?.tall ?? 1) * o.scale * v.cp,
+        dz = (z - hero.z) * v.sp;
+      if (dz > 0.02 && dz < h)
+        p.behind =
+          1 - ease((Math.abs(x - hero.x) - o.scale * 0.3 - 0.05) / 0.12);
+    }
+    if (o.size > 0.09 && !S.lean)
+      unders.push(() => lifted(S, o.h0, () => cast(S, p, o)));
+    push(z, () => lifted(S, o.h0, () => standing(S, o, p)));
   });
   for (const f of unders) f();
   world.movers.forEach((o) => moving(S, push, o));
-  set.center?.(S, push);
-  set.live?.(S, push);
-  traveller(S, push, hero);
+  if (lay.center && set.center) {
+    const { x, y, s } = lay.center,
+      q = S.polar(Math.hypot(x, y), Math.atan2(y, x)),
+      near = moved(v, q.x, q.z, lay.high(x, y), s);
+    within(S, near, () =>
+      set.center(S, (z, f) => push(q.z + z * s, () => within(S, near, f))),
+    );
+  }
+  if (lay.turns || set.name === "Retro Arcade") set.live?.(S, push);
+  lifted(S, heroHigh, () => traveller(S, upon(S, push, heroHigh), hero));
   signsIn(S, push, state);
   among(S, push);
   effectsAmong(S, push);
@@ -658,7 +699,7 @@ function frame(g, W, H, t, state) {
   // Air lies between the far half and the near one.
   let hazed = false;
   for (const [z, , f] of items) {
-    if (!hazed && z > -0.42) ((hazed = true), haze(S));
+    if (!hazed && z > -0.46) ((hazed = true), haze(S));
     f();
   }
   set.front?.(S);
@@ -669,7 +710,6 @@ function frame(g, W, H, t, state) {
   weatherOver(S, true);
   each(S, "over");
   tone(S);
-  for (const f of S.kept) f();
   g.restore();
   veil(S);
   if (!S.lean) bloom(S);
@@ -703,13 +743,21 @@ function frame(g, W, H, t, state) {
   void planOf;
   return S;
 }
+// A slow swing, a quarter of a turn from end to end.
+function swing(S, speed) {
+  if (/^(Still|Off|None)/.test(speed ?? "")) return 0;
+  return 0.36 * Math.sin((S.beat / 64) * TAU);
+}
+// These happen around the traveller, on whatever ground that is.
+const aroundHero = new Set(["hands", "eyes", "spot", "steps"]);
 // Every show a word has called, at its hook.
 function each(S, hook, push) {
   for (const [name, { a, o }] of S.wows) {
     const f = shows[name][hook];
     if (!f) continue;
     S.g.save();
-    push ? f(S, push, a, o) : f(S, a, o);
+    const at = aroundHero.has(name) ? S.heroHigh : 0;
+    lifted(S, at, () => (push ? f(S, upon(S, push, at), a, o) : f(S, a, o)));
     S.g.restore();
   }
 }
@@ -733,20 +781,24 @@ function cast(S, p, o) {
   g.fill();
   g.restore();
 }
+// Air gathers at the far edge and is gone before the middle, so it tells how
+// deep the town is and hides nothing in it.
 function haze(S) {
   const { g, v, c, W } = S,
-    y1 = v.Y(0, 0.05),
-    y0 = v.Y(0.5, -1),
+    y0 = v.Y(0.62, -1),
+    y1 = v.Y(0, -0.22),
     m = g.createLinearGradient(0, y0, 0, y1),
     air = blend(c.air ?? c.wall, c.wall, 0.35),
-    a =
-      0.2 +
-      0.28 * (S.pick.grey ?? 0) +
-      0.12 * (1 - c.night) +
-      0.22 * S.wow("fog");
+    a = clamp(
+      0.14 +
+        0.2 * (S.pick.grey ?? 0) +
+        0.08 * (1 - c.night) +
+        0.22 * S.wow("fog") +
+        0.16 * (S.fog ?? 0),
+    );
   m.addColorStop(0, fade(air, 0));
-  m.addColorStop(0.35, fade(air, clamp(a)));
-  m.addColorStop(0.7, fade(air, clamp(a * 0.55)));
+  m.addColorStop(0.45, fade(air, a));
+  m.addColorStop(0.72, fade(air, a * 0.4));
   m.addColorStop(1, fade(air, 0));
   g.fillStyle = m;
   g.fillRect(-W * 0.1, y0, W * 1.2, y1 - y0);
@@ -764,45 +816,35 @@ function placed(S, push, tapped) {
     if (u > stay + 0.5) continue;
     const e = library[m.n],
       p = S.polar(m.r ?? 0.35 + 0.5 * hash(n * 7), m.a ?? hash(n * 13) * TAU),
-      pop =
-        settle(clamp(u / 0.55)) *
-        (1 - ease((u - stay) / 0.5)) *
-        (1 - ease((S.asleep - 0.8) / 0.2) * 0.4),
+      gone =
+        (1 - ease((u - stay) / 0.5)) * (1 - ease((S.asleep - 0.8) / 0.2) * 0.4),
       poke = tapped(p.x, p.z),
-      first = e.models[0],
-      size =
-        (first && modelOf(first)?.tall > 0.8 ? 0.26 : 0.21) *
-        pop *
-        (1 + S.hop * 0.8 + 0.3 * poke);
-    if (size < 0.01 || !(e.pictures.length + e.models.length)) continue;
-    push(p.z, () => {
-      const px = size * v.k;
-      pool(
-        v,
-        S.c.warm,
-        p.x,
-        p.z,
-        size * 0.8,
-        0.5 * Math.exp(-u * 0.8) + 0.16,
-        0,
-      );
-      if (first && modelOf(first)) {
-        const hit = model(
-          S,
-          first,
-          { ...p, y: 0.12 * poke, turn: p.turn + 3 * poke },
-          { size: size * 1.15, lit: S.lamps },
+      size = 0.3 * gone,
+      h = S.lift(p);
+    if (size < 0.01) continue;
+    push(p.z, () =>
+      lifted(S, h, () => {
+        pool(
+          S.v,
+          S.c.warm,
+          p.x,
+          p.z,
+          size * 0.8,
+          0.4 * Math.exp(-u * 0.8) + (e.things.length ? 0.1 : 0.4),
+          0,
         );
-        if (hit) S.touch?.(hit, m.n, p, {});
-      } else {
-        const X = v.X(p.x),
-          Y = v.Y(0.12 * poke, p.z);
-        drawPicture(S, e.pictures[0] ?? "✨", X, Y - px * 0.46, px, {
-          tilt: 0.3 * poke,
-        });
-        S.touch?.({ X, Y, top: Y - px, px }, m.n, p, {});
-      }
-    });
+        const hit = group(
+          S,
+          e,
+          { ...p, y: 0.12 * poke, turn: Math.PI / 2 + 3 * poke },
+          { size, u, hop: S.hop * 0.5 + 0.2 * poke },
+        );
+        const X = S.v.X(p.x),
+          Y = S.v.Y(0, p.z),
+          px = size * v.k;
+        S.touch?.(hit ?? { X, Y, top: Y - px * 0.5, px }, m.n, p, {});
+      }),
+    );
   }
 }
 function spray(S, m) {
@@ -856,7 +898,7 @@ function tone(S) {
   // All tints in one go: the cold of a grey day, the light of the hour, the
   // color of this part of the song, and what the words bring.
   const tints = [
-    ["#6f8ea8", 0.5 * grey],
+    ["#64798c", 0.42 * grey],
     [warm[0], warm[1] * (1 - grey * 0.6)],
     [c.air ?? c.wall, c.night < 0.9 ? 0.1 * (1 - c.night) * (1 - grey) : 0],
     ...S.tints,

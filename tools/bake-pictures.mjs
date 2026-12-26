@@ -5,7 +5,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { library } from "../record/lexicon.js";
-import { deskPictures } from "../record/desk.js";
 const [from, libs = process.cwd()] = process.argv.slice(2),
   sharp = createRequire(path.resolve(libs, "x.js"))("sharp"),
   size = 168,
@@ -18,7 +17,6 @@ const extra =
 const names = [
   ...new Set([
     ...Object.values(library).flatMap((e) => e.pictures),
-    ...deskPictures,
     ...extra,
   ]),
 ];
