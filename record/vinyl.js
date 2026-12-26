@@ -180,6 +180,7 @@ const grooves = (q, R, c, tone, strength, words) => {
 export const records = {
   "Classic Black": {
     note: "deep black, quiet shine",
+    fits: "Night Sad Hard",
     sheen: 0.5,
     paint(q, R, c, picture, words) {
       plate(q, R, "#08070c");
@@ -189,6 +190,7 @@ export const records = {
   },
   Clear: {
     note: "see-through, light bends in it",
+    fits: "Wonder Sad",
     sheen: 1,
     ground: 0.72,
     paint(q, R, c, picture, words) {
@@ -205,6 +207,7 @@ export const records = {
   },
   Colored: {
     note: "pressed in the cover's color",
+    fits: "Love Party Chill",
     sheen: 0.7,
     ground: 0.78,
     paint(q, R, c, picture, words) {
@@ -219,6 +222,7 @@ export const records = {
   },
   Marble: {
     note: "two colors swirled together",
+    fits: "Chill Wonder",
     sheen: 0.7,
     ground: 0.74,
     paint(q, R, c, picture, words) {
@@ -254,6 +258,7 @@ export const records = {
   },
   "Picture Disc": {
     note: "the whole cover pressed in",
+    fits: "Love Night",
     sheen: 0.85,
     ground: 0.62,
     picture: true,
@@ -285,6 +290,7 @@ export const records = {
   },
   "Glow Grooves": {
     note: "the grooves light up with the bass",
+    fits: "Party",
     sheen: 0.4,
     glow: true,
     paint(q, R, c, picture, words) {
@@ -295,6 +301,7 @@ export const records = {
   },
   "Gold Record": {
     note: "for the hits",
+    fits: "Hype",
     sheen: 1,
     ground: 0.8,
     paint(q, R, c, picture, words) {
@@ -309,6 +316,7 @@ export const records = {
   },
   Splatter: {
     note: "paint thrown from the middle",
+    fits: "Hard Party",
     sheen: 0.65,
     ground: 0.76,
     paint(q, R, c, picture, words) {
@@ -338,10 +346,9 @@ export const records = {
 };
 
 // Sizes snap to steps, so a slow zoom does not repaint anything.
-const crisp = (k, detail) =>
-  Math.max(40, Math.ceil((k * 1.12 * detail) / 60) * 60);
+const crisp = (k) => Math.max(40, Math.ceil((k * 1.12) / 60) * 60);
 export function discPicture(S) {
-  const R = crisp(S.base, S.detail),
+  const R = crisp(S.base),
     { c, record, picture, words } = S;
   return shelf(
     "disc" + [record, c.key, R, S.pictureKey, S.wordKey].join("|"),
@@ -354,7 +361,7 @@ export function discPicture(S) {
 }
 // The land of a set, and the way through it, from above.
 export function groundPicture(S) {
-  const R = crisp(S.base, S.detail);
+  const R = crisp(S.base);
   return shelf("ground" + [S.set.name, S.c.key, R, S.wordKey].join("|"), () => {
     const q = surface(2 * R, 2 * R),
       g = q.getContext("2d");
@@ -363,7 +370,7 @@ export function groundPicture(S) {
   });
 }
 export function pathPicture(S) {
-  const R = crisp(S.base, S.detail);
+  const R = crisp(S.base);
   return shelf("path" + [S.set.name, S.c.key, R, S.wordKey].join("|"), () => {
     const q = surface(2 * R, 2 * R),
       g = q.getContext("2d");
@@ -601,21 +608,32 @@ export function road(S) {
 export const bodies = {
   Midnight: {
     note: "dark lacquer",
+    fits: "Night Sad Hard",
     color: (c) => blend(c.wall, "#07060d", 0.34),
   },
   Walnut: {
     note: "warm wood",
+    fits: "Chill Love",
     wood: true,
     color: (c) => c.see("#6b3f24", 0.12),
   },
   Aluminum: {
     note: "brushed metal",
+    fits: "Hype Hard",
     brushed: true,
     color: (c) => c.see("#a7abb8", 0.05),
   },
-  White: { note: "gloss white", color: (c) => c.see("#e9e6ec", 0.1) },
-  Neon: { note: "edge lit", color: () => "#0a0912", neon: true },
-  Pink: { note: "bubblegum", color: (c) => c.see("#ff8fc0", 0.1) },
+  White: {
+    note: "gloss white",
+    fits: "Wonder Love",
+    color: (c) => c.see("#e9e6ec", 0.1),
+  },
+  Neon: { note: "edge lit", fits: "Party", color: () => "#0a0912", neon: true },
+  Pink: {
+    note: "bubblegum",
+    fits: "Love",
+    color: (c) => c.see("#ff8fc0", 0.1),
+  },
 };
 export const reach = {
   l: -1.2,
@@ -799,11 +817,17 @@ export function page(
 
 // ---- The arm
 export const arms = {
-  "S-Curve": { note: "curved tube", curve: 1 },
-  Straight: { note: "straight and thin", curve: 0 },
-  Chrome: { note: "polished S", curve: 1, color: "#d9deea" },
-  Wood: { note: "wooden wand", curve: 0.35, color: "#a5673c", wide: 1.35 },
-  Neon: { note: "a line of light", curve: 1, neon: true },
+  "S-Curve": { note: "curved tube", fits: "Night Sad Love", curve: 1 },
+  Straight: { note: "straight and thin", fits: "Hard Wonder", curve: 0 },
+  Chrome: { note: "polished S", fits: "Hype", curve: 1, color: "#d9deea" },
+  Wood: {
+    note: "wooden wand",
+    fits: "Chill Love",
+    curve: 0.35,
+    color: "#a5673c",
+    wide: 1.35,
+  },
+  Neon: { note: "a line of light", fits: "Party", curve: 1, neon: true },
 };
 export const post = { x: 1.03, z: -0.66, h: 0.2 };
 const long = 0.94;

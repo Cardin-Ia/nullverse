@@ -209,6 +209,7 @@ function rails(S, push) {
 export default {
   name: "Carnival",
   note: "the groove is a roller coaster",
+  fits: "Party Love",
   tags: { Pop: 1.5, Electronic: 0.8, Rock: 0.6 },
   words:
     "carnival circus ride rollercoaster coaster wheel fun laugh candy balloon game summer magic crazy clown spin round play happy smile",

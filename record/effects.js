@@ -27,6 +27,7 @@ const big = (S) => clamp(0.25 + 0.55 * S.level + 0.5 * S.drop);
 export const effects = {
   Shockwaves: {
     note: "rings run out with the kick",
+    fits: "Party Hype Hard Night",
     base(S) {
       const { g, v, c, song } = S;
       flat(v, 0.002, 0, () => {
@@ -42,6 +43,7 @@ export const effects = {
   },
   Equalizer: {
     note: "bars stand round the rim",
+    fits: "Party Hype",
     among(S, push) {
       const { v, c, g } = S,
         n = 72;
@@ -72,6 +74,7 @@ export const effects = {
   },
   "Light Trails": {
     note: "the traveller leaves a line of light",
+    fits: "Night Party Wonder",
     base(S) {
       const { g, v, c, way } = S;
       if (S.s <= 0) return;
@@ -101,9 +104,13 @@ export const effects = {
       });
     },
   },
-  "Glow Grooves": { note: "the grooves burn with the sound" },
+  "Glow Grooves": {
+    note: "the grooves burn with the sound",
+    fits: "Wonder Party Sad",
+  },
   Lasers: {
     note: "beams sweep out of the middle",
+    fits: "Party",
     over(S) {
       const { g, v, c } = S,
         a = big(S),
@@ -147,6 +154,7 @@ export const effects = {
   },
   Searchlights: {
     note: "two beams look for something in the sky",
+    fits: "Hype Party",
     behind(S) {
       const { g, v } = S;
       const s = keep("search", () => {
@@ -179,6 +187,7 @@ export const effects = {
   },
   Strobe: {
     note: "white hits on the drop, never faster than three a second",
+    fits: "Party Hard",
     over(S) {
       // Slow enough to be safe for people who react to flashing light.
       const every = Math.max(1, Math.ceil(0.36 / S.song.beat)),
@@ -194,10 +203,12 @@ export const effects = {
   },
   Fireworks: {
     note: "bursts over the skyline",
+    fits: "Hype",
     behind: (S) => fireworks(S, 0.5 + 0.5 * S.drop),
   },
   Sparkles: {
     note: "hi-hats scatter glitter",
+    fits: "Love Wonder Night",
     over(S) {
       const { g, v, c, t } = S;
       for (let j = 0; j < 46; j++) {
@@ -222,10 +233,12 @@ export const effects = {
   },
   Hearts: {
     note: "they rise from the grooves",
+    fits: "Love",
     over: (S) => hearts(S, 0.55 + 0.3 * S.level),
   },
   "Music Notes": {
     note: "notes float off the needle",
+    fits: "Chill Love",
     over(S) {
       const { g, v, c, t } = S;
       g.textAlign = "center";
@@ -250,6 +263,7 @@ export const effects = {
   },
   Crowd: {
     note: "small fans jump along the front edge",
+    fits: "Party Hype",
     front(S) {
       const { v } = S,
         n = 40;
@@ -273,6 +287,7 @@ export const effects = {
   },
   "Stage Smoke": {
     note: "low fog that catches the light",
+    fits: "Hard Hype Sad",
     over(S) {
       const { g, v, c, t } = S;
       for (let j = 0; j < 14; j++) {
@@ -293,6 +308,7 @@ export const effects = {
   },
   "Disco Dots": {
     note: "spots of light wander over everything",
+    fits: "Party",
     over(S) {
       const { v, c, t } = S;
       for (let j = 0; j < 40; j++) {
@@ -311,6 +327,7 @@ export const effects = {
   },
   Bubbles: {
     note: "they wobble up and pop",
+    fits: "Chill Wonder",
     over(S) {
       const { g, v, t, c } = S;
       for (let j = 0; j < 22; j++) {
@@ -333,7 +350,7 @@ export const effects = {
       g.globalAlpha = 1;
     },
   },
-  Shake: { note: "drops rattle the table" },
+  Shake: { note: "drops rattle the table", fits: "Hard Hype" },
 };
 function ring(g, color, u, a) {
   const r = 0.06 + 0.93 * u;
@@ -413,7 +430,7 @@ function hearts(S, a) {
   }
   g.globalAlpha = 1;
 }
-const picked = (S) => S.pick.effects.map((n) => effects[n]).filter(Boolean);
+const picked = (S) => S.fxNow.map((n) => effects[n]).filter(Boolean);
 export const effectsBehind = (S) => picked(S).forEach((e) => e.behind?.(S));
 export function effectsBase(S) {
   picked(S).forEach((e) => e.base?.(S));

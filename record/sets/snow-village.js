@@ -227,6 +227,7 @@ export const cabin = (S, o, p) =>
 export default {
   name: "Snow Village",
   note: "a sleigh, warm windows and chimney smoke",
+  fits: "Wonder Chill Love",
   tags: { Emotional: 1.1, Chill: 1.1, Pop: 0.7 },
   words:
     "snow winter cold frozen ice december january cabin village warm fire coat mountain white silent",

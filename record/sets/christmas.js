@@ -179,6 +179,9 @@ export default {
   ...village,
   name: "Christmas Wonderland",
   note: "a toy train, gingerbread, and the big tree",
+  fits: "",
+  own: true,
+  sure: "christmas xmas santa jingle mistletoe reindeer sleigh noel",
   tags: { Pop: 0.4, Chill: 0.4, Emotional: 0.3 },
   words:
     "christmas xmas santa jingle bells reindeer merry holiday mistletoe sleigh noel gift gifts present presents tree snowman carol holly december",

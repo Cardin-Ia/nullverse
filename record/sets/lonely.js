@@ -60,6 +60,7 @@ function block(S, o, p) {
 export default {
   name: "Lonely Room",
   note: "a dark town, one window, one person",
+  fits: "Sad",
   tags: { Emotional: 1.8, Chill: 0.8 },
   words:
     "alone lonely lost empty miss missing cry crying tears sad goodbye gone leave left broken heartbreak sorry silence quiet dark room window sleep",
@@ -80,7 +81,7 @@ export default {
   verbs: ["lights.dim", "shadow.follow", "window.wait"],
   hour: "Night",
   weather: "None",
-  backdrops: ["Bedroom Desk", "Dorm Desk"],
+  backdrops: ["City Window", "Bedroom Desk"],
   tones: {
     wall: "#10192c",
     shelf: "#2a3f63",

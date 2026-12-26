@@ -7,6 +7,7 @@ import {
   canEncodeAudio,
 } from "mediabunny";
 import { draw } from "./scene";
+import { coverReady } from "./record/cover.js";
 let registered = false;
 async function aac() {
   if (!registered && !(await canEncodeAudio("aac"))) {
@@ -72,6 +73,8 @@ export async function encode(buffer, state, progress, options = {}) {
   if (!(end > start)) throw Error("Choose a longer range.");
   const sound = !silent && !!buffer.getChannelData;
   if (sound) await aac();
+  // The label shows the cover from the first frame on.
+  if (state.record?.on && state.cover) await coverReady(state.cover);
   const c = document.createElement("canvas");
   c.width = width;
   c.height = height;

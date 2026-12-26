@@ -82,6 +82,7 @@ function stream0(S) {
 export default {
   name: "Forest Campfire",
   note: "a lantern between the trees, friends round a fire",
+  fits: "Chill Wonder Hard",
   tags: { Chill: 1.2, Emotional: 1.1, Rock: 0.7 },
   words:
     "fire campfire forest tree trees wood woods wild lost wander wandering leaves smoke ember burn lantern wolf river mountain friends",

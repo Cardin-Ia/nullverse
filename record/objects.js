@@ -54,6 +54,7 @@ const lying = (S, p, turn, paint) => {
 export const things = {
   "Coffee Mug": {
     note: "steam curls off it",
+    fits: "Chill Sad",
     likes: "flat",
     draw(S, p) {
       const { g, v, c } = S,
@@ -91,6 +92,7 @@ export const things = {
   },
   "House Plant": {
     note: "leaves that sway with the bass",
+    fits: "Chill Love",
     likes: "tall",
     draw(S, p) {
       const { g, v, c, t } = S,
@@ -127,6 +129,7 @@ export const things = {
   },
   Headphones: {
     note: "left on the desk, still playing",
+    fits: "Chill Hype Night",
     likes: "flat",
     draw(S, p) {
       const { v, c } = S;
@@ -164,6 +167,7 @@ export const things = {
   },
   Cassettes: {
     note: "a few old mixtapes",
+    fits: "Hype Chill Night",
     likes: "flat",
     draw(S, p) {
       const { v, c } = S;
@@ -216,6 +220,7 @@ export const things = {
   },
   Candle: {
     note: "one flame that leans with the vocals",
+    fits: "Love Sad",
     likes: "tall",
     draw(S, p) {
       const { g, v, c, t } = S;
@@ -260,6 +265,7 @@ export const things = {
   },
   "Lava Lamp": {
     note: "slow blobs in the cover's colors",
+    fits: "Wonder Party",
     likes: "tall",
     draw(S, p) {
       const { g, v, c, t } = S,
@@ -317,6 +323,7 @@ export const things = {
   },
   Cat: {
     note: "watches the record go round",
+    fits: "Chill Love",
     likes: "tall",
     draw(S, p) {
       const { g, v, c, t } = S,
@@ -413,6 +420,7 @@ export const things = {
   },
   Speakers: {
     note: "the cones thump on every kick",
+    fits: "Party Hype Hard",
     likes: "pair",
     draw(S, p) {
       const { g, v, c } = S,
@@ -476,6 +484,7 @@ export const things = {
   },
   "Album Sleeve": {
     note: "your cover, leaning on the wall",
+    fits: "Hype Night Sad",
     likes: "tall",
     draw(S, p) {
       const { g, v, c, picture } = S,
@@ -536,6 +545,7 @@ export const things = {
   },
   "Fairy Lights": {
     note: "a string of small lamps above it all",
+    fits: "Love Wonder",
     likes: "wall",
     draw(S) {
       const { g, v, c } = S,
@@ -570,6 +580,7 @@ export const things = {
   },
   Books: {
     note: "a stack you mean to finish",
+    fits: "Chill Sad",
     likes: "tall",
     draw(S, p) {
       const { v, c } = S;
@@ -600,6 +611,7 @@ export const things = {
   },
   Polaroids: {
     note: "a few snapshots of the trip",
+    fits: "Love Sad",
     likes: "flat",
     draw(S, p) {
       const { c } = S;
@@ -637,6 +649,7 @@ export const things = {
   },
   "Desk Lamp": {
     note: "a cone of warm light over the record",
+    fits: "Chill Sad",
     likes: "tall",
     draw(S, p) {
       const { g, v, c } = S,
@@ -683,6 +696,7 @@ export const things = {
   },
   "Gift Boxes": {
     note: "wrapped and waiting",
+    fits: "",
     likes: "tall",
     draw(S, p) {
       const { v, c } = S;
@@ -763,6 +777,7 @@ export function objects(S, push) {
     const thing = things[name];
     if (!thing) continue;
     if (thing.likes === "wall") {
+      S.thing ??= { x: v.X(0), y: v.Y(0.7, -1.4), wide: true };
       push(-9, () => thing.draw(S, { x: 0, z: -2 }));
       continue;
     }
@@ -772,6 +787,7 @@ export function objects(S, push) {
         Math.min(1.72, Math.max(1.42, right - 0.3)),
       ]) {
         const [a, b] = place(v, x, -1.42);
+        S.thing ??= { x: v.X(a), y: v.Y(0, b) };
         push(b, () => thing.draw(S, { x: a, z: b }));
       }
       continue;
@@ -782,6 +798,8 @@ export function objects(S, push) {
       low.shift();
     if (!spot) continue;
     const [a, b] = place(v, ...spot);
+    // Thumbnails look here.
+    S.thing ??= { x: v.X(a), y: v.Y(0, b) };
     push(b, () => thing.draw(S, { x: a, z: b }));
   }
   void clamp;

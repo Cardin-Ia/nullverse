@@ -15,6 +15,12 @@ import { toHash, fromHash, pack, unpack, mend } from "./sharelink";
 import { songCard } from "./card";
 import { playbackControls } from "./controls";
 import { album, storageError, shareFile } from "./album";
+import { recordPanel } from "./record/panel.js";
+import { clean as cleanRecord, slim as slimRecord } from "./record/settings.js";
+import { best, reading } from "./record/stage.js";
+import { remember as keepPicks } from "./record/director.js";
+import { coverReady, onCover } from "./record/cover.js";
+import { pacer } from "./record/pace.js";
 let currentBlob,
   projectID,
   projectName,
@@ -33,6 +39,10 @@ import { bestCover, coverQuery, findCovers } from "./covers";
 import { kindOf } from "./genre";
 import { languageAt, paletteAt } from "./looks";
 import { resolveLink, sharedHash } from "./links";
+let rec = cleanRecord(),
+  // Until the song starts, the picture shows its best moment.
+  poster = false;
+const pace = pacer();
 let job,
   grid,
   cover,
@@ -77,6 +87,7 @@ import {
   Repeat2,
   Share2,
   Pencil,
+  Disc3,
   X,
 } from "lucide";
 import { draw, current } from "./scene";
@@ -85,6 +96,7 @@ import { tokens, tricks, writingAt } from "./direction.js";
 import { encode, compact, filename, sliceAudio } from "./encode";
 createIcons({
   icons: {
+    Disc3,
     Pencil,
     Clipboard,
     ArrowUpFromLine,
@@ -135,6 +147,7 @@ function state() {
     effects: ui.effects.value,
     glow: ui.glow.checked,
     crash: +ui.crash.value,
+    ...(rec.on ? recordState() : {}),
   };
 }
 function clock(t) {
@@ -146,7 +159,8 @@ function paint() {
   if (!buffer) return;
   let t = audio.currentTime,
     k = current(cues, t);
-  draw(canvas, t, { ...state(), sound: buffer });
+  if (rec.on) paintRecord(t);
+  else draw(canvas, t, { ...state(), sound: buffer });
   if (activeTab === "timePane") timelineUI.tick(t, !audio.paused);
   ui.seek.value = t;
   ui.time.textContent = clock(t);
@@ -196,10 +210,12 @@ function frame() {
     replayEnd = null;
     audio.pause();
   }
+  if (rec.on) pace.tick(performance.now());
   paint();
   if (!audio.paused) requestAnimationFrame(frame);
 }
 function seek(t) {
+  poster = false;
   followTick = true;
   audio.currentTime = Math.max(0, Math.min(buffer.duration, t));
   paint();
@@ -314,6 +330,8 @@ ui.play.onclick = () => {
   audio.paused ? audio.play().catch(error) : audio.pause();
 };
 audio.onplay = () => {
+  poster = false;
+  pace.rest();
   ui.begin.hidden = true;
   ui.play.replaceChildren(createElement(Pause));
   frame();
@@ -990,6 +1008,7 @@ async function load(file, project) {
     ui.change.disabled = false;
     ui.save.disabled = ui.publish.disabled = ui.shareOpen.disabled = !buffer;
     ui.playback.disabled = ui.play.disabled = !buffer;
+    settled();
   }
 }
 ui.file.onchange = async () => {
@@ -1393,6 +1412,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
       : p.spotify
         ? "Spotify controls its own speed and volume."
         : "";
+    settled();
     if (guest) return welcome();
     if (!info.silent) autoCover(!project);
     if (project) return error(restored(project));
@@ -2064,7 +2084,7 @@ async function saveProject(explicit = false) {
     draft,
     favorite,
     duration: buffer.duration,
-    direction: structuredClone(config()),
+    direction: structuredClone(keptConfig()),
     type: "Project",
     name: projectName || ui.title.textContent,
     title: ui.title.textContent,
@@ -2172,6 +2192,34 @@ ui.backup.onchange = async () => {
     ui.albumMessage.textContent = readable(e);
   }
 };
+// A saved project as the drawing code wants it.
+function albumState(item) {
+  const { direction: cfg = {}, cues, duration = 240 } = item,
+    grid = { bpm: item.bpm || 100, origin: item.origin || 0 };
+  return {
+    ...item,
+    ...cfg,
+    palette: palettes[item.theme] || item.palette || palettes.Rose,
+    ...(cfg.record
+      ? {
+          record: cleanRecord(cfg.record),
+          cover: item.art || undefined,
+          swatch: item.palette,
+        }
+      : {}),
+    grid,
+    duration,
+    intro: "None",
+    ending: "None",
+    cues: cues.map((q, i) => ({
+      ...q,
+      voice: cfg.writing,
+      words:
+        q.words ||
+        estimate(q.text, q.t, q.stop ?? cues[i + 1]?.t ?? duration, grid),
+    })),
+  };
+}
 async function listAlbum() {
   const run = ++albumRun;
   try {
@@ -2206,6 +2254,7 @@ async function listAlbum() {
     ui.albumMessage.textContent = shown.length
       ? ""
       : "No entries in this view.";
+    const stills = [];
     for (const item of shown) {
       const row = document.createElement("article"),
         video = item.type === "Video";
@@ -2227,6 +2276,14 @@ async function listAlbum() {
         thumb.append(el);
         row.onpointerenter = () => el.play().catch(() => {});
         row.onpointerleave = () => el.pause();
+      } else if (item.direction?.record?.on && item.cues?.length && !trash) {
+        const still = document.createElement("canvas");
+        still.width = 320;
+        still.height = 162;
+        thumb.append(still);
+        const st = albumState(item);
+        const show = () => still.isConnected && draw(still, best(st), st);
+        stills.push(show, () => coverReady(st.cover).then(show));
       } else if (item.art?.startsWith("data:image/")) {
         const img = new Image();
         img.src = item.art;
@@ -2245,29 +2302,9 @@ async function listAlbum() {
         };
         row.onpointerenter = () => {
           cancelAnimationFrame(albumFrame);
-          const { direction: cfg = {}, cues, duration = 240 } = item,
-            grid = { bpm: item.bpm || 100, origin: item.origin || 0 };
-          const st = {
-            ...item,
-            ...cfg,
-            palette: palettes[item.theme] || item.palette || palettes.Rose,
-            grid,
-            duration,
-            intro: "None",
-            ending: "None",
-            cues: cues.map((q, i) => ({
-              ...q,
-              voice: cfg.writing,
-              words:
-                q.words ||
-                estimate(
-                  q.text,
-                  q.t,
-                  q.stop ?? cues[i + 1]?.t ?? duration,
-                  grid,
-                ),
-            })),
-          };
+          const st = albumState(item),
+            { cues, duration } = st,
+            from = st.record?.on ? best(st) - 2 : cues[0].t + 0.2;
           const start = performance.now();
           thumb.replaceChildren(canvas);
           let last = 0;
@@ -2276,10 +2313,7 @@ async function listAlbum() {
             if (now - last > 65) {
               draw(
                 canvas,
-                Math.min(
-                  duration,
-                  cues[0].t + 0.2 + (((now - start) / 1000) % 5),
-                ),
+                Math.min(duration, from + (((now - start) / 1000) % 5)),
                 st,
               );
               last = now;
@@ -2409,6 +2443,12 @@ async function listAlbum() {
       }
       ui.entries.append(row);
     }
+    // Record scenes take a moment each, so they come in one by one.
+    for (const show of stills) {
+      await new Promise((done) => setTimeout(done, 20));
+      if (run !== albumRun || !ui.album.open) return;
+      show();
+    }
   } catch (e) {
     ui.albumMessage.textContent = storageError(e);
   }
@@ -2424,6 +2464,11 @@ ui.library.onclick = async () => {
 // Only the picture stays. A tap, Escape or leaving full screen undoes it.
 function bare(on) {
   if (on === !ui.bareOff.hidden) return;
+  if (!on && bareFrom) {
+    // It was hidden from the Record screen, so it goes back there.
+    bareFrom = false;
+    queueMicrotask(() => mode(false));
+  }
   document.body.classList.toggle("bare", on);
   ui.bareOff.hidden = !on;
   ui.dock.inert = on;
@@ -2432,13 +2477,21 @@ function bare(on) {
   else if (document.fullscreenElement)
     document.exitFullscreen().catch(() => {});
 }
-ui.bareOn.onclick = () => bare(true);
+let bareFrom = false;
+ui.bareOn.onclick = () => {
+  if (!document.body.classList.contains("karaoke")) {
+    mode(true, false);
+    bareFrom = true;
+  }
+  bare(true);
+};
 ui.bareOff.onclick = () => bare(false);
 document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement) bare(false);
 });
 // Playback reuses the studio audio element, canvas and transport.
-function mode(on) {
+function mode(on, start = true) {
+  bareFrom = false;
   bare(false);
   document.body.classList.toggle("karaoke", on);
   if (fillScreen()) paint();
@@ -2448,9 +2501,7 @@ function mode(on) {
     : guest
       ? "Open in studio"
       : "Exit playback";
-  ui.playingTitle.textContent = on
-    ? ui.title.textContent
-    : "Code-style karaoke";
+  ui.playingTitle.textContent = on ? ui.title.textContent : idleTitle();
   if (!on && guest) {
     guest = false;
     ui.begin.hidden = ui.guestKeep.hidden = true;
@@ -2458,7 +2509,7 @@ function mode(on) {
     document.body.classList.remove("guest");
     window.history.replaceState(null, "", location.pathname + location.search);
   }
-  if (on && !guest) {
+  if (on && !guest && start) {
     replayEnd = null;
     if (audio.ended) seek(0);
     audio.play().catch((e) => {
@@ -2469,7 +2520,7 @@ function mode(on) {
 }
 ui.playback.onclick = () => {
   if (!buffer) return;
-  if (!cues.some((q) => q.text.trim())) {
+  if (!rec.on && !cues.some((q) => q.text.trim())) {
     error("Generate or paste lyrics to start code-style karaoke.");
     tab("lyricsPane");
     ui.choices.scrollIntoView({ block: "center" });
@@ -2629,7 +2680,7 @@ function portable() {
   const now = state();
   return {
     title: ui.title.textContent,
-    direction: config(),
+    direction: keptConfig(),
     duration: buffer.duration,
     bpm: grid.bpm,
     origin: grid.origin,
@@ -2641,7 +2692,9 @@ function portable() {
     glow: ui.glow.checked,
     crash: ui.crash.value,
     palette:
-      ui.theme.value === "Auto" && cover?.palette ? cover.palette : undefined,
+      (ui.theme.value === "Auto" || rec.on) && cover?.palette
+        ? cover.palette
+        : undefined,
     demo: isDemo,
     hidePlayer: tucked,
     art: cover?.url,
@@ -2686,7 +2739,8 @@ async function openShare(file, download) {
   const local = !!currentBlob && !isDemo && !trackLink;
   audio.pause();
   say("");
-  if (!cues.some((q) => q.text.trim())) return error("Add lyrics first.");
+  if (!rec.on && !cues.some((q) => q.text.trim()))
+    return error("Add lyrics first.");
   const show = (url, note) => {
     ui.shareReady.hidden = false;
     ui.shareMake.hidden = true;
@@ -2764,7 +2818,8 @@ async function openShare(file, download) {
   }
   const showLong = async () => {
     say("");
-    const url = here + (await toHash(portable()));
+    const tiny = rec.on && (await tinyCover());
+    const url = here + (await toHash({ ...portable(), tiny }));
     show(
       url,
       local
@@ -2907,6 +2962,10 @@ function welcome() {
   const first = cues.find((q) => q.text.trim());
   if (!pending && buffer && first)
     draw(canvas, Math.min(buffer.duration, first.t + 1.4), state());
+  if (rec.on && !pending && buffer) {
+    poster = true;
+    paint();
+  }
   ui.begin.hidden = false;
   ui.begin.querySelector("strong").textContent = ui.title.textContent;
   ui.begin.querySelector("span").textContent = pending
@@ -3138,11 +3197,14 @@ function config() {
     kind: songKind(),
     title: ui.title.textContent,
     watermark: ui.branding.checked,
+    ...(slimRecord(rec) ? { record: slimRecord(rec) } : {}),
   };
 }
 function applyFormat(value) {
   ui.format.value = ui.ratio.value = ui.aspectBadge.textContent = value;
   canvas.closest(".stage").dataset.format = value;
+  for (const b of formats.children)
+    b.setAttribute("aria-pressed", String(b.value === value));
   fillScreen();
 }
 // On an upright screen, Playback Mode fills the whole width: the scene is drawn
@@ -3151,20 +3213,29 @@ function fillScreen() {
   const stage = canvas.closest(".stage"),
     [w, h] = ui.format.value.split(":").map(Number),
     { clientWidth: x, clientHeight: y } = stage;
+  // Record mode frames itself for any shape, so it fills wide screens as well.
   const fill =
-    document.body.classList.contains("karaoke") && x && x <= y && y / x < h / w;
+    document.body.classList.contains("karaoke") &&
+    x &&
+    (rec.on || (x <= y && y / x < h / w));
   stage.classList.toggle("fill", fill);
-  const width = w > h ? 1920 : 1080,
-    height = Math.round(width * (fill ? y / x : h / w));
+  const ratio = fill ? y / x : h / w;
+  let width = (fill && rec.on ? x > y : w > h) ? 1920 : 1080;
+  // A record needs no more dots than the screen shows. Exports use them all.
+  if (rec.on) {
+    const seen = (fill ? x : canvas.clientWidth || x) * devicePixelRatio;
+    width = Math.min(width, Math.max(400, Math.ceil(seen / 40) * 40));
+  }
+  const height = Math.round(width * ratio);
   if (canvas.width === width && canvas.height === height) return false;
   // Setting either one clears the picture.
   canvas.width = width;
   canvas.height = height;
   return true;
 }
-new ResizeObserver(() => fillScreen() && paint()).observe(
-  canvas.closest(".stage"),
-);
+const sizes = new ResizeObserver(() => fillScreen() && paint());
+sizes.observe(canvas.closest(".stage"));
+sizes.observe(canvas);
 ui.format.onchange = () => {
   applyFormat(ui.format.value);
   paint();
@@ -3216,6 +3287,11 @@ function restoreStudio(project) {
   if (project && !cfg.impact) ui.impact.value = "Off";
   custom = cleanTheme(cfg.custom);
   showTheme();
+  recordUI.forget();
+  rec = cleanRecord(cfg.record);
+  pace.reset();
+  showMode();
+  poster = rec.on;
   applyFormat(ui.format.value);
   ui.intensity.value = Math.round(100 * (cfg.intensity ?? 0.85));
   ui.strength.textContent = ui.intensity.value + "%";
@@ -3425,6 +3501,151 @@ for (const el of [
     paint();
     dirty();
   };
+// ---- Record mode. It films the same song on a turntable. Studio keeps all of
+// its own settings, so going back and forth changes nothing there.
+const recordState = () => ({
+  record: rec,
+  cover: cover?.url,
+  swatch: cover?.palette,
+});
+function paintRecord(t) {
+  const st = { ...state(), sound: buffer },
+    show = poster && audio.paused;
+  if (show) t = best(st);
+  st.detail = audio.paused ? 1 : pace.detail;
+  draw(canvas, t, st);
+  label(show ? clock(t) : "PREVIEW");
+  recordUI.tick();
+}
+const label = (text) =>
+  (canvas.previousElementSibling.textContent = "● \u00a0 " + text);
+const idleTitle = () => (rec.on ? "Now spinning" : "Code-style karaoke");
+function showMode() {
+  document.body.classList.toggle("recording", rec.on);
+  for (const b of ui.modes.children)
+    b.setAttribute(
+      "aria-pressed",
+      String((b.dataset.mode === "record") === rec.on),
+    );
+  ui.recordPanel.hidden = !rec.on;
+  // Save, Share and messages belong to both.
+  const studio = $(".panel"),
+    row = ui.save.parentElement;
+  if (rec.on) {
+    ui.recordPanel.prepend(ui.status);
+    recordUI.tools.prepend(row);
+  } else {
+    studio.insertBefore(ui.status, ui.trackPane);
+    ui.recordStart.before(row);
+  }
+  if (!document.body.classList.contains("karaoke"))
+    ui.playingTitle.textContent = idleTitle();
+  if (rec.on) recordUI.open();
+}
+function setRecord(next) {
+  const was = rec.on;
+  if (tapIndex >= 0) endTap();
+  rec = next;
+  if (rec.on !== was) {
+    pace.reset();
+    poster = rec.on && audio.paused && audio.currentTime < 2;
+    showMode();
+    fillScreen();
+    if (!rec.on) {
+      if (activeTab === "timePane") tab("timePane");
+      label("PREVIEW");
+    }
+  }
+  paint();
+  dirty();
+}
+const recordUI = recordPanel(ui.recordPanel, {
+  state: () =>
+    buffer && !loading ? { ...state(), ...recordState(), sound: buffer } : null,
+  change: (next) => setRecord({ ...next, on: true }),
+  playing: () => !audio.paused,
+});
+const formats = document.createElement("div");
+formats.className = "chips formats";
+for (const o of ui.format.options) {
+  const b = document.createElement("button");
+  b.className = "chip";
+  b.value = o.value;
+  b.textContent = o.text;
+  b.onclick = () => {
+    applyFormat(o.value);
+    paint();
+    dirty();
+  };
+  formats.append(b);
+}
+recordUI.tools.append(formats);
+for (const b of ui.modes.children)
+  b.onclick = () => {
+    const on = b.dataset.mode === "record";
+    if (on !== rec.on && buffer) setRecord({ ...rec, on });
+    window.scrollTo({ top: 0 });
+  };
+ui.recordStart.onclick = () => ui.modes.lastElementChild.click();
+onCover(() => {
+  if (!buffer) return;
+  if (rec.on) paint();
+  settled();
+});
+// What the director picked travels along, so the scene opens the same even if
+// the recording was squeezed on the way.
+function keptConfig() {
+  const cfg = config();
+  if (!rec.on || !buffer) return cfg;
+  const st = { ...state(), sound: buffer },
+    { pick } = reading(st);
+  return {
+    ...cfg,
+    record: slimRecord({ ...rec, kept: keepPicks(rec, st, pick) }),
+  };
+}
+// The cover, small enough to travel inside a link.
+async function tinyCover() {
+  if (!cover?.url) return "";
+  await coverReady(cover.url);
+  const img = new Image();
+  img.src = cover.url;
+  try {
+    await img.decode();
+  } catch {
+    return "";
+  }
+  const c = document.createElement("canvas"),
+    side = Math.min(img.naturalWidth, img.naturalHeight);
+  c.width = c.height = 72;
+  c.getContext("2d").drawImage(
+    img,
+    (img.naturalWidth - side) / 2,
+    (img.naturalHeight - side) / 2,
+    side,
+    side,
+    0,
+    0,
+    72,
+    72,
+  );
+  return c.toDataURL("image/jpeg", 0.62);
+}
+// Another song, or another cover, needs new pictures.
+let cardTimer;
+function settled() {
+  if (rec.on) recordUI.redraw();
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(recordCard, 500);
+}
+// The card on the start screen shows this song's own record.
+function recordCard() {
+  if (!buffer || loading || rec.on || guest) return;
+  const c = ui.recordStart.querySelector("canvas"),
+    st = { ...state(), ...recordState(), sound: buffer };
+  st.record = { ...rec, on: true, lyrics: "Hidden" };
+  draw(c, best(st), st);
+}
 // Templates change the whole look at once. The look before stays one tap away.
 const lookKeys = Object.keys(templates[0].set);
 let before = null,
@@ -3601,7 +3822,8 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === "z") {
       e.preventDefault();
-      (e.shiftKey ? ui.redo : ui.undo).click();
+      if (rec.on) recordUI.undo();
+      else (e.shiftKey ? ui.redo : ui.undo).click();
     }
     return;
   }
@@ -3610,7 +3832,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     ui.play.click();
   }
-  if (e.key === "t") {
+  if (e.key === "t" && !rec.on) {
     tab("lyricsPane");
     ui.tap.click();
   }
@@ -3659,8 +3881,8 @@ function spec() {
     " · " +
     (o.end - o.start).toFixed(2) +
     " s · " +
-    ui.ending.value +
-    " ending. Test renders start near the playhead.";
+    (rec.on ? "" : ui.ending.value + " ending. ") +
+    "Test renders start near the playhead.";
 }
 ui.exportPanel.onchange = spec;
 function configure() {

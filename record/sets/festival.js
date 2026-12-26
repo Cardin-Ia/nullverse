@@ -121,6 +121,7 @@ function crowd(S, o, p) {
 export default {
   name: "Festival",
   note: "a stage, lasers and a jumping crowd",
+  fits: "Party Hype",
   tags: { Electronic: 1.6, Pop: 1, "Hip-Hop": 0.8, Rock: 0.7 },
   words:
     "party dance dancing crowd jump hands up drop bass club rave festival stage music dj tonight lights everybody loud",

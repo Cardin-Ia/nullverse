@@ -270,6 +270,7 @@ export function orange(g, c, X, Y, r, turn = 0) {
 export default {
   name: "Court and Block",
   note: "a dribble through the block to the last shot",
+  fits: "Hype",
   tags: { "Hip-Hop": 1.7, Pop: 0.6, Electronic: 0.5 },
   words:
     "ball basketball court hoop game win block street city money hustle king team crew graffiti hood player shot score",

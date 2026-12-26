@@ -250,6 +250,7 @@ function drones(S, push) {
 export default {
   name: "Neon Cyberpunk",
   note: "a flying bike, signs, and ghosts made of light",
+  fits: "Party Night Hard",
   tags: { Electronic: 1.5, "Hip-Hop": 0.8, Rock: 0.8, Pop: 0.6 },
   words:
     "neon cyber future robot machine digital code computer glitch system electric synth laser matrix hologram data android",

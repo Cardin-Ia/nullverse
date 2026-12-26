@@ -167,6 +167,7 @@ const loop = 0.925;
 export default {
   name: "Rainy Tokyo Street",
   note: "a red umbrella, ramen steam and the loop line",
+  fits: "Sad Chill Night",
   tags: {
     Chill: 1.2,
     Emotional: 1.2,

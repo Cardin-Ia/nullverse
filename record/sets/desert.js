@@ -204,6 +204,7 @@ function tumble(S, push) {
 export default {
   name: "Desert Highway",
   note: "a motorcycle, cacti and buzzing motel signs",
+  fits: "Hard Night",
   tags: { Rock: 1.5, Pop: 0.7, "Hip-Hop": 0.5, Emotional: 0.6 },
   words:
     "desert highway motorcycle ride sand dust sun heat motel west cowboy gun engine freedom run road miles burn dry thunder rock",

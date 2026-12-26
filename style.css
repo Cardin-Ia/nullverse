@@ -2537,3 +2537,418 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
     font-size: 11px;
   }
 }
+
+/* Record mode */
+#modes {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  margin-left: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: #15151c;
+}
+header #modes button {
+  margin: 0;
+  padding: 8px 15px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #b9b8c5;
+}
+header #modes [aria-pressed="true"] {
+  background: #34333e;
+  color: white;
+  box-shadow: inset 0 -2px var(--hot);
+}
+#modes svg {
+  color: var(--hot);
+}
+#modes [aria-pressed="true"] svg {
+  animation: turn 3s linear infinite;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modes svg {
+    animation: none !important;
+  }
+}
+.recording .panel:not(#recordPanel) {
+  display: none;
+}
+.pane #recordStart {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 8px;
+  text-align: left;
+  border-color: color-mix(in srgb, var(--hot) 45%, #363640);
+  border-radius: 14px;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--hot) 15%, #191922),
+    #191922 70%
+  );
+}
+#recordStart canvas {
+  width: 116px;
+  height: 116px;
+  border-radius: 9px;
+  background: #0b0a12;
+  box-shadow: none;
+}
+#recordStart span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+#recordStart b {
+  display: block;
+  margin-bottom: 3px;
+  color: white;
+  font-size: 17px;
+}
+#recordStart em {
+  display: block;
+  margin-top: 7px;
+  color: var(--hot);
+  font-style: normal;
+  font-weight: 700;
+}
+#recordPanel {
+  padding: 18px;
+}
+#recordPanel #status:not(.fresh) {
+  margin: 0 0 12px;
+}
+.director {
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #1b1b23;
+}
+.director .rail {
+  margin: 0;
+}
+.director strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.director strong svg {
+  width: 19px;
+  height: 19px;
+  color: var(--hot);
+}
+.director .rail .hot {
+  color: #200b14;
+}
+#recordPanel .why {
+  margin: 10px 0 12px;
+  color: #e3e0ea;
+  font-size: 14px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.picks .choice {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 7px 26px 8px 10px;
+  text-align: left;
+  border-color: transparent;
+  background: #24242e;
+}
+.choice small {
+  display: block;
+  color: #9d9bab;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+.choice span {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice svg {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 13px;
+  height: 13px;
+  color: #7d7b8b;
+}
+.choice[aria-pressed="true"] {
+  border-color: var(--hot);
+  background: color-mix(in srgb, var(--hot) 13%, #1c1c25);
+}
+.choice[aria-pressed="true"] svg {
+  color: var(--hot);
+}
+.recordTabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: #1d1d25;
+}
+.recordTabs button {
+  display: block;
+  min-height: 40px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: #b9b8c5;
+  text-align: center;
+}
+.recordTabs [aria-pressed="true"],
+.recordTabs button:hover {
+  background: #34333e;
+  color: white;
+  box-shadow: inset 0 -2px var(--hot);
+}
+.recordPane h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  margin: 18px 0 8px;
+  font-size: 15px;
+}
+.chip {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--hot);
+  color: var(--hot);
+}
+.chip.auto {
+  min-width: 0;
+  max-width: 68%;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cards {
+  display: grid;
+  gap: 8px;
+}
+.cards.grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cards.big {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cards.modes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 16px;
+}
+/* A row to swipe through. */
+.cards.strip {
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  justify-content: start;
+  margin: 0 -18px;
+  padding: 0 18px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3b3a47 transparent;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  padding: 4px 4px 9px;
+  text-align: center;
+  background: #20202a;
+}
+.card canvas,
+.card:hover canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: 7px;
+  border-radius: 6px;
+  background: #0b0a12;
+  box-shadow: none;
+}
+.card b {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.card small {
+  display: block;
+  margin-top: 3px;
+  padding: 0 4px;
+  color: #a3a1b0;
+  font: 11px/1.35 "Space Grotesk";
+  letter-spacing: 0;
+}
+.card:hover {
+  border-color: var(--hot);
+}
+.card[aria-pressed="true"] {
+  border-color: var(--hot);
+  background: color-mix(in srgb, var(--hot) 12%, #1c1c25);
+  box-shadow: 0 0 0 1px var(--hot);
+}
+.card[aria-pressed="true"] b {
+  color: var(--hot);
+}
+.recordPane .swatches {
+  margin-top: 10px;
+}
+.recordPane .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.recordPane .checks label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: #dcd9e4;
+}
+.recordPane label.rail {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+#recordPanel .slot {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+#recordPanel .slot .project {
+  margin: 0;
+}
+/* The picture leads here, so it gets more of the page. */
+.recording:not(.karaoke) main {
+  max-width: 1320px;
+}
+.recording #bareOn {
+  display: block;
+  margin-left: auto;
+}
+.recording:not(.karaoke) #playingTitle {
+  display: none;
+}
+.recording .karaoke #sideCover,
+.recording.karaoke #sideCover {
+  display: none !important;
+}
+.recording.karaoke.covered .screen #barCover {
+  display: block;
+}
+@media (min-width: 851px) {
+  body.recording:not(.karaoke) .stage canvas {
+    height: min(72vh, 780px);
+  }
+  body.recording:not(.karaoke) .stage[data-format="16:9"] canvas,
+  body.recording:not(.karaoke) .stage[data-format="1:1"] canvas,
+  body.recording:not(.karaoke) .stage[data-format="4:5"] canvas {
+    height: auto;
+  }
+}
+@media (max-width: 850px) {
+  #recordPanel {
+    padding: 13px;
+  }
+  .cards.strip {
+    margin: 0 -13px;
+    padding: 0 13px 8px;
+    scrollbar-width: none;
+  }
+  .cards.grid,
+  .cards.big {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cards.modes {
+    grid-template-columns: 1fr 1fr;
+  }
+  body.recording:not(.karaoke) .stage[data-format="9:16"] canvas {
+    height: min(44dvh, 430px);
+  }
+}
+@media (max-width: 540px) {
+  body:not(.karaoke) header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 10px;
+  }
+  #modes {
+    order: 9;
+    flex: 1 0 100%;
+    margin: 2px 0 0;
+  }
+  header #modes button {
+    flex: 1;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .picks {
+    grid-template-columns: 1fr 1fr;
+  }
+  .director {
+    padding: 12px;
+  }
+  .director strong {
+    flex: 1 0 100%;
+  }
+  .director .rail button {
+    flex: 1;
+  }
+  .recordTabs {
+    padding: 4px;
+    gap: 1px;
+  }
+  .recordTabs button {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .card small {
+    display: none;
+  }
+  .modes .card small {
+    display: block;
+  }
+  .picks .choice {
+    min-height: 44px;
+  }
+  .chip {
+    min-height: 40px;
+  }
+}

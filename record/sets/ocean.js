@@ -194,6 +194,7 @@ function whale(S, push) {
 export default {
   name: "Ocean",
   note: "waves in the grooves, a boat, a lighthouse",
+  fits: "Wonder Sad Chill",
   tags: { Chill: 1.3, Emotional: 1.2, Pop: 0.6 },
   words:
     "ocean sea wave waves water river tide shore boat sail sailing deep blue drown swim island harbor anchor",

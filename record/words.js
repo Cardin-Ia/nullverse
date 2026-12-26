@@ -97,6 +97,7 @@ const ends = {
 };
 export function fileName(title, lang) {
   const base = (title || "untitled")
+    .replace(/\.(mp3|m4a|wav|aac|flac|ogg|mp4)$/i, "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -884,7 +885,9 @@ function billboard(S, line, state) {
 function card(S, state) {
   const { g, W, layout, picture } = S,
     { record } = state,
-    name = record.title ? state.title : "",
+    name = record.title
+      ? state.title.replace(/\.(mp3|m4a|wav|aac|flac|ogg|mp4)$/i, "")
+      : "",
     art = record.cover ? picture : null;
   if (!name && !art) return;
   const u = layout.u,

@@ -1,3 +1,4 @@
+import { drawRecord } from "./record/stage.js";
 import { tokens as compose, keyAt, consoleFX } from "./direction.js";
 export { expression } from "./syntax.js";
 import { setting, air, finish, impactAt, impactFrame } from "./scenography.js";
@@ -853,6 +854,7 @@ function portrait(
 
 let master, loopFrame;
 export function draw(canvas, t, state) {
+  if (state.record?.on) return void drawRecord(canvas, t, state);
   if (!master) {
     master = document.createElement("canvas");
     master.width = 1080;

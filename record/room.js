@@ -78,7 +78,7 @@ function room(S) {
     r = (layout.W - layout.cx) / k + 0.5,
     u = layout.cy / k + line + 0.75,
     d = (layout.H - layout.cy) / k - line + 0.25;
-  const q = Math.min(1, 1500 / ((r - l) * k)) * S.detail,
+  const q = Math.min(1, 1500 / ((r - l) * k)),
     s = k * q;
   return shelf(
     "room" +

@@ -278,6 +278,7 @@ function blocks(S, o, p) {
 export default {
   name: "Retro Arcade",
   note: "a pixel ship, coins on the groove, a high score",
+  fits: "Party Hype",
   tags: { Electronic: 1.3, Pop: 0.8, "Hip-Hop": 0.6, Rock: 0.6 },
   words:
     "game play player level arcade pixel score win lose coin retro eighties boss life lives extra start joystick video quarter",

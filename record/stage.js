@@ -23,6 +23,7 @@ import {
   wrap,
 } from "./space.js";
 import { study } from "./song.js";
+import { turns } from "./spins.js";
 import { tones } from "./tones.js";
 import { camera } from "./camera.js";
 import {
@@ -39,6 +40,7 @@ import { backdrop } from "./room.js";
 import { planner, spiral } from "./way.js";
 import { sets } from "./sets/index.js";
 import { resolve } from "./director.js";
+import { tidy } from "./settings.js";
 import { sleeve } from "./cover.js";
 import {
   effects,
@@ -127,12 +129,10 @@ function typeWords(cues, set) {
   return out;
 }
 
-const turnsPer = { "64 beats": 64, "32 beats": 32, "16 beats": 16 };
-export const spins = [...Object.keys(turnsPer), "33⅓ rpm"];
 function spinAt(t, song, speed, grid) {
   if (speed === "33⅓ rpm") return (t * TAU * (100 / 3)) / 60;
   // Very quick or slow songs count every other or half beat.
-  const per = turnsPer[speed] ?? 32,
+  const per = turns[speed] ?? 32,
     b = (t - grid.origin) / song.beat;
   // Each beat nudges it along, so the turn itself keeps time.
   const nudge = 0.1 * Math.sin(TAU * b) * -0.5;
@@ -145,15 +145,36 @@ export function drawRecord(canvas, t, state) {
     H = canvas.height,
     detail = state.detail ?? 1,
     out = canvas.getContext("2d");
-  if (detail >= 1) return scene(out, W, H, t, state, 1);
+  state = { ...state, record: tidy(state.record) };
+  if (detail >= 1) return scene(out, W, H, t, state);
   // A smaller picture blown up keeps slow devices moving.
   const w = Math.max(2, Math.round(W * detail)),
     h = Math.max(2, Math.round(H * detail));
   pad ??= surface(w, h);
   if (pad.width !== w || pad.height !== h) ((pad.width = w), (pad.height = h));
-  scene(pad.getContext("2d"), w, h, t, state, 1);
+  const S = scene(pad.getContext("2d"), w, h, t, state);
   out.imageSmoothingQuality = "high";
   out.drawImage(pad, 0, 0, W, H);
+  return S;
+}
+// What the song is like and what was picked for it, without drawing.
+export function reading(state) {
+  const { cues, duration, grid, sound, kind } = state,
+    want = tidy(state.record),
+    song = study({ sound, cues, duration, grid, kind });
+  return { song, want, pick: resolve(want, { state, song }) };
+}
+// A moment that shows the world at its fullest, for covers and thumbnails.
+export function best(state) {
+  const { song } = reading(state),
+    { peak } = song;
+  return Math.min(
+    song.arrive - 0.2,
+    Math.max(
+      song.opened + 0.42 * (song.arrive - song.opened),
+      peak.from + Math.min(3, 0.4 * (peak.to - peak.from)),
+    ),
+  );
 }
 
 export function sceneOf(t, state, W, H) {
@@ -176,10 +197,13 @@ export function sceneOf(t, state, W, H) {
     theme: pick.theme,
     hour: pick.hour,
     palette: state.palette,
+    cover: state.swatch,
     custom: want.colors,
   });
   const part = song.partAt(t),
-    partIndex = song.parts.indexOf(part);
+    partIndex = song.parts.indexOf(part),
+    now = pick.parts[partIndex],
+    was = pick.parts[partIndex - 1] ?? now;
   const level = song.partLevel(t),
     kick = song.kick(t),
     snare = song.snare(t),
@@ -212,6 +236,7 @@ export function sceneOf(t, state, W, H) {
   const lamps = clamp(
     rest *
       (0.74 + 0.3 * level + 0.5 * act("lights") + 0.16 * drop) *
+      mix(0.55, 1, clamp(pick.glow)) *
       (1 - Math.min(0.88, dim)) *
       (0.9 + 0.16 * kick) *
       (part.type === "build"
@@ -235,7 +260,8 @@ export function sceneOf(t, state, W, H) {
     record: pick.record,
     arm: pick.arm,
     body: pick.body,
-    weather: pick.weather,
+    weather: now.weather,
+    before: was.weather,
     objects: pick.objects,
     words: typeWords(cues, set),
     type: want.type !== false,
@@ -267,14 +293,17 @@ export function sceneOf(t, state, W, H) {
       (1 - 0.5 * act("dark")) *
       (1 - 0.25 * asleep),
     busy: clamp(
-      0.1 + 0.95 * level * level + 0.55 * act("lights") - 0.6 * act("alone"),
+      (0.1 + 0.95 * level * level) * pick.glow +
+        0.55 * act("lights") -
+        0.6 * act("alone"),
     ),
     flash: clamp(kick * (0.12 + 0.5 * drop) + Math.exp(-dropAge * 2.4) * 0.9),
     moon: clamp(0.92 + 0.2 * act("night") - 0.45 * act("dark")),
     gust: act("wind") * (0.7 + 0.3 * Math.sin(t * 2.3)),
     sway: Math.sin(t * 1.25) + 0.4 * Math.sin(t * 2.1 + 1),
     go: clamp((t - song.depart + 0.5 * short) / 0.5) * (1 - 0.85 * arrived),
-    strength: want.strength ?? 1,
+    strength: (want.strength ?? 1) * pick.punch,
+    fxNow: now.effects,
   };
   S.wordKey = S.words.join();
   S.bands = state.sound?.getChannelData
@@ -299,7 +328,7 @@ export function sceneOf(t, state, W, H) {
       clamp((t - song.opened + (1 - from) * 0.6 * short) / (span * short)),
     );
   S.blink = (r) => +((((beats * 0.5 + r * 2) % 1) + 1) % 1 < 0.5);
-  S.fx = (name) => (pick.effects.includes(name) ? 1 : 0);
+  S.fx = (name) => (now.effects.includes(name) ? 1 : 0);
   // Pace of the trip, for engines, sails and steps.
   S.speed = clamp(
     ((song.trip(t + 0.15) - song.trip(t - 0.15)) *
@@ -314,18 +343,17 @@ export function sceneOf(t, state, W, H) {
   return S;
 }
 
-function scene(g, W, H, t, state, detail) {
+function scene(g, W, H, t, state) {
   const S = sceneOf(t, state, W, H),
     want = state.record,
     { song, layout, set, way, plan, c } = S;
   S.g = g;
-  S.detail = detail;
   S.base = layout.k;
   const spin = -(
     spinAt(t, song, want.spin, state.grid) -
     spinAt(song.depart, song, want.spin, state.grid)
   );
-  const cam = camera(S.pick.camera, {
+  const cam = camera(S.pick.parts, {
     ...S,
     part: S.part,
     before: song.parts[S.partIndex - 1] ?? S.part,
@@ -515,6 +543,7 @@ function scene(g, W, H, t, state, detail) {
 
   grade(S, state, W, H);
   lyricsOver(S, state, W, H);
+  return S;
 }
 const age = (song, name, t) => {
   const list = song.acts.recent(name, t, 4);

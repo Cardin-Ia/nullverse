@@ -129,41 +129,41 @@ function shot(name, o) {
     y: (p.y / 1080) * 0.34,
   };
 }
-export function camera(name, o) {
-  const { part } = o;
-  let c;
-  if (name !== "Mixed") c = shot(name, o);
-  else {
+const level = { near: 1, pitch: 0, yaw: 0, aim: 0, x: 0, y: 0, roll: 0 };
+const between = (was, now, f) =>
+  Object.fromEntries(
+    Object.entries(level).map(([k, d]) => [
+      k,
+      mix(was[k] ?? d, now[k] ?? d, f),
+    ]),
+  );
+// parts: what the director chose for each part of the song.
+export function camera(parts, o) {
+  const { part } = o,
     // A new shot with each part of the song, and every sixteen beats inside it.
-    const span = 16 * o.beat * (o.beat < 0.42 ? 2 : 1),
-      place = Math.max(0, o.t - part.from),
-      n = Math.floor(place / span);
-    const pick = (k, p) =>
-      p.type === "drop" && !k
-        ? "Drop Push"
-        : cycle(mixed, o.partIndex * 5 + k, 23 + (o.seed % 50));
-    const now = shot(pick(n, part), o),
-      f = ease((place - n * span) / 1.5);
-    c = now;
-    if (f < 1 && (n || o.partIndex)) {
-      const was = shot(
-        n
-          ? pick(n - 1, part)
-          : pick(
-              Math.max(0, Math.floor((o.before.to - o.before.from) / span)),
-              o.before,
-            ),
-        o,
-      );
-      const keys = { near: 1, pitch: 0, yaw: 0, aim: 0, x: 0, y: 0, roll: 0 };
-      c = Object.fromEntries(
-        Object.entries(keys).map(([k, d]) => [
-          k,
-          mix(was[k] ?? d, now[k] ?? d, f),
-        ]),
-      );
-    }
-  }
+    span = 16 * o.beat * (o.beat < 0.42 ? 2 : 1),
+    place = Math.max(0, o.t - part.from);
+  const named = (i, k, p) => {
+    const name = parts[i]?.camera ?? "Steady";
+    if (name !== "Mixed") return name;
+    return p.type === "drop" && !k
+      ? "Drop Push"
+      : cycle(mixed, i * 5 + k, 23 + (o.seed % 50));
+  };
+  const i = o.partIndex,
+    n = parts[i]?.camera === "Mixed" ? Math.floor(place / span) : 0,
+    name = named(i, n, part);
+  const before = n
+    ? named(i, n - 1, part)
+    : i
+      ? named(i - 1, Math.floor((o.before.to - o.before.from) / span), o.before)
+      : name;
+  let c = shot(name, o);
+  // A drop arrives at once, everything else glides.
+  const f = ease(
+    (place - n * span) / (part.type === "drop" && !n ? 0.12 : 1.5),
+  );
+  if (f < 1 && before !== name) c = between(shot(before, o), c, f);
   const { near = 1, pitch = 0, yaw = 0, aim = 0, x = 0, y = 0, roll = 0 } = c;
   return {
     near: Math.max(0.7, near),

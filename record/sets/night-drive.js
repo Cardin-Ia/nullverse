@@ -38,6 +38,7 @@ export function traffic(S, base) {
 export default {
   name: "Night Drive",
   note: "a car on its way home, a city rising behind it",
+  fits: "Night Hype",
   tags: {
     Electronic: 1.1,
     "Hip-Hop": 1,

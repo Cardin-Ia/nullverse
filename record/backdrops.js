@@ -313,6 +313,7 @@ function cosmos(g, c, x, y, w, h, seed) {
 export const backdrops = {
   "Record Shelf": {
     note: "shelves of records and pink lit windows",
+    fits: "Night Hype Hard",
     paint(g, c, { l, r, u }) {
       wash(g, l, -u, r - l, u, [
         [0, dark(c.wall, 0.25)],
@@ -428,6 +429,7 @@ export const backdrops = {
 
   "City Window": {
     note: "a windowsill over the city at night",
+    fits: "Night Sad Wonder",
     paint(g, c, a) {
       const { l, r, u } = a;
       heaven(g, c, l, -u, r - l, u, 1);
@@ -484,6 +486,7 @@ export const backdrops = {
   },
   "Bedroom Desk": {
     note: "a wooden desk, a lamp, posters on the wall",
+    fits: "Chill Sad Love",
     paint(g, c, { l, r, u }) {
       const wall = blend(c.wall, c.warm, 0.1 * c.night);
       wash(g, l, -u, r - l, u, [
@@ -575,6 +578,7 @@ export const backdrops = {
   },
   "Studio Monitors": {
     note: "two screens, foam panels and strips of light",
+    fits: "Party Hype",
     paint(g, c, { l, r, u }) {
       const wall = dark(c.wall, 0.35);
       wash(g, l, -u, r - l, u, [
@@ -728,6 +732,7 @@ export const backdrops = {
   },
   Rooftop: {
     note: "under the sky, over the streets",
+    fits: "Hype Night Party",
     paint(g, c, { l, r, u }) {
       heaven(g, c, l, -u, r - l, u, 0.9);
       dotted(g, c, l, -u, r - l, u * 0.8, 420, 17, c.night);
@@ -798,6 +803,7 @@ export const backdrops = {
   },
   "Dorm Desk": {
     note: "pinned notes, a light strip, a pennant",
+    fits: "Chill Hype",
     paint(g, c, { l, r, u }) {
       const wall = blend(c.wall, c.b, 0.08);
       wash(g, l, -u, r - l, u, [
@@ -907,6 +913,7 @@ export const backdrops = {
   },
   "Cafe Table": {
     note: "brick, chalk menu and hanging lamps",
+    fits: "Chill Love",
     paint(g, c, { l, r, u }) {
       const brick = blend(c.see("#8a4a3a"), c.wall, 0.35);
       rect(g, dark(brick, 0.5), l, -u, r - l, u);
@@ -1007,6 +1014,7 @@ export const backdrops = {
   },
   "Record Shop": {
     note: "crates of vinyl and a wall of covers",
+    fits: "Hype Hard Chill",
     paint(g, c, { l, r, u }) {
       wash(g, l, -u, r - l, u, [
         [0, dark(c.wall, 0.3)],
@@ -1073,6 +1081,7 @@ export const backdrops = {
   },
   "Deep Space": {
     note: "no walls, only stars",
+    fits: "Wonder Party",
     paint(g, c, a) {
       cosmos(g, c, a.l, -a.u, a.r - a.l, a.u, 3);
     },
@@ -1098,6 +1107,7 @@ export const backdrops = {
   },
   "Plain Gradient": {
     note: "nothing but color and light",
+    fits: "Party Wonder",
     paint(g, c, { l, r, u }) {
       wash(g, l, -u, r - l, u, [
         [0, dark(c.wall, 0.3)],
@@ -1121,6 +1131,7 @@ export const backdrops = {
   },
   Fireplace: {
     note: "stockings, garland and a warm hearth",
+    fits: "Love Chill",
     paint(g, c, { l, r, u }) {
       const wall = blend(c.wall, c.see("#7a2e2e"), 0.35);
       wash(g, l, -u, r - l, u, [
@@ -1262,6 +1273,7 @@ export const backdrops = {
   },
   "Arcade Hall": {
     note: "rows of cabinets, every screen alive",
+    fits: "Party",
     paint(g, c, { l, r, u }) {
       wash(g, l, -u, r - l, u, [
         [0, "#05040a"],

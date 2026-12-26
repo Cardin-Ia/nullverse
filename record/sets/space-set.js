@@ -223,6 +223,7 @@ function station(S, o, p) {
 export default {
   name: "Space",
   note: "a rocket among small planets, going home",
+  fits: "Wonder Party",
   tags: { Electronic: 1.3, Chill: 0.9, Pop: 0.6, Emotional: 0.6 },
   words:
     "space star stars moon planet rocket galaxy universe orbit gravity cosmic fly alien astronaut earth sky satellite comet",

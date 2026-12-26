@@ -1,5 +1,7 @@
 // The picture chat apps show for a shared song: its title beside a real frame.
 import { draw } from "./scene.js";
+import { best } from "./record/stage.js";
+import { coverReady } from "./record/cover.js";
 
 // A finished line from the first half, with a few words already behind it.
 export function moment({ cues, duration }) {
@@ -29,8 +31,16 @@ const surface = (w, h) =>
   Object.assign(document.createElement("canvas"), { width: w, height: h });
 export async function songCard(title, state, cover) {
   await document.fonts.load('700 72px "Space Grotesk"');
-  const frame = surface(1080, 1920);
-  draw(frame, moment(state), state);
+  const spun = !!state.record?.on;
+  // A record has its own framing, so it is drawn to fit the space.
+  const frame = surface(1080, spun ? 972 : 1920);
+  if (spun) {
+    if (state.cover) await coverReady(state.cover);
+    draw(frame, best(state), {
+      ...state,
+      record: { ...state.record, lyrics: "Hidden" },
+    });
+  } else draw(frame, moment(state), state);
   const c = surface(1200, 630),
     g = c.getContext("2d");
   const [hot, , , deep] = state.palette;
@@ -44,7 +54,7 @@ export async function songCard(title, state, cover) {
   // The sung line runs through y 940 of the frame. Its left side dissolves.
   const side = surface(700, 630),
     k = side.getContext("2d");
-  k.drawImage(frame, 0, 454, 1080, 972, 0, 0, 700, 630);
+  k.drawImage(frame, 0, spun ? 0 : 454, 1080, 972, 0, 0, 700, 630);
   const edge = k.createLinearGradient(0, 0, 190, 0);
   edge.addColorStop(0, "#0000");
   edge.addColorStop(1, "#000");

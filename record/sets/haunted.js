@@ -200,6 +200,9 @@ function bats(S, push) {
 export default {
   name: "Haunted Night",
   note: "a small ghost, crooked houses, a full house at the end",
+  fits: "Hard",
+  own: true,
+  sure: "halloween witch witches haunted zombie vampire",
   tags: { Rock: 1.3, Electronic: 0.8, "Hip-Hop": 0.8, Emotional: 0.6 },
   words:
     "ghost haunted dark monster scream fear afraid scary devil demon hell dead death die blood witch grave bones shadow shadows nightmare evil",

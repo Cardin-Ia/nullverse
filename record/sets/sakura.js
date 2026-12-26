@@ -209,6 +209,7 @@ function water(S) {
 export default {
   name: "Sakura Garden",
   note: "a bicycle under cherry trees, koi, a pagoda",
+  fits: "Love Wonder",
   tags: { Emotional: 1.4, Chill: 1.2, Pop: 0.9 },
   words:
     "love flower flowers bloom spring pink petal petals garden rose cherry beautiful sweet heart kiss tender fall falling soft",

@@ -13,7 +13,7 @@ export const surface = (w, h) => {
   return c;
 };
 // Pictures that take time to paint are kept. The oldest make room.
-const kept = new Map();
+let kept = new Map();
 export function keep(key, make, room = 160) {
   let v = kept.get(key);
   if (v === undefined) {
@@ -24,7 +24,7 @@ export function keep(key, make, room = 160) {
   return v;
 }
 // Big layers are few and heavy, so they have their own shelf.
-const big = new Map();
+let big = new Map();
 export function shelf(key, make) {
   let v = big.get(key);
   if (v === undefined) {
@@ -33,6 +33,20 @@ export function shelf(key, make) {
   } else big.delete(key);
   big.set(key, v);
   return v;
+}
+
+// Small pictures for the menus use shelves of their own, so painting them never
+// clears what the main picture needs.
+let spare = [new Map(), new Map()];
+export function aside(work) {
+  const mine = [kept, big];
+  [kept, big] = spare;
+  try {
+    return work();
+  } finally {
+    spare = [kept, big];
+    [kept, big] = mine;
+  }
 }
 
 // A repeatable stream of numbers for laying things out.

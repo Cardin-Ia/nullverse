@@ -43,15 +43,17 @@ const usual = {
   line: "#e9e2ff",
 };
 const made = new Map();
-export function tones(set, { theme, palette, hour, custom }) {
+export function tones(set, { theme, palette, cover, hour, custom }) {
   const p =
     theme === "Set"
       ? null
       : theme === "Custom"
         ? custom
         : theme === "Cover"
-          ? palette
-          : palettes[theme];
+          ? (cover ?? palette)
+          : theme === "Studio"
+            ? palette
+            : palettes[theme];
   const when = hours[hour] ?? hours.Night;
   const key = set.name + "|" + hour + "|" + (p ? p.join() : "");
   let c = made.get(key);

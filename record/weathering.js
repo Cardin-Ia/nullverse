@@ -27,12 +27,14 @@ export const skies = {
   None: { note: "clear", back: null },
   Rain: {
     note: "rings spread on the grooves",
+    fits: "Sad Night",
     air: ["Rain", 0.6],
     wet: 1,
     land: ripples,
   },
   Storm: {
     note: "lightning over the city, wind and rain",
+    fits: "Hard Sad",
     air: ["Thunderstorm", 0.7],
     wet: 1,
     land: ripples,
@@ -40,43 +42,66 @@ export const skies = {
   },
   Snow: {
     note: "it settles on roofs and grooves",
+    fits: "Wonder",
     air: ["Snow", 0.7],
     snow: 1,
   },
   Fog: {
     note: "mist slides between the houses",
+    fits: "Hard Sad",
     air: ["Fog", 0.1],
     land: mist,
   },
   Petals: {
     note: "blossom drifts down and stays",
+    fits: "Love",
     air: ["Cherry Blossom", 0.55],
     land: (S, a) => litter(S, a, ["#ffc4dc", "#ff9fc4", "#fff0f6"], 5),
   },
   Leaves: {
     note: "an autumn wind",
+    fits: "Chill Sad",
     air: ["Autumn Leaves", 0.5],
     land: (S, a) => litter(S, a, ["#d9772b", "#b8452a", "#e0b04a"], 9),
   },
   Embers: {
     note: "sparks climb out of the dark",
+    fits: "Hard Hype",
     air: ["Embers", 1.3],
     land: coals,
   },
-  Stars: { note: "a clear sky full of them", back: starfield },
+  Stars: {
+    note: "a clear sky full of them",
+    fits: "Wonder Love",
+    back: starfield,
+  },
   "Shooting Stars": {
     note: "make a wish",
+    fits: "Wonder Love",
     back: (S, a) => (starfield(S, a * 0.7), meteors(S, a)),
   },
-  Aurora: { note: "curtains of light", back: aurora },
+  Aurora: { note: "curtains of light", fits: "Wonder", back: aurora },
   Confetti: {
     note: "for the big moment",
+    fits: "Party",
     air: ["Confetti", 0.6],
     land: (S, a) => litter(S, a, [S.c.a, S.c.b, S.c.warm, "#ffffff"], 13),
   },
-  Fireworks: { note: "they burst on the beat", back: fireworks },
-  Fireflies: { note: "slow green lights", air: ["Fireflies", 0.6] },
-  "Dust Motes": { note: "specks in warm light", air: ["Dust Motes", 0.7] },
+  Fireworks: {
+    note: "they burst on the beat",
+    fits: "Hype Party",
+    back: fireworks,
+  },
+  Fireflies: {
+    note: "slow green lights",
+    fits: "Chill Wonder",
+    air: ["Fireflies", 0.6],
+  },
+  "Dust Motes": {
+    note: "specks in warm light",
+    fits: "Chill Love",
+    air: ["Dust Motes", 0.7],
+  },
 };
 // Words bring their own weather for a while, whatever was picked.
 const called = {
@@ -91,11 +116,17 @@ const called = {
 };
 export function skyNow(S) {
   const list = new Map(),
-    base = S.weather;
-  if (base && base !== "None" && skies[base]) {
-    const swell = S.part.type === "drop" ? 1 : 0.55 + 0.45 * S.level;
-    list.set(base, swell * ease((S.t - S.song.open) / 3));
-  }
+    f = ease((S.t - S.part.from) / 2.2),
+    swell =
+      (S.part.type === "drop" ? 1 : 0.55 + 0.45 * S.level) *
+      ease((S.t - S.song.open) / 3);
+  // The sky changes with the part of the song, one weather over the other.
+  const add = (name, a) => {
+    if (name && name !== "None" && skies[name] && a > 0.01)
+      list.set(name, Math.min(1, (list.get(name) ?? 0) + a * swell));
+  };
+  add(S.weather, f);
+  add(S.before, 1 - f);
   for (const [act, name] of Object.entries(called)) {
     const a = S.act(act);
     if (a > 0.02) list.set(name, Math.max(list.get(name) ?? 0, a * 0.9));

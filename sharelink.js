@@ -3,6 +3,7 @@
 import { cleanTheme } from "./worlds.js";
 import { resolveLink } from "./links.js";
 import { kinds } from "./genre.js";
+import { clean, slim } from "./record/settings.js";
 const cs = (t) => Math.round(t * 100);
 async function pipe(data, stream) {
   return new Uint8Array(
@@ -14,6 +15,9 @@ async function pipe(data, stream) {
 const shown = [...kinds, "Mixed"];
 const looks = ["lang", "syntax", "motion", "effects", "theme"];
 
+// A small picture written out as text, never an address to load.
+const cover =
+  /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,400000}={0,2}$/;
 export function fold(p, precise = false) {
   return {
     v: 1,
@@ -25,6 +29,8 @@ export function fold(p, precise = false) {
     g: p.glow ? 1 : 0,
     x: +p.crash,
     ...(p.palette ? { p: p.palette } : {}),
+    // A thumbnail for the record's label, small enough for an address.
+    ...(cover.test(p.tiny) ? { i: p.tiny } : {}),
     ...(p.link ? { l: p.link } : {}),
     ...(p.demo ? { m: 1 } : {}),
     ...(p.hidePlayer ? { h: 1 } : {}),
@@ -119,6 +125,9 @@ export function unfold(o, options) {
         ...(shown.includes(d.kind) ? { kind: d.kind } : {}),
         ...(d.genre ? { genre: text(d.genre, 40) } : {}),
         watermark: !!d.watermark,
+        ...(d.record && slim(clean(d.record))
+          ? { record: slim(clean(d.record)) }
+          : {}),
         keys: d.keys.slice(0, 5000).map((k) => ({
           t: number(k.t, 0, 36000),
           x: number(k.x, -130, 130),
@@ -223,13 +232,13 @@ export async function fromHash(hash, options) {
   } catch {
     throw Error("This Nullverse link is incomplete or damaged.");
   }
-  return unfold(data, options);
+  const project = unfold(data, options);
+  if (typeof data.i === "string" && data.i.length < 9000 && cover.test(data.i))
+    project.art = data.i;
+  return project;
 }
 
 // Hosted shares: a length, the folded project, then the recording as is.
-// A small picture written out as text, never an address to load.
-const cover =
-  /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]{40,400000}={0,2}$/;
 export function pack(project, audio) {
   const head = new TextEncoder().encode(
     JSON.stringify({

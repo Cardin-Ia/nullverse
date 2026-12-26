@@ -255,6 +255,7 @@ function radio(S, o, p) {
 export default {
   name: "Chill Lofi",
   note: "a cat, giant books, someone still up in headphones",
+  fits: "Chill",
   tags: { Chill: 2, Emotional: 0.8, "Hip-Hop": 0.6 },
   words:
     "chill lofi study relax easy slow lazy sleepy dream dreaming coffee tea cat book books cozy calm mellow vibe soft sunday morning homework",

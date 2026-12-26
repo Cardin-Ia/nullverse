@@ -31,7 +31,14 @@
         class="brand"
         >Nullverse<em>by Cardin Ia</em></span
       ></strong
-    ><small>LYRIC STUDIO</small><button id="library">Album</button
+    ><small>LYRIC STUDIO</small>
+    <nav id="modes" aria-label="Mode">
+      <button data-mode="studio" aria-pressed="true">Studio</button
+      ><button data-mode="record" aria-pressed="false">
+        <i data-lucide="disc-3"></i>Record
+      </button>
+    </nav>
+    <button id="library">Album</button
     ><button id="publish" class="hot">
       <i data-lucide="arrow-up-from-line"></i>Export video
     </button>
@@ -142,6 +149,13 @@
           ><button id="shareOpen"><i data-lucide="share-2"></i>Share</button
           ><span role="status" id="saved"></span>
         </div>
+        <button id="recordStart">
+          <canvas width="320" height="320"></canvas
+          ><span
+            ><b>Record mode</b>Your song spins on a record, with a tiny world
+            that moves to the music.<em>Open Record →</em></span
+          >
+        </button>
         <button class="drop" id="dropTrack">
           <b>↑</b> Drop audio or browse <small>MP3 · WAV · M4A</small>
         </button>
@@ -571,6 +585,7 @@
         </div>
       </div>
     </section>
+    <section class="panel" id="recordPanel" hidden></section>
   </main>
   <dialog id="linePanel">
     <button class="close">×</button>

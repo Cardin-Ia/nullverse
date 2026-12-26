@@ -231,6 +231,7 @@ function surf(S) {
 export default {
   name: "Summer Beach",
   note: "a camper, palms, and the sea round the rim",
+  fits: "Chill Love Party",
   tags: { Pop: 1.5, Chill: 1, "Hip-Hop": 0.5, Electronic: 0.6 },
   words:
     "summer beach sun sunshine sand sea surf wave waves palm vacation holiday hot island swim ocean bikini tan paradise party bright",
