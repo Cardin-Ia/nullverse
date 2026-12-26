@@ -854,7 +854,7 @@ function portrait(
 
 let master, loopFrame;
 export function draw(canvas, t, state) {
-  if (state.record?.on) return void drawRecord(canvas, t, state);
+  if (state.record?.on) return drawRecord(canvas, t, state);
   if (!master) {
     master = document.createElement("canvas");
     master.width = 1080;

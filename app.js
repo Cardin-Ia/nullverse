@@ -16,9 +16,17 @@ import { songCard } from "./card";
 import { playbackControls } from "./controls";
 import { album, storageError, shareFile } from "./album";
 import { recordPanel } from "./record/panel.js";
-import { clean as cleanRecord, slim as slimRecord } from "./record/settings.js";
+import {
+  clean as cleanRecord,
+  fresh as freshRecord,
+  slim as slimRecord,
+} from "./record/settings.js";
 import { best, reading } from "./record/stage.js";
-import { remember as keepPicks } from "./record/director.js";
+import { remember as keepOld } from "./record/director.js";
+import { moodNames, remember2 } from "./record/read.js";
+import { playground } from "./record/play.js";
+import { loadProps, propsFor, propsReady } from "./record/props.js";
+import { hearSong, earOf, inStep } from "./preview.js";
 import { coverReady, onCover } from "./record/cover.js";
 import { pacer } from "./record/pace.js";
 let currentBlob,
@@ -39,7 +47,8 @@ import { bestCover, coverQuery, findCovers } from "./covers";
 import { kindOf } from "./genre";
 import { languageAt, paletteAt } from "./looks";
 import { resolveLink, sharedHash } from "./links";
-let rec = cleanRecord(),
+let rec = cleanRecord(freshRecord),
+  scrubbed = null,
   // Until the song starts, the picture shows its best moment.
   poster = false;
 const pace = pacer();
@@ -157,7 +166,7 @@ function clock(t) {
 }
 function paint() {
   if (!buffer) return;
-  let t = audio.currentTime,
+  let t = scrubbed ?? audio.currentTime,
     k = current(cues, t);
   if (rec.on) paintRecord(t);
   else draw(canvas, t, { ...state(), sound: buffer });
@@ -1205,6 +1214,11 @@ async function searchCovers() {
         mark(b, async () => {
           const found = await fetchCover(c.image);
           songGenre = c.genre;
+          // The song is certain now, so its preview is the right one.
+          if (rec.on && rec.v === 2 && !buffer.getChannelData && c.preview)
+            earOf(c.preview)
+              .then((ear) => heardAs({ ...ear, bpm: inStep(ear, c.genre) }))
+              .catch(() => {});
           return found;
         });
         details(c.album + " · " + c.artist);
@@ -1277,6 +1291,7 @@ ui.detailsSave.onclick = async () => {
     ui.details.close();
     if (name !== old || picked !== undefined) dirty();
     if (name !== old && picked === undefined) autoCover(true);
+    if (name !== old) hearLink(true);
   } catch {
     details("That cover could not be loaded. Choose another.");
   } finally {
@@ -1415,6 +1430,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     settled();
     if (guest) return welcome();
     if (!info.silent) autoCover(!project);
+    hearLink();
     if (project) return error(restored(project));
     if (!lyrics.trim()) return error("Connected. Now paste the lyrics.");
     try {
@@ -2283,7 +2299,10 @@ async function listAlbum() {
         thumb.append(still);
         const st = albumState(item);
         const show = () => still.isConnected && draw(still, best(st), st);
-        stills.push(show, () => coverReady(st.cover).then(show));
+        stills.push(
+          () => propsFor(st).then(show),
+          () => coverReady(st.cover).then(show),
+        );
       } else if (item.art?.startsWith("data:image/")) {
         const img = new Image();
         img.src = item.art;
@@ -2535,6 +2554,7 @@ document.addEventListener("keydown", (e) => {
     e.target.closest("input,select,#volumeBox,#speedBox,dialog")
   )
     return;
+  if (playing.keydown(e)) return e.preventDefault();
   if (e.key === "Escape") return ui.bareOff.hidden ? mode(false) : bare(false);
   if (e.code === "Space" && !e.repeat) {
     e.preventDefault();
@@ -3197,7 +3217,7 @@ function config() {
     kind: songKind(),
     title: ui.title.textContent,
     watermark: ui.branding.checked,
-    ...(slimRecord(rec) ? { record: slimRecord(rec) } : {}),
+    ...recordOut(),
   };
 }
 function applyFormat(value) {
@@ -3288,7 +3308,11 @@ function restoreStudio(project) {
   custom = cleanTheme(cfg.custom);
   showTheme();
   recordUI.forget();
-  rec = cleanRecord(cfg.record);
+  playing.fresh();
+  // Projects that have been in Record mode keep the look they had.
+  rec = cleanRecord(
+    cfg.record ?? { ...freshRecord, mood: moodOfSong(project) },
+  );
   pace.reset();
   showMode();
   poster = rec.on;
@@ -3503,17 +3527,65 @@ for (const el of [
   };
 // ---- Record mode. It films the same song on a turntable. Studio keeps all of
 // its own settings, so going back and forth changes nothing there.
+// A project that was never in Record mode has nothing to say about it.
+function recordOut() {
+  const s = slimRecord(rec);
+  return !s ||
+    (!rec.on && Object.keys(s).every((k) => k === "v" || k === "ear"))
+    ? {}
+    : { record: s };
+}
+// The mood someone chose for a song is there again the next time it is loaded.
+const moodKey = "nullverse-moods",
+  moodBook = () => {
+    try {
+      return new Map(JSON.parse(localStorage.getItem(moodKey)));
+    } catch {
+      return new Map();
+    }
+  },
+  songKey = () => ui.title.textContent.trim().toLowerCase().slice(0, 120);
+function moodOfSong(project) {
+  const mood = project ? null : moodBook().get(songKey());
+  return moodNames.includes(mood) ? mood : null;
+}
+function keepMood(mood) {
+  const book = moodBook();
+  book.delete(songKey());
+  if (mood) book.set(songKey(), mood);
+  try {
+    localStorage.setItem(moodKey, JSON.stringify([...book].slice(-200)));
+  } catch {
+    /* Private windows keep nothing. */
+  }
+}
 const recordState = () => ({
   record: rec,
   cover: cover?.url,
   swatch: cover?.palette,
 });
+const showing = () => poster && audio.paused && scrubbed === null;
+let quality = "Auto";
+try {
+  quality = localStorage.getItem("nullverse-quality") || "Auto";
+} catch {
+  /* Auto it is. */
+}
 function paintRecord(t) {
   const st = { ...state(), sound: buffer },
-    show = poster && audio.paused;
+    show = showing(),
+    calm = audio.paused && !playing.touched;
   if (show) t = best(st);
-  st.detail = audio.paused ? 1 : pace.detail;
-  draw(canvas, t, st);
+  if (rec.v === 2) {
+    Object.assign(st, playing.extras(rec));
+    if (!calm) st.hurry = 9;
+    if (!propsReady()) props();
+  }
+  st.detail =
+    quality === "High" || calm
+      ? 1
+      : Math.min(quality === "Low" ? 0.6 : 1, pace.detail);
+  playing.saw(draw(canvas, t, st));
   label(show ? clock(t) : "PREVIEW");
   recordUI.tick();
 }
@@ -3522,6 +3594,9 @@ const label = (text) =>
 const idleTitle = () => (rec.on ? "Now spinning" : "Code-style karaoke");
 function showMode() {
   document.body.classList.toggle("recording", rec.on);
+  canvas.tabIndex = rec.on ? 0 : -1;
+  if (rec.on) canvas.setAttribute("aria-label", canvasHelp);
+  else canvas.removeAttribute("aria-label");
   for (const b of ui.modes.children)
     b.setAttribute(
       "aria-pressed",
@@ -3540,10 +3615,76 @@ function showMode() {
   }
   if (!document.body.classList.contains("karaoke"))
     ui.playingTitle.textContent = idleTitle();
-  if (rec.on) recordUI.open();
+  if (rec.on) {
+    recordUI.open();
+    hearLink();
+  }
+}
+const canvasHelp =
+  "The record. Comma and period turn it, plus and minus zoom, Shift with the arrows walks round, O puts something down, 1 to 9 play the pads.";
+// The new edition's models and pictures, fetched once.
+let fetching;
+function props() {
+  fetching ??= loadProps()
+    .then(() => {
+      if (rec.on) paint();
+      recordUI.repaint();
+      recordCard();
+    })
+    .catch(() => {
+      // Try again with the next frame, but not at once.
+      setTimeout(() => (fetching = undefined), 4000);
+    });
+  return fetching;
+}
+// ---- Songs from a link have no sound here, so a half minute preview says how
+// fast and how strong they are.
+let hearing = null;
+async function hearLink(again) {
+  if (
+    !rec.on ||
+    rec.v !== 2 ||
+    guest ||
+    isDemo ||
+    !buffer ||
+    buffer.getChannelData ||
+    (rec.ear && !again)
+  )
+    return;
+  const mine = (hearing = {}),
+    title = ui.title.textContent,
+    from = buffer;
+  recordUI.speed();
+  let found = null;
+  try {
+    found = await hearSong(title, buffer.duration);
+  } catch {
+    /* It stays unknown, and tapping the tempo still works. */
+  }
+  if (mine !== hearing) return;
+  hearing = null;
+  if (buffer !== from || title !== ui.title.textContent) return;
+  if (found) {
+    songGenre ||= found.genre;
+    if (found.ear) heardAs(found.ear);
+    else recordUI.redraw();
+  }
+  recordUI.speed();
+}
+function heardAs(ear) {
+  // 120 is only a stand-in until the song is known.
+  if (grid.bpm === 120 && ear.bpm) {
+    grid.bpm = ear.bpm;
+    ui.bpm.value = grid.bpm;
+  }
+  rec = cleanRecord({ ...rec, ear });
+  paint();
+  recordUI.redraw();
+  if (projectID) dirty();
 }
 function setRecord(next) {
   const was = rec.on;
+  if (next.mood !== rec.mood) keepMood(next.mood);
   if (tapIndex >= 0) endTap();
   rec = next;
   if (rec.on !== was) {
@@ -3559,11 +3700,73 @@ function setRecord(next) {
   paint();
   dirty();
 }
+const nowState = () =>
+  buffer && !loading ? { ...state(), ...recordState(), sound: buffer } : null;
+const playing = playground(canvas, canvas.closest(".stage"), {
+  state: nowState,
+  change: (next) => recordUI.change(next),
+  time: () => scrubbed ?? (showing() ? best(nowState()) : audio.currentTime),
+  length: () => buffer.duration,
+  playing: () => !audio.paused,
+  play: () => audio.play().catch(error),
+  paint(t) {
+    const was = scrubbed;
+    if (t !== undefined) scrubbed = t;
+    paint();
+    scrubbed = was;
+  },
+  // While a hand is on the record the song waits.
+  scrub(t) {
+    poster = false;
+    if (!audio.paused) audio.pause();
+    scrubbed = t;
+    paint();
+  },
+  drop(t, play) {
+    scrubbed = null;
+    seek(t);
+    if (play) audio.play().catch(error);
+  },
+  sound: () => (buffer.getChannelData ? buffer : null),
+  volume: () => (audio.muted ? 0 : +ui.volume.value),
+});
 const recordUI = recordPanel(ui.recordPanel, {
-  state: () =>
-    buffer && !loading ? { ...state(), ...recordState(), sound: buffer } : null,
+  state: nowState,
   change: (next) => setRecord({ ...next, on: true }),
   playing: () => !audio.paused,
+  play: playing,
+  time: () => scrubbed ?? audio.currentTime,
+  seek,
+  paint,
+  listening: () => !!hearing,
+  quality(want) {
+    if (want) {
+      quality = want;
+      pace.reset();
+      try {
+        localStorage.setItem("nullverse-quality", want);
+      } catch {
+        /* For this visit only. */
+      }
+      paint();
+    }
+    return quality;
+  },
+  tempo(bpm) {
+    if (bpm >= 40 && bpm <= 240) {
+      // Exactly 120 would read as unknown.
+      grid.bpm = bpm === 120 && !buffer.getChannelData ? 120.01 : bpm;
+      if (!audio.paused) grid.origin = audio.currentTime % (60 / grid.bpm);
+      ui.bpm.value = Math.round(grid.bpm * 10) / 10;
+      dirty();
+      paint();
+      recordUI.speed();
+    }
+    return {
+      bpm: grid?.bpm ?? 0,
+      known: !!buffer?.getChannelData || grid?.bpm !== 120,
+    };
+  },
 });
 const formats = document.createElement("div");
 formats.className = "chips formats";
@@ -3601,7 +3804,10 @@ function keptConfig() {
     { pick } = reading(st);
   return {
     ...cfg,
-    record: slimRecord({ ...rec, kept: keepPicks(rec, st, pick) }),
+    record: slimRecord({
+      ...rec,
+      kept: (rec.v === 2 ? remember2 : keepOld)(rec, st, pick),
+    }),
   };
 }
 // The cover, small enough to travel inside a link.
@@ -3644,6 +3850,7 @@ function recordCard() {
   const c = ui.recordStart.querySelector("canvas"),
     st = { ...state(), ...recordState(), sound: buffer };
   st.record = { ...rec, on: true, lyrics: "Hidden" };
+  if (rec.v === 2 && !propsReady()) return void props();
   draw(c, best(st), st);
 }
 // Templates change the whole look at once. The look before stays one tap away.
@@ -3827,6 +4034,7 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
+  if (playing.keydown(e)) return e.preventDefault();
   if (e.repeat) return;
   if (e.key === " " && !e.target.closest("button")) {
     e.preventDefault();

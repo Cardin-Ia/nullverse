@@ -352,6 +352,9 @@ export function moving(S, push, o) {
   if (a < 0.02) return;
   const size = o.size * (0.88 + 0.24 * o.r4) * (0.3 + 0.7 * a);
   const body = (p, x = {}, act, u) => {
+    // Tapped, they jump.
+    const poke = S.tapped(p.x, p.z, o.name, 0.3);
+    if (poke) p = { ...p, y: (p.y ?? 0) + 0.09 * poke };
     push(p.z, () => {
       if (!p.y || p.y < 0.03) shadow(S, p, size * 0.34, size * 0.4, 0.55 * a);
       const o2 = {

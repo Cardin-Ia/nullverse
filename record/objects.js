@@ -790,7 +790,7 @@ export function objects(S, push) {
       ]) {
         const [a, b] = place(v, x, -1.42);
         S.thing ??= { x: v.X(a), y: v.Y(0, b) };
-        push(b, () => thing.draw(S, { x: a, z: b }));
+        push(b, () => lay(S, thing, name, { x: a, z: b }));
       }
       continue;
     }
@@ -802,7 +802,26 @@ export function objects(S, push) {
     const [a, b] = place(v, ...spot);
     // Thumbnails look here.
     S.thing ??= { x: v.X(a), y: v.Y(0, b) };
-    push(b, () => thing.draw(S, { x: a, z: b }));
+    push(b, () => lay(S, thing, name, { x: a, z: b }));
   }
   void clamp;
+}
+// The older things do not know about taps, so they are lifted as they are.
+function lay(S, thing, name, p) {
+  if (!S.live || thing.v) return thing.draw(S, p);
+  const { v, g } = S,
+    poke = S.tapped(p.x, p.z, name, 0.4),
+    X = v.X(p.x),
+    Y = v.Y(-0.05, p.z);
+  g.save();
+  if (poke) {
+    g.translate(X, Y - 0.12 * poke * v.k);
+    g.rotate(0.1 * poke);
+    g.translate(-X, -Y);
+  }
+  thing.draw(S, p);
+  g.restore();
+  S.touch?.({ X, Y, top: Y - 0.3 * v.k, px: 0.36 * v.k }, name, p, {
+    desk: true,
+  });
 }

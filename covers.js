@@ -25,26 +25,51 @@ const picture = (raw, size) => {
   }
 };
 
-export async function findCovers(title, send = fetch) {
+// The half minute Apple lets anyone listen to. Only ever analysed.
+const sample = (raw) => {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" &&
+      /^audio-ssl\.itunes\.apple\.com$/.test(u.host)
+      ? u.href
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+// The cover and the preview ask for the same song, so one answer serves both.
+const answers = new Map();
+export function findCovers(title, send = fetch) {
   const term = coverQuery(title);
-  if (!term) return [];
+  if (!term) return Promise.resolve([]);
+  if (send !== fetch) return ask(term, send);
+  if (!answers.has(term)) {
+    if (answers.size > 20) answers.delete(answers.keys().next().value);
+    const p = ask(term, send);
+    p.catch(() => answers.delete(term));
+    answers.set(term, p);
+  }
+  return answers.get(term);
+}
+async function ask(term, send) {
   const query = new URLSearchParams({
     term,
     // No "media" here: with it, Apple sends iPhones to its Music app instead.
     entity: "song",
     limit: "24",
   });
-  const ask = () =>
+  const get = () =>
     send("https://itunes.apple.com/search?" + query, {
       credentials: "omit",
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(9000),
     });
   // The service drops a request now and then.
-  let res = await ask().catch(() => ask());
+  let res = await get().catch(() => get());
   if (!res.ok) {
     await new Promise((r) => setTimeout(r, 700));
-    res = await ask();
+    res = await get();
   }
   if (!res.ok) throw Error("The cover search is busy. Try again in a minute.");
   const { results } = await res.json();
@@ -61,6 +86,7 @@ export async function findCovers(title, send = fetch) {
       album: String(r.collectionName ?? ""),
       genre: String(r.primaryGenreName ?? "").slice(0, 40),
       seconds: r.trackTimeMillis / 1000 || 0,
+      preview: sample(r.previewUrl),
     });
   }
   return out;

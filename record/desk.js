@@ -161,6 +161,10 @@ function lay(S, p, name) {
       tilt = 0.03 * Math.sin(t * 60) * S.voice * live;
       break;
   }
+  const poke = S.tapped?.(p.x + x, p.z, name, 0.4) ?? 0;
+  y += 0.16 * poke;
+  turn += 2 * poke;
+  tilt += 0.16 * poke;
   const q = { x: p.x + x, z: p.z, y: table + y, turn },
     px = size * v.k,
     X = v.X(q.x),

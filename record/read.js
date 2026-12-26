@@ -259,9 +259,10 @@ export function wordsOf(text, weight = 1) {
       name: f.name,
       pull,
       neg: f.negated,
-      word: (text.match(/\S+/gu) ?? [])[f.word]
-        ?.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
-        .toLowerCase(),
+      word: (text.match(/\S+/gu) ?? [])
+        .slice(f.word, f.last + 1)
+        .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").toLowerCase())
+        .join(" "),
     });
     e.themes.forEach((k, i) => {
       const v = pull * (i ? 0.8 : 1);
@@ -384,7 +385,8 @@ export function moodOf(song, state, want) {
       Math.min(1.1, all * 0.42),
       Math.min(2, all * 0.8),
     );
-  const bpm = sound || ear?.bpm ? (sound ? grid.bpm : ear.bpm) : 0;
+  // 120 is what a song without sound starts with, so it says nothing.
+  const bpm = sound || grid.bpm !== 120 ? grid.bpm : (ear?.bpm ?? 0);
   if (bpm) say(clamp((bpm - 108) / 50, -1, 1), 0, 0.35, 0);
   let energy = clamp(e / we, -1, 1),
     bright = clamp(p / wp, -1, 1);
@@ -658,7 +660,7 @@ function choose(want, state, song) {
     mixed = want.mixed !== false,
     fx = mixed
       ? mixFor(song.parts, {
-          mood: { grey },
+          mood: { grey, energy: R.energy },
           mine: m.as,
           themes: said,
           seed: salt + n * 13,
@@ -717,17 +719,23 @@ function why(pick, R, song, fixed, set) {
     words = R.hits
       .filter(
         (h) =>
+          !h.neg &&
           library[h.name].themes.some((k) => w.themes.includes(k)) &&
           h.sum >= 0.45,
       )
       .slice(0, 3)
-      .map((h) => (h.neg ? "no " : "") + `“${h.word}”`),
+      .map((h) => `“${h.word.replace(/^(i|a|the|my) /, "")}”`),
     because = [];
+  // A loud song with a low mood is dark, not sad.
+  const tint =
+    R.energy > 0.15 && R.bright < -0.15
+      ? "dark"
+      : near(R.bright, ["dark", "sad", "moody", "warm", "bright"]);
   if (R.asked) because.push(`you asked for ${R.asked.toLowerCase()}`);
   if (words.length) because.push(`the words say ${and([...new Set(words)])}`);
   if (!R.asked && !R.weak)
     because.push(
-      `it sounds ${near(R.energy, ["very quiet", "calm", "relaxed", "driving", "high-energy"])} and ${near(R.bright, ["dark", "sad", "cool and moody", "warm", "bright"])}`,
+      `it sounds ${near(R.energy, ["very quiet", "calm", "relaxed", "driving", "high-energy"])} and ${tint}`,
     );
   if (R.bpm) because.push(`it runs at ${R.bpm} BPM`);
   else because.push("the tempo is unknown, so tap it in if you can");

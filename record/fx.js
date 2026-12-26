@@ -9,7 +9,7 @@ const rows = `
 Aurora Ribbons | aurora | calm | Wonder Chill | space dream cold winter sky | curtains of light over the wall
 Lightning Arcs | bolt | loud | Hard Hype | storm anger energy power | sparks jump along the grooves
 Ink Blooms | ink | calm | Sad Hard | dark sad thought | ink spreads on the vinyl
-Shattered Glass | shatter | loud | Hard Sad | anger dark sad | the picture cracks and slips
+Shattered Glass | shatter | loud | Hard | anger dark sad | the picture cracks and slips
 Memory Polaroids | photos | calm | Sad Love Chill | nostalgia longing youth | photos float down
 Floating Lanterns | lamps | calm | Love Wonder Chill | hope faith quiet night | paper lights let go
 Breath Fog | breath | calm | Sad Night | cold winter quiet coast | breath in cold air
@@ -145,7 +145,10 @@ export function mixFor(
             1,
             themesOf(n).reduce((x, k) => x + (local[k] ?? 0), 0),
           ) * 0.9;
-        s += isCalm(n) === big ? -1.4 : 0.3;
+        s +=
+          isCalm(n) === big && !(big && (mood?.energy ?? 0) < -0.2)
+            ? -1.4
+            : 0.3;
         // What was on lately rests.
         // Towers only grow behind a town.
         if (
@@ -158,6 +161,8 @@ export function mixFor(
           !about.some((x) => /ocean|rain|coast|sad/.test(x))
         )
           s -= 0.6;
+        // A quiet song has quiet peaks.
+        if (!isCalm(n) && (mood?.energy ?? 0) < -0.2) s -= 1.9;
         s -= Math.max(0, 1.2 - 0.3 * (i - (used.get(n) ?? -9)));
         if (
           mood?.grey > 0.3 &&

@@ -2,6 +2,7 @@
 import { draw } from "./scene.js";
 import { best } from "./record/stage.js";
 import { coverReady } from "./record/cover.js";
+import { propsFor } from "./record/props.js";
 
 // A finished line from the first half, with a few words already behind it.
 export function moment({ cues, duration }) {
@@ -36,6 +37,7 @@ export async function songCard(title, state, cover) {
   const frame = surface(1080, spun ? 972 : 1920);
   if (spun) {
     if (state.cover) await coverReady(state.cover);
+    await propsFor(state);
     draw(frame, best(state), {
       ...state,
       record: { ...state.record, lyrics: "Hidden" },

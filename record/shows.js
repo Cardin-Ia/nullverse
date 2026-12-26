@@ -25,7 +25,7 @@ import {
   tube,
   wrap,
 } from "./space.js";
-import { actor, model } from "./cast.js";
+import { model, puffs } from "./cast.js";
 import { drawPicture } from "./pictures.js";
 import { flame } from "./effects.js";
 import { burst } from "./weathering.js";
@@ -107,31 +107,64 @@ function riseOf(S, a, n, speed, draw, seed = 0) {
     draw(v.X(x), v.Y(1.15 * u, z), j, u, a * Math.sin(Math.PI * u), z);
   }
 }
-// A hand of light: a palm and five fingers, thumb first.
-export function hand(g, side, bend, w) {
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  g.beginPath();
-  g.ellipse(0, 0, 0.3, 0.36, 0, 0, TAU);
-  g.fill();
-  g.fillRect(-0.17, 0.2, 0.34, 0.62);
-  const reach = [
-    [-0.24, 0.1, -0.52, -0.16, -0.62, -0.38, 0.13],
-    [-0.2, -0.24, -0.27, -0.56, -0.3, -0.88, 0.115],
-    [-0.05, -0.3, -0.07, -0.66, -0.07, -1.02, 0.12],
-    [0.1, -0.28, 0.13, -0.6, 0.15, -0.92, 0.115],
-    [0.23, -0.18, 0.31, -0.44, 0.36, -0.68, 0.1],
-  ];
-  reach.forEach(([x0, y0, x1, y1, x2, y2, d], i) => {
-    const q = bend * (0.6 + 0.1 * i);
-    g.lineWidth = d * w;
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.quadraticCurveTo(x1, y1, mix(x2, x1 * 0.8, q), mix(y2, y1 * 0.92, q));
-    g.stroke();
+// A hand of light: a palm and five fingers, thumb first, drawn once per bend.
+const handOf = (color, bend) =>
+  keep("hand" + color + bend, () => {
+    const n = 420,
+      q = surface(n, n),
+      g = q.getContext("2d"),
+      reach = [
+        [-0.2, 0.16, -0.5, -0.06, -0.6, -0.3, 0.15],
+        [-0.2, -0.2, -0.27, -0.56, -0.31, -0.86, 0.135],
+        [-0.06, -0.26, -0.08, -0.66, -0.08, -1.0, 0.14],
+        [0.09, -0.24, 0.13, -0.6, 0.15, -0.9, 0.135],
+        [0.23, -0.14, 0.31, -0.42, 0.37, -0.66, 0.12],
+      ];
+    g.translate(n / 2, n * 0.55);
+    g.scale(n * 0.44, n * 0.44);
+    g.lineCap = g.lineJoin = "round";
+    const shape = (w) => {
+      g.beginPath();
+      g.roundRect(-0.29 - w / 2, -0.32 - w / 2, 0.58 + w, 0.66 + w, 0.2);
+      g.roundRect(-0.18 - w / 2, 0.1, 0.36 + w, 0.86, 0.12);
+      g.fill();
+      reach.forEach(([x0, y0, x1, y1, x2, y2, d], i) => {
+        const f = bend * (0.6 + 0.1 * i);
+        g.lineWidth = d + w;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.quadraticCurveTo(x1, y1, mix(x2, x1 * 0.8, f), mix(y2, y1 * 0.92, f));
+        g.stroke();
+      });
+    };
+    const m = g.createLinearGradient(0, -0.9, 0, 0.95);
+    m.addColorStop(0, "#ffffff");
+    m.addColorStop(0.55, light(color, 0.55));
+    m.addColorStop(0.8, color);
+    m.addColorStop(1, fade(color, 0));
+    g.fillStyle = g.strokeStyle = fade(color, 0.28);
+    shape(0.07);
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = g.strokeStyle = "#000000";
+    shape(0);
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = g.strokeStyle = m;
+    shape(0);
+    // Lines of the palm.
+    g.strokeStyle = fade(dark(color, 0.35), 0.4);
+    g.lineWidth = 0.022;
+    for (const [x0, y0, x1, y1, x2, y2] of [
+      [-0.24, -0.04, 0, -0.1, 0.26, -0.14],
+      [-0.25, 0.04, 0, 0, 0.2, 0.12],
+      [-0.16, 0.0, -0.06, 0.16, -0.1, 0.32],
+    ]) {
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x1, y1, x2, y2);
+      g.stroke();
+    }
+    return q;
   });
-  void side;
-}
 // Lightning from one point to another.
 export function bolt(g, x0, y0, x1, y1, seed, wide, color, forks = 2) {
   const N = 11,
@@ -188,7 +221,10 @@ function bird(g, x, y, s, f) {
   g.quadraticCurveTo(x + s * 0.4, y - s * 0.35 - f * s * 0.3, x + s, y - f * s);
   g.stroke();
 }
-// Clouds from soft balls of light.
+// A cloud at a place in the town.
+const cloudAt = (S, x, y, z, size, a, seed) =>
+  puffs(S, { x, y, z }, size, seed, clamp(a));
+// Low mist: soft and flat.
 function bank(S, x, y, w, color, a, seed) {
   const { g } = S,
     s = soft(color);
@@ -268,6 +304,23 @@ export const shows = {
         other = tone(S, "#f6efe0", o);
       const belt = (front) => {
         const n = 46;
+        // The cloth under the stitches.
+        const wall = (q) => r * (1 - 0.16 * q * q);
+        g.fillStyle = dark(base, front ? 0.22 : 0.55);
+        g.globalAlpha = clamp(a * 1.4);
+        g.beginPath();
+        for (let j = 0; j <= 24; j++) {
+          const b = (front ? 0 : Math.PI) + (j / 24) * Math.PI;
+          g.lineTo(v.X(Math.cos(b) * wall(0)), v.Y(0, Math.sin(b) * wall(0)));
+        }
+        for (let j = 24; j >= 0; j--) {
+          const b = (front ? 0 : Math.PI) + (j / 24) * Math.PI;
+          g.lineTo(
+            v.X(Math.cos(b) * wall(up)),
+            v.Y(h * up, Math.sin(b) * wall(up)),
+          );
+        }
+        g.fill();
         for (let j = 0; j < rows * up; j++) {
           const y = (j / rows) * h,
             R = r * (1 - 0.16 * (j / rows) ** 2) * (1 + 0.012 * S.bass),
@@ -346,36 +399,27 @@ export const shows = {
       // Two giant hands of light reach over the record.
       const { g, v, t, c } = S,
         come = settle(Math.min(1, o.u / 0.9)) * a,
-        color = tone(S, blend(c.warm, "#ffe9c8", 0.35), o),
+        color = tone(S, blend(c.warm, "#ffd9a0", 0.4), o),
         up = o.party ? 1 : 0;
       for (const s of [-1, 1]) {
-        const x = v.X(s * mix(1.5, up ? 0.6 : 0.52, come)),
+        const x = v.X(s * mix(1.5, up ? 0.6 : 0.54, come)),
           y =
-            v.Y(mix(0.5, up ? 0.62 : 0.34, come), up ? 0.2 : 0.12) +
+            v.Y(mix(0.5, up ? 0.62 : 0.36, come), up ? 0.2 : 0.12) +
             v.k * 0.02 * Math.sin(t * 1.4 + s),
-          k = 0.42 * v.k * (1 + 0.05 * S.kick + 0.06 * Math.min(3, o.n));
-        const paint = (w, col, al) => {
-          g.save();
-          g.translate(x, y);
-          g.rotate(s * (up ? -0.12 : -0.86) + 0.05 * Math.sin(t * 1.1 + s * 2));
-          g.scale(-s * k, k);
-          g.globalAlpha = al * clamp(a * 1.2);
-          g.fillStyle = g.strokeStyle = col;
-          hand(
-            g,
-            s,
-            up ? 0.1 + 0.2 * S.kick : 0.28 + 0.14 * Math.sin(t * 1.6 + s),
-            w,
-          );
-          g.restore();
-        };
-        add(g, () => {
-          glow(g, color, x, y, k * 1.9, k * 1.9, 0.4 * a, 0);
-          paint(1.7, color, 0.16);
-          paint(1.28, color, 0.3);
-        });
-        paint(1, light(color, 0.45), 0.74);
-        add(g, () => paint(0.5, "#ffffff", 0.34));
+          k = 1.0 * v.k * (1 + 0.05 * S.kick + 0.06 * Math.min(3, o.n)),
+          bend =
+            Math.round(
+              (up ? 0.1 + 0.2 * S.kick : 0.28 + 0.14 * Math.sin(t * 1.6 + s)) *
+                14,
+            ) / 14;
+        glow(g, color, x, y, k * 0.8, k * 0.8, 0.5 * a, 0);
+        g.save();
+        g.translate(x, y);
+        g.rotate(s * (up ? -0.12 : -0.86) + 0.05 * Math.sin(t * 1.1 + s * 2));
+        g.scale(-s, 1);
+        g.globalAlpha = 0.9 * clamp(a * 1.2);
+        g.drawImage(handOf(color, bend), -k / 2, -k * 0.55, k, k);
+        g.restore();
       }
       if (!up) pool(v, color, 0, 0.1, 0.6, 0.5 * a, 0);
     },
@@ -835,16 +879,18 @@ export const shows = {
         g.lineTo(px - v.k * 0.008, y0 + v.k * 0.07);
         g.stroke();
       }
-      bank(S, x, y, 1.15 * v.k, o.neg ? "#c3ccd6" : "#6f7d92", 0.95 * a, 3);
-      bank(S, x - 0.08 * v.k, y - 0.05 * v.k, 0.8 * v.k, "#a4b2c6", 0.8 * a, 8);
+      const pop = settle(clamp(o.u / 0.6));
+      cloudAt(S, -0.27, 0.98, -0.25, 0.46 * pop, a, 1);
+      cloudAt(S, 0.27, 1.0, -0.25, 0.42 * pop, a, 2);
+      cloudAt(S, 0, 0.93, -0.15, 0.56 * pop, a, 3);
     },
   },
   storm: {
     front(S, a, o) {
       const { v } = S;
       shows.rain.front(S, a, o);
-      bank(S, v.X(-0.75), v.Y(1.2, -0.4), 1.0 * v.k, "#46506a", 0.9 * a, 11);
-      bank(S, v.X(0.75), v.Y(1.24, -0.4), 1.0 * v.k, "#3d465e", 0.9 * a, 12);
+      cloudAt(S, -0.8, 1.1, -0.4, 0.5, a, 1);
+      cloudAt(S, 0.8, 1.14, -0.4, 0.5, a, 4);
       const q = spark(S, 0.6, 3) * a;
       if (q > 0.05)
         add(S.g, () => {
@@ -1004,19 +1050,19 @@ export const shows = {
   },
   clouds: {
     front(S, a, o) {
-      const { v, t } = S;
-      for (let j = 0; j < 6 + Math.min(3, o.n); j++) {
+      const { t } = S;
+      for (let j = 0; j < 7 + Math.min(3, o.n); j++) {
         const x =
             wrap(t * 0.035 * (1 + 0.5 * hash(j)) + hash(j * 3), 1) * 3 - 1.5,
-          z = -0.8 + 1.3 * hash(j * 7);
-        bank(
+          z = -0.8 + 1.1 * hash(j * 7);
+        cloudAt(
           S,
-          v.X(x),
-          v.Y(0.5 + 0.35 * hash(j * 11), z),
-          v.k * (0.5 + 0.35 * hash(j)),
-          o.neg || S.pick.grey > 0.25 ? "#aab3bd" : "#f4f6ff",
-          0.72 * a * Math.min(1, (1.5 - Math.abs(x)) * 3),
-          j * 5,
+          x,
+          0.42 + 0.4 * hash(j * 11),
+          z,
+          0.26 + 0.2 * hash(j),
+          0.85 * a * Math.min(1, (1.5 - Math.abs(x)) * 3),
+          j,
         );
       }
     },
@@ -2282,11 +2328,11 @@ export const shows = {
   },
   drain: {
     over: (S, a) =>
-      wash(S, "#808080", (0.75 + 0.25 * Math.sin(S.t * 0.5)) * a, "saturation"),
+      wash(S, "#808080", (0.6 + 0.18 * Math.sin(S.t * 0.5)) * a, "saturation"),
   },
   fade: {
     over(S, a) {
-      wash(S, "#8a8a92", 0.7 * a, "saturation");
+      wash(S, "#8a8a92", 0.55 * a, "saturation");
       add(S.g, () =>
         riseOf(S, a, 50, 0.16, (x, y, j, u, b) =>
           speck(
@@ -2303,15 +2349,15 @@ export const shows = {
   },
   redden: {
     over(S, a, o) {
-      wash(S, tone(S, "#d81a2a", o), 0.5 * a, "multiply");
+      wash(S, tone(S, "#ff5a5a", o), 0.3 * a, "multiply");
       edge(
         S,
         tone(S, "#a00a1a", o),
-        (0.6 + 0.2 * S.kick) * a,
+        (0.42 + 0.16 * S.kick) * a,
         S.W / 2,
         S.H / 2,
-        0.3,
-        1.7,
+        0.6,
+        1.9,
       );
     },
   },
@@ -2749,4 +2795,4 @@ function ribbons(S, a) {
     }
   });
 }
-void [tube, actor];
+void tube;

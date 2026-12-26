@@ -19,7 +19,7 @@ Glasses | glasses shades sunglasses | 🕶️ | summer luxury | .8
 Ring | ring rings diamond diamonds ice jewelry carat | 💍 !glitter | luxury romance | .9
 Chain | chain chains necklace pendant gold-chain | 📿 !glitter | luxury street | .8
 Crown | crown crowns king kings queen queens throne royal royalty kingdom | 👑 !crown | luxury power | .9
-Watch | watch rolex wrist | ⌚ | luxury street | .5
+Watch | rolex wristwatch wrist my-watch a-watch gold-watch | ⌚ | luxury street | .5
 Bag | bag bags purse birkin backpack | 👜 | luxury | .5
 Lipstick | lipstick makeup mascara lip-gloss | 💄 | romance party | .8
 Perfume | perfume cologne scent | 🧴 | romance | .6
@@ -201,7 +201,7 @@ Heaven | heaven heavens heavenly paradise-above gates | ☁️ !halo | faith dre
 Hell | hell inferno sin sins sinner sinners damned | 😈 !fire | dark fire | .8
 Angel | angel angels halo | 👼 !wings | faith | .9
 Devil | devil devils demon demons evil lucifer | 👹 !redden | dark | 1
-Ghost | ghost ghosts haunt haunting phantom spirit spirits | 👻 !fog | dark halloween | 1.2
+Ghost | ghost ghosts haunt haunting phantom | 👻 !fog | dark halloween | 1.2
 Monster | monster monsters beast vampire vampires zombie zombies werewolf | 🧟 | dark halloween | 1.1
 Witch | witch spell spells magic magical wizard potion wand | 🪄 !glitter | fantasy | .9
 Dragon | dragon dragons knight knights sword swords | 🐉 !fire | fantasy | 1.2

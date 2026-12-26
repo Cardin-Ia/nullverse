@@ -214,8 +214,14 @@ function drawThing(S, e, spell) {
     size = 0.4 * how.big * grow * pop * (1 - 0.72 * leave),
     drop = 0.36 * (1 - ease(clamp(u / 0.2))),
     squash = Math.exp(-((u - 0.24) ** 2) * 160) * 0.2;
-  const beat = S.kick * 0.06,
-    y = lift + drop + 0.018 * Math.sin(t * 1.9 + e.id) - (e.neg ? 0.03 : 0);
+  const poke = S.tapped(x, z, e.name, 0.4),
+    beat = S.kick * 0.06 + 0.2 * poke,
+    y =
+      lift +
+      drop +
+      0.1 * poke +
+      0.018 * Math.sin(t * 1.9 + e.id) -
+      (e.neg ? 0.03 : 0);
   const px = size * v.k,
     X = v.X(x),
     Y = v.Y(y, z),

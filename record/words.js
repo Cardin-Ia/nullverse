@@ -241,7 +241,7 @@ function program(S, state, cols) {
   };
   const plain = (t, pieces) => {
     const n = pieces.reduce((a, [, s]) => a + s.length, 0);
-    add(t, pieces, null, { quick: clamp(n * 0.018, 0.12, 0.5) });
+    add(t, pieces, null, { quick: clamp(n * 0.018) });
   };
   const names = {};
   let part = null,

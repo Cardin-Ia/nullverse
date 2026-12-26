@@ -2,8 +2,9 @@
 // from above and in front with parallel lines kept parallel. That makes every
 // flat surface a plain canvas transform, so pictures painted once can be turned
 // and tilted for free. x runs right, z toward the viewer, y up.
-import { clamp, ease, hash, mix, tint } from "../glyphs.js";
-export { clamp, ease, hash, mix, tint };
+import { ease, hash, mix, tint } from "../glyphs.js";
+export { ease, hash, mix, tint };
+export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 export const TAU = Math.PI * 2;
 
 export const surface = (w, h) => {

@@ -194,17 +194,10 @@ export function listen(sound) {
   for (let k = 0; k < 12; k++)
     ((major = Math.max(major, match(chroma, majorKey, k))),
       (minor = Math.max(minor, match(chroma, minorKey, k))));
-  const energy =
-      clamp(
-        2 * (0.44 * loud + 0.24 * busy + 0.16 * light + 0.16 * pulse) - 0.92,
-        -1,
-        1,
-      ) * 1.15,
-    mood = clamp(
-      (major - minor) * 2.4 + 0.35 * energy + 0.5 * (light - 0.5),
-      -1,
-      1,
-    );
+  // Weights fitted to two dozen well known recordings. Loudness says little,
+  // since everything is mastered loud. Treble and a firm pulse say the most.
+  const energy = (0.62 * air + 0.27 * pulse + 0.18 * loud - 0.62) * 2.1,
+    mood = clamp((major - minor) * 1.7 + 0.25 * energy, -1, 1);
   const two = (v) => Math.round(v * 100) / 100;
   out = {
     bpm: Math.round(fine * 10) / 10,

@@ -8,6 +8,7 @@ import {
 } from "mediabunny";
 import { draw } from "./scene";
 import { coverReady } from "./record/cover.js";
+import { propsFor } from "./record/props.js";
 let registered = false;
 async function aac() {
   if (!registered && !(await canEncodeAudio("aac"))) {
@@ -75,6 +76,7 @@ export async function encode(buffer, state, progress, options = {}) {
   if (sound) await aac();
   // The label shows the cover from the first frame on.
   if (state.record?.on && state.cover) await coverReady(state.cover);
+  await propsFor(state);
   const c = document.createElement("canvas");
   c.width = width;
   c.height = height;

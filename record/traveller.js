@@ -30,7 +30,10 @@ export function traveller(S, push, at) {
     alive = !!m.acts;
   // Distance walked, so feet keep pace with the ground.
   const feet = (S.s * S.way.length) / (size * 0.62);
-  const leap = S.wow("rise") * 0.2 + S.act("fly") * 0.1,
+  const leap =
+      S.wow("rise") * 0.2 +
+      S.act("fly") * 0.1 +
+      0.14 * S.tapped(at.x, at.z, "traveller", 0.4),
     y =
       (how.y ?? 0) +
       leap +

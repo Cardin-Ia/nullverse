@@ -2952,3 +2952,501 @@ header #modes [aria-pressed="true"] {
     min-height: 40px;
   }
 }
+/* Record mode, second edition */
+.director h4,
+.worlds h4 {
+  margin: 14px 0 7px;
+  color: #b9b8c5;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cards.fits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cards.fits .card {
+  padding-bottom: 7px;
+}
+.cards.fits .card canvas,
+.cards.fits .card:hover canvas {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  margin-bottom: 5px;
+}
+.tempo {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.tempo span {
+  min-width: 118px;
+}
+.tempo small {
+  color: var(--hot);
+}
+.locks {
+  margin-top: 12px;
+}
+.locks summary {
+  padding: 8px 0;
+  color: #b9b8c5;
+  font-size: 13px;
+  cursor: pointer;
+}
+.upgrade {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--hot) 12%, #1c1c25);
+}
+.upgrade p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+/* Away from the worlds, the director steps back so the tools sit by the
+   picture. */
+#recordPanel:not([data-tab="Sets"])
+  .director
+  > :not(.rail:first-child, .upgrade) {
+  display: none;
+}
+#recordPanel .recordTabs {
+  grid-template-columns: repeat(8, 1fr);
+}
+.recordPane p {
+  margin: 8px 0 12px;
+  color: #b0aebc;
+  font-size: 13px;
+}
+.recordPane input[type="search"],
+.picker input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+}
+.rail.seek {
+  flex-wrap: nowrap;
+  margin: 0 0 10px;
+}
+.worlds .cell {
+  position: relative;
+  min-width: 0;
+}
+.worlds .cell .card {
+  width: 100%;
+  height: 100%;
+}
+.love {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #0a0910b5;
+  color: white;
+}
+.love svg {
+  width: 17px;
+  height: 17px;
+}
+.love[aria-pressed="true"] {
+  color: var(--hot);
+}
+.love[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.card.live b::after {
+  content: "in the mix";
+  display: block;
+  color: var(--hot);
+  font-size: 10px;
+  font-weight: 400;
+}
+.card:disabled {
+  opacity: 0.35;
+}
+.rail.mixer {
+  flex-wrap: nowrap;
+  align-items: center;
+  color: #b0aebc;
+  font-size: 13px;
+}
+.rail.mixer .chip {
+  flex: none;
+}
+button canvas.icon,
+canvas.icon {
+  display: block;
+  border: 0;
+  outline: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Hands on the picture */
+.recording .stage {
+  position: relative;
+}
+.recording .stage > canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.recording .stage > canvas.grabbed {
+  cursor: grabbing;
+}
+.recording .stage > canvas:focus {
+  outline: none;
+}
+.recording .stage > canvas:focus-visible {
+  outline: 2px solid var(--hot);
+  outline-offset: 2px;
+}
+.touchBar,
+.resetView {
+  position: absolute;
+  z-index: 4;
+}
+.touchBar[hidden],
+.resetView[hidden],
+.tray[hidden] {
+  display: none;
+}
+.touchBar {
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 7px 8px 7px 14px;
+  border-radius: 13px;
+  background: #14131bf0;
+  font-size: 13px;
+  translate: -50% 0;
+}
+.touchBar b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.touchBar button {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.resetView {
+  top: 40px;
+  right: 14px;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: #14131be0;
+}
+.tray {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 0;
+  width: min(660px, 100vw);
+  max-height: min(56dvh, 460px);
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: #191922;
+  box-shadow: 0 -14px 50px #000a;
+  translate: -50% 0;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(calc(56dvh - 30px), 430px);
+}
+.picker .rail {
+  flex: none;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.picker .rail b {
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker .found {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.picker .found:not(.object) {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.found button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: center;
+}
+.found.object button {
+  min-height: 78px;
+}
+.found .icon {
+  width: 38px;
+  height: 38px;
+}
+.found button[aria-pressed="true"] {
+  border-color: var(--hot);
+}
+/* What every word shows */
+.wordlist {
+  max-height: 330px;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  background: #17171f;
+}
+.wordlist .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 8px;
+}
+.wordlist .line.now {
+  background: #282834;
+}
+.wordlist .at {
+  min-width: 46px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: #9d9bab;
+  font: 11px "IBM Plex Mono";
+}
+.wordlist .word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: none;
+  font-size: 14px;
+  font-weight: 400;
+}
+.wordlist .word:hover {
+  border-color: #4a4957;
+}
+.wordlist .word.has {
+  background: #2a2a37;
+}
+.wordlist .word.mine {
+  border-color: var(--hot);
+}
+.wordlist .word.off span {
+  text-decoration: line-through;
+}
+.wordlist .icon {
+  width: 22px;
+  height: 22px;
+}
+/* Moments */
+.moments,
+.perform {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.momentTrack {
+  position: relative;
+  height: 142px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #17171f;
+  cursor: pointer;
+  touch-action: none;
+}
+.momentTrack .parts i {
+  position: absolute;
+  top: 0;
+  height: 24px;
+  padding: 4px 6px;
+  overflow: hidden;
+  border-right: 1px solid #17171f;
+  background: #2b2b38;
+  color: #b9b8c5;
+  font: normal 11px "Space Grotesk";
+}
+.momentTrack .parts .at-drop {
+  background: color-mix(in srgb, var(--hot) 46%, #2b2b38);
+  color: white;
+}
+.momentTrack .parts .at-build {
+  background: color-mix(in srgb, var(--hot) 20%, #2b2b38);
+}
+.momentTrack .parts .tick {
+  top: 24px;
+  width: 1px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #2a2a36;
+}
+.momentTrack .lane {
+  position: absolute;
+  inset: 32px 0 0;
+}
+.momentTrack .mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: #363646;
+  font: 9px "IBM Plex Mono";
+  translate: -50% 0;
+  touch-action: none;
+}
+.momentTrack .mark .icon {
+  width: 24px;
+  height: 24px;
+}
+.momentTrack .mark[aria-pressed="true"] {
+  z-index: 2;
+  border-color: var(--hot);
+  background: #4a3b48;
+}
+.momentTrack .playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: white;
+  pointer-events: none;
+}
+.momentEdit select {
+  flex: 1;
+  min-width: 0;
+}
+.momentEdit label.rail input {
+  flex: 1;
+}
+/* Pads */
+.pads {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pad {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 92px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: #24242f;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pad kbd {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  color: #9d9bab;
+  font: 11px "IBM Plex Mono";
+}
+.pad .icon {
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+}
+.pad.down {
+  border-color: var(--hot);
+  background: color-mix(in srgb, var(--hot) 34%, #24242f);
+  scale: 0.97;
+}
+.pads.editing .pad {
+  border-style: dashed;
+}
+.perform .record svg {
+  color: #ff5a5a;
+  fill: currentColor;
+}
+.perform .record.on {
+  border-color: #ff5a5a;
+  background: #4a1f28;
+}
+@media (max-width: 850px) {
+  #recordPanel .recordTabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .rail.mixer {
+    align-items: flex-start;
+  }
+  /* Everything one needs to play fits under the picture. */
+  body.recording:not(.karaoke):is([data-tool="Perform"], [data-tool="Moments"])
+    .stage[data-format]
+    canvas {
+    height: min(31dvh, 300px);
+  }
+  :is([data-tool="Perform"], [data-tool="Moments"])
+    #recordPanel
+    :is(.director, #status:not(.fresh)) {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .cards.fits .card b {
+    font-size: 11px;
+  }
+  .chips.moods {
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chips.moods .chip {
+    flex: none;
+  }
+  .wordlist .word,
+  .wordlist .at {
+    min-height: 40px;
+  }
+  .love {
+    width: 40px;
+    height: 40px;
+  }
+  .pad {
+    min-height: 84px;
+  }
+}

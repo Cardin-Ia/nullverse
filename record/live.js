@@ -98,6 +98,18 @@ export function liveScene(t, state, W, H) {
   S.act = (n) => act(n) * (hush[n] ?? 0.7);
   S.spell = spellOf(state.cues, want);
   const now = casting(S, S.spell);
+  for (const m of moments) {
+    if (m.t > t) break;
+    if (m.k !== "object") continue;
+    const u = t - m.t,
+      stay = Math.min(m.d ?? 5, 6);
+    if (u > stay + 1) continue;
+    for (const w of library[m.n].wonders) {
+      const a = 0.95 * ease(clamp(u / 0.2)) * (1 - ease(clamp(u - stay)));
+      if (a > (now.get(w)?.a ?? 0.01))
+        now.set(w, { a, o: { neg: false, n: 0, u } });
+    }
+  }
   S.wows = now;
   S.wow = (n) => now.get(n)?.a ?? 0;
   // ---- The held breath: the last beats before a drop almost stop.
@@ -460,19 +472,22 @@ function frame(g, W, H, t, state) {
   S.spotAt = S.polar;
   const hero = (S.hero = { ...S.spot(S.s), y: 0, rise: 1 });
   // Something was tapped: it hops, spins and throws sparks.
-  const tapped = (x, z, name) => {
+  const tapped = (x, z, name, reach = 0.07) => {
     let q = 0;
     for (const m of S.taps) {
       if (m.u < 0 || m.u > 1.6) continue;
-      const at = m.r !== undefined ? S.polar(m.r, m.a) : m;
+      const at = m.r !== undefined ? S.polar(m.r, m.a) : m,
+        // Things beside the record are known by name alone.
+        named = at.x === undefined && m.n === name;
       if (
-        Math.hypot((at.x ?? 9) - x, (at.z ?? 9) - z) < 0.07 &&
+        (named || Math.hypot((at.x ?? 9) - x, (at.z ?? 9) - z) < reach) &&
         (!name || !m.n || m.n === name)
       )
         q = Math.max(q, Math.exp(-m.u * 2.4) * Math.abs(Math.sin(m.u * 8)));
     }
     return q;
   };
+  S.tapped = S.taps.length ? tapped : () => 0;
   const hot = state.hot ? ((state.hot.length = 0), state.hot) : null;
   if (hot)
     S.touch = (hit, name, p, o) => {
@@ -736,7 +751,7 @@ function placed(S, push, tapped) {
         (first && modelOf(first)?.tall > 0.8 ? 0.26 : 0.21) *
         pop *
         (1 + S.hop * 0.8 + 0.3 * poke);
-    if (size < 0.01) continue;
+    if (size < 0.01 || !(e.pictures.length + e.models.length)) continue;
     push(p.z, () => {
       const px = size * v.k;
       pool(
@@ -764,7 +779,6 @@ function placed(S, push, tapped) {
         });
         S.touch?.({ X, Y, top: Y - px, px }, m.n, p, {});
       }
-      // Things that are only a change of the scene still flash it once.
     });
   }
 }
@@ -808,10 +822,14 @@ function tone(S) {
   if (grey > 0.02) {
     g.globalCompositeOperation = "saturation";
     // The chorus gives some of the color back.
-    g.globalAlpha = clamp(
-      grey *
-        (part.type === "drop" ? 0.75 : part.type === "breakdown" ? 1.5 : 1.15),
-    );
+    g.globalAlpha =
+      clamp(
+        grey *
+          (part.type === "drop" ? 0.6 : part.type === "breakdown" ? 1.4 : 1.05),
+      ) *
+      // Words and effects that drain the color add to this.
+      (1 -
+        0.8 * Math.max(S.wow("drain"), S.wow("fade"), S.fxAt("Color Drain")));
     g.fillStyle = "#808080";
     full();
     g.globalCompositeOperation = "soft-light";
