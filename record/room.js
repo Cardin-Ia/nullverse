@@ -171,6 +171,15 @@ function plainDesk(g, c, { l, r, d }) {
   }
 }
 // Lays the room behind the record for this camera.
+function bright(p) {
+  const c = surface(p.lit.width, p.lit.height),
+    g = c.getContext("2d");
+  g.globalAlpha = 0.42;
+  g.drawImage(p.haze, 0, 0, c.width, c.height);
+  g.globalAlpha = 1;
+  g.drawImage(p.lit, 0, 0);
+  return c;
+}
 export function backdrop(S) {
   const { g, v, layout } = S,
     b = backdrops[S.backdrop],
@@ -193,12 +202,20 @@ export function backdrop(S) {
         (0.5 + 0.24 * S.level + 0.14 * S.voice + 0.2 * S.kick) * S.roomLights,
       ) *
       (0.35 + 0.65 * S.c.night);
+    const top = y - p.u * v.k * tall,
+      high = p.u * v.k * tall;
     g.globalAlpha = on;
-    g.drawImage(p.lit, X, y - p.u * v.k * tall, W, p.u * v.k * tall);
-    g.globalCompositeOperation = "lighter";
-    g.globalAlpha = on * 0.42;
-    g.drawImage(p.haze, X, y - p.u * v.k * tall, W, p.u * v.k * tall);
-    g.globalCompositeOperation = "source-over";
+    if (S.glows) {
+      // The haze lies under the lamps in one picture, which draws in half the time.
+      p.both ??= bright(p);
+      g.drawImage(p.both, X, top, W, high);
+    } else {
+      g.drawImage(p.lit, X, top, W, high);
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = on * 0.42;
+      g.drawImage(p.haze, X, top, W, high);
+      g.globalCompositeOperation = "source-over";
+    }
     g.globalAlpha = 1;
     for (const [sx, sy, rx, ry, tone] of b.spill ?? []) {
       const [gx, gy] = S.wallAt(sx, sy);

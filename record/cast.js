@@ -34,12 +34,11 @@ function store(key, pic) {
   space.set(kept, used);
   return pic;
 }
-const paint = (m, o) => {
-  const r = raster(m, o),
-    c = surface(r.w, r.h),
+const paint = (r, data) => {
+  const c = surface(r.w, r.h),
     g = c.getContext("2d"),
     d = g.createImageData(r.w, r.h);
-  d.data.set(r.data);
+  d.data.set(data);
   g.putImageData(d, 0, 0);
   return { c, x: r.x, y: r.y, w: r.w, h: r.h, area: r.w * r.h };
 };
@@ -138,9 +137,12 @@ export function model(S, name, p, o = {}) {
     o.dye ?? "",
     tint,
   ].join("~");
-  const get = (kind, lit) => {
+  const on = (o.lit ?? 0) * (m.panes ? 1 : 0),
+    glows = on > 0.04,
+    some = glows ? Math.max(0.17, Math.ceil(clamp(on) * 6) / 6) : 0;
+  const get = (kind) => {
     const at = (k) =>
-      base + "~" + kind + (kind ? lit + "~" + seed : "") + "~" + k;
+      base + "~" + kind + (kind ? some + "~" + seed : "") + "~" + k;
     let pic = kept.get(at(n));
     if (pic) {
       kept.delete(at(n));
@@ -153,22 +155,25 @@ export function model(S, name, p, o = {}) {
         pic = kept.get(at((n + d + turns) % turns));
         if (pic) return pic;
       }
-    const from = S.budget ? performance.now() : 0;
-    pic = store(
-      at(n),
-      paint(m, {
+    const from = S.budget ? performance.now() : 0,
+      r = raster(m, {
         px: big,
         yaw: (n / turns) * TAU,
         sp: Math.sin(tilt),
         cp: Math.cos(tilt),
-        look: kind ? { ...look, lit } : look,
+        look: glows ? { ...look, lit: some } : look,
         pose,
         dye: o.dye ? rgb(o.dye) : null,
         up: lift,
-        lights: !!kind,
+        lights: glows,
         seed,
-      }),
-    );
+      });
+    // The body and its lit windows come from the same pass.
+    if (glows)
+      store(base + "~on" + some + "~" + seed + "~" + n, paint(r, r.glow));
+    pic = kind ? kept.get(at(n)) : store(at(n), paint(r, r.data));
+    if (kind && !kept.has(base + "~~" + n))
+      store(base + "~~" + n, paint(r, r.data));
     if (S.budget) S.budget.left -= performance.now() - from;
     return pic;
   };
@@ -196,16 +201,18 @@ export function model(S, name, p, o = {}) {
     g.restore();
   }
   lay(get(""));
-  const on = (o.lit ?? 0) * (m.panes ? 1 : 0);
-  if (on > 0.04) {
-    const some = Math.max(0.17, Math.ceil(clamp(on) * 6) / 6),
-      pic = get("on", some);
+  if (glows) {
+    const pic = get("on");
     g.globalAlpha =
-      was * (o.alpha ?? 1) * clamp(0.35 + 0.65 * on) * (o.lamp ?? 1);
+      was * (o.alpha ?? 1) * clamp(0.4 + 0.65 * on) * (o.lamp ?? 1);
     lay(pic);
+  }
+  // Without the glow over the whole picture, windows shine by themselves.
+  if (glows && !S.glows) {
+    const pic = get("on"),
+      b = 1.05;
     g.globalCompositeOperation = "screen";
     g.globalAlpha *= 0.3 * S.c.night;
-    const b = 1.05;
     g.drawImage(
       pic.c,
       X - pic.x * sx * b,

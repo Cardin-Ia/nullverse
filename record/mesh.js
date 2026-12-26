@@ -32,7 +32,9 @@ export function unpackModels(buffer) {
         out = new Float32Array(m.v * 3);
       for (let i = 0; i < m.v; i++)
         for (let j = 0; j < 3; j++)
-          out[i * 3 + j] = m.lo[j] + (axes[j][i] / 4095) * (m.hi[j] - m.lo[j]);
+          // A point a hair below the lowest was stored as minus one.
+          out[i * 3 + j] =
+            m.lo[j] + (((axes[j][i] << 16) >> 16) / 4095) * (m.hi[j] - m.lo[j]);
       poses.push(out);
     }
     const faces = shorts(m.f * 3),
@@ -95,11 +97,17 @@ export function loadModels() {
 // ---- Filling triangles
 let room = 0,
   depth,
-  red,
+  ink,
   lamp;
 const seen = new Float32Array(3 * 6000);
+const pack = (r, g, b) =>
+  0xff000000 |
+  (Math.max(0, Math.min(255, b * 255 + 0.5)) << 16) |
+  (Math.max(0, Math.min(255, g * 255 + 0.5)) << 8) |
+  Math.max(0, Math.min(255, r * 255 + 0.5));
 // The picture of one model. look: { sun:[x,y,z], key:[r,g,b], fill:[r,g,b],
-// low:[r,g,b], tint:[r,g,b,amount], snow, lit }. Returns RGBA bytes.
+// low:[r,g,b], tint:[r,g,b,amount], snow, lit }. Returns RGBA bytes, and with
+// lights a second picture of the lit windows alone, found on the same pass.
 export function raster(m, o) {
   const {
     px,
@@ -117,26 +125,11 @@ export function raster(m, o) {
     scale = px * fine,
     a = Math.cos(yaw),
     b = Math.sin(yaw);
-  const half = Math.ceil(m.reach * px) + 2,
-    up = Math.ceil(m.tall * lift * cp * px + m.reach * sp * px) + 2,
-    down = Math.ceil(m.reach * sp * px - Math.min(0, m.lo[1]) * cp * px) + 2,
-    w = half * 2,
-    h = up + down,
-    W = w * fine,
-    H = h * fine,
-    n = W * H;
-  if (n > room) {
-    room = Math.ceil(n * 1.3);
-    depth = new Float32Array(room);
-    red = new Float32Array(room * 3);
-    lamp = new Uint8Array(room);
-  }
-  depth.fill(-1e9, 0, n);
-  if (!lights) lamp.fill(0, 0, n);
-  else lamp.fill(0, 0, n);
-  const pts = m.poses[pose % m.poses.length],
-    ox = half * fine,
-    oy = up * fine;
+  const pts = m.poses[pose % m.poses.length];
+  let x0 = 1e9,
+    x1 = -1e9,
+    y0 = 1e9,
+    y1 = -1e9;
   // The view: x to the right, y up the screen, z toward the viewer.
   for (let i = 0; i < m.v; i++) {
     const x = pts[i * 3],
@@ -144,10 +137,39 @@ export function raster(m, o) {
       z = pts[i * 3 + 2],
       X = x * a - z * b,
       Z = x * b + z * a;
-    seen[i * 3] = ox + X * scale;
-    seen[i * 3 + 1] = oy + (Z * sp - y * lift * cp) * scale;
+    const sx = X * scale,
+      sy = (Z * sp - y * lift * cp) * scale;
+    if (sx < x0) x0 = sx;
+    if (sx > x1) x1 = sx;
+    if (sy < y0) y0 = sy;
+    if (sy > y1) y1 = sy;
+    seen[i * 3] = sx;
+    seen[i * 3 + 1] = sy;
     seen[i * 3 + 2] = (Z * cp + y * lift * sp) * scale;
   }
+  // Only as large as what is seen from here.
+  const half = Math.ceil(-x0 / fine) + 1,
+    up = Math.ceil(-y0 / fine) + 1,
+    w = Math.max(1, half + Math.ceil(x1 / fine) + 1),
+    h = Math.max(1, up + Math.ceil(y1 / fine) + 1),
+    W = w * fine,
+    H = h * fine,
+    n = W * H,
+    ox = half * fine,
+    oy = up * fine;
+  for (let i = 0; i < m.v; i++) {
+    seen[i * 3] += ox;
+    seen[i * 3 + 1] += oy;
+  }
+  if (n > room) {
+    room = Math.ceil(n * 1.3);
+    depth = new Float32Array(room);
+    ink = new Uint32Array(room);
+    lamp = new Uint32Array(room);
+  }
+  depth.fill(-1e9, 0, n);
+  ink.fill(0, 0, n);
+  if (lights) lamp.fill(0, 0, n);
   const { sun, key, fill, low, tint, snow = 0 } = look;
   for (let f = 0; f < m.f; f++) {
     const i = m.faces[f * 3] * 3,
@@ -227,26 +249,18 @@ export function raster(m, o) {
         );
         shine = room < look.lit ? 0.7 + 0.3 * hash(room * 999) : 0;
       }
-      if (!shine) shine = -1;
     }
     const side = Math.round(nx * 2) * 3 + Math.round(nz * 2);
     const e = foot * (0.35 + 0.65 * sky);
-    let R, G, U;
-    if (lights)
-      [R, G, U] =
-        shine > 0
-          ? [look.lamp[0] * shine, look.lamp[1] * shine, look.lamp[2] * shine]
-          : [0, 0, 0];
-    else {
-      R = r * (key[0] * lit + fill[0] * e + low[0] * (1 - sky));
-      G = g * (key[1] * lit + fill[1] * e + low[1] * (1 - sky));
-      U = u * (key[2] * lit + fill[2] * e + low[2] * (1 - sky));
-      // Edges turned away from us catch the light behind.
-      const rim = Math.max(0, 1 - Math.abs(wz * cp + ny * sp)) ** 3 * look.rim;
-      R += key[0] * rim;
-      G += key[1] * rim;
-      U += key[2] * rim;
-    }
+    // Edges turned away from us catch the light behind.
+    const rim = Math.max(0, 1 - Math.abs(wz * cp + ny * sp)) ** 3 * look.rim;
+    const body = pack(
+        r * (key[0] * lit + fill[0] * e + low[0] * (1 - sky)) + key[0] * rim,
+        g * (key[1] * lit + fill[1] * e + low[1] * (1 - sky)) + key[1] * rim,
+        u * (key[2] * lit + fill[2] * e + low[2] * (1 - sky)) + key[2] * rim,
+      ),
+      bulb = (f) => pack(look.lamp[0] * f, look.lamp[1] * f, look.lamp[2] * f),
+      glows = shine > 0 && !floors ? bulb(shine) : 0;
     const left = Math.max(0, Math.floor(Math.min(x0, x1, x2))),
       right = Math.min(W - 1, Math.ceil(Math.max(x0, x1, x2))),
       top = Math.max(0, Math.floor(Math.min(y0, y1, y2))),
@@ -256,19 +270,39 @@ export function raster(m, o) {
       s2 = -(x2 - x0) * inv,
       t1 = -(y1 - y0) * inv,
       t2 = (x1 - x0) * inv;
+    const zs = z1 - z0,
+      zt = z2 - z0,
+      zx = s1 * zs + t1 * zt,
+      u1 = s1 + t1;
     for (let y = top; y <= foot2; y++) {
-      const dy = y + 0.5 - y0;
-      let s = (left + 0.5 - x0) * s1 + dy * s2,
-        t = (left + 0.5 - x0) * t1 + dy * t2,
-        q = y * W + left;
-      for (let x = left; x <= right; x++, q++, s += s1, t += t1) {
-        if (s < -1e-4 || t < -1e-4 || s + t > 1.0001) continue;
-        const z = z0 + s * (z1 - z0) + t * (z2 - z0);
+      const dy = y + 0.5 - y0,
+        sa = (left + 0.5 - x0) * s1 + dy * s2,
+        ta = (left + 0.5 - x0) * t1 + dy * t2,
+        ua = 1.0001 - sa - ta;
+      // Where this row enters the triangle and where it leaves.
+      let lo = 0,
+        hi = right - left;
+      if (s1 > 0) lo = Math.max(lo, Math.ceil((-1e-4 - sa) / s1));
+      else if (s1 < 0) hi = Math.min(hi, Math.floor((-1e-4 - sa) / s1));
+      else if (sa < -1e-4) continue;
+      if (t1 > 0) lo = Math.max(lo, Math.ceil((-1e-4 - ta) / t1));
+      else if (t1 < 0) hi = Math.min(hi, Math.floor((-1e-4 - ta) / t1));
+      else if (ta < -1e-4) continue;
+      if (u1 > 0) hi = Math.min(hi, Math.floor(ua / u1));
+      else if (u1 < 0) lo = Math.max(lo, Math.ceil(ua / u1));
+      else if (ua < 0) continue;
+      let q = y * W + left + lo,
+        z = z0 + (sa + lo * s1) * zs + (ta + lo * t1) * zt;
+      for (let x = lo; x <= hi; x++, q++, z += zx) {
         if (z <= depth[q]) continue;
         depth[q] = z;
+        ink[q] = body;
+        if (!lights) continue;
         if (floors) {
           // Long panes run past many floors, so each floor has its own light.
-          const y1 =
+          const s = sa + x * s1,
+            t = ta + x * t1,
+            y1 =
               pts[i + 1] +
               s * (pts[j + 1] - pts[i + 1]) +
               t * (pts[k + 1] - pts[i + 1]),
@@ -287,48 +321,54 @@ export function raster(m, o) {
                   side * 7 +
                   seed * 17,
               ) < look.lit;
-          lamp[q] = here ? 1 : 0;
-          if (here) {
-            const f =
-              0.62 +
-              0.38 * hash(Math.floor(row) * 5 + Math.floor(col) * 3 + seed);
-            red[q * 3] = look.lamp[0] * f;
-            red[q * 3 + 1] = look.lamp[1] * f;
-            red[q * 3 + 2] = look.lamp[2] * f;
-          }
-          continue;
-        }
-        red[q * 3] = R;
-        red[q * 3 + 1] = G;
-        red[q * 3 + 2] = U;
-        lamp[q] = shine < 0 ? 0 : 1;
+          lamp[q] = here
+            ? bulb(
+                0.62 +
+                  0.38 * hash(Math.floor(row) * 5 + Math.floor(col) * 3 + seed),
+              )
+            : 0;
+        } else lamp[q] = glows;
       }
     }
   }
-  const out = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let r = 0,
-        g = 0,
-        u = 0,
-        cover = 0;
-      for (let j = 0; j < fine; j++)
-        for (let i = 0; i < fine; i++) {
-          const q = (y * fine + j) * W + x * fine + i;
-          if (depth[q] < -1e8 || !lamp[q]) continue;
-          cover++;
-          r += red[q * 3];
-          g += red[q * 3 + 1];
-          u += red[q * 3 + 2];
-        }
-      if (!cover) continue;
-      const at = (y * w + x) * 4,
-        f = 255 / cover;
-      out[at] = r * f;
-      out[at + 1] = g * f;
-      out[at + 2] = u * f;
-      out[at + 3] = (cover / (fine * fine)) * 255;
+  return {
+    w,
+    h,
+    x: half,
+    y: up,
+    data: gather(ink, w, h, W, fine),
+    glow: lights ? gather(lamp, w, h, W, fine) : null,
+  };
+}
+// Four fine dots make one, so edges are smooth.
+function gather(from, w, h, W, fine) {
+  const out = new Uint32Array(w * h),
+    bytes = new Uint8ClampedArray(out.buffer);
+  if (fine === 1) {
+    out.set(from.subarray(0, w * h));
+    return bytes;
+  }
+  for (let y = 0, at = 0; y < h; y++)
+    for (let x = 0, q = y * 2 * W; x < w; x++, at++, q += 2) {
+      const a = from[q],
+        b = from[q + 1],
+        c = from[q + W],
+        d = from[q + W + 1];
+      if (a === b && a === c && a === d) {
+        out[at] = a;
+        continue;
+      }
+      const n = (a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0) + (d ? 1 : 0),
+        sum = (s) =>
+          ((((a >>> s) & 255) +
+            ((b >>> s) & 255) +
+            ((c >>> s) & 255) +
+            ((d >>> s) & 255)) /
+            n) |
+          0;
+      out[at] =
+        (((n * 255) / 4) << 24) | (sum(16) << 16) | (sum(8) << 8) | sum(0);
     }
-  return { w, h, x: half, y: up, data: out };
+  return bytes;
 }
 export { TAU, clamp, surface };

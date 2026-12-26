@@ -147,6 +147,53 @@ export function coverOf(S) {
   if (S.weather === "Snow") most = Math.max(most, 0.2 + 0.8 * long);
   return clamp(Math.max(most, 0.8 * S.act("snow")));
 }
+// Fog is drawn small and laid over the picture together with the glow.
+export function fogLight(S, g, w, h) {
+  const s = w / 1080,
+    fog = soft("#93a6c4");
+  g.globalCompositeOperation = "screen";
+  for (const [name, a] of S.skies) {
+    if (skies[name].air?.[0] !== "Fog") continue;
+    for (let j = 0; j < 11; j++) {
+      const r = (330 + hash(j * 3) * 330) * s,
+        x =
+          (wrap(hash(j * 7) * 1900 + S.t * 30 * (0.5 + hash(j)), 1900) - 420) *
+          s,
+        y = h * (0.12 + 0.88 * hash(j * 13)) + Math.sin(S.t * 0.3 + j) * 40 * s;
+      g.globalAlpha = clamp(
+        0.6 * a * (0.6 + 0.4 * Math.sin(S.t * 0.4 + j * 2)),
+      );
+      g.drawImage(fog, x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+  g.globalAlpha = 1;
+}
+function blow(S, g, kind, W, H, a) {
+  const s = W / 1080;
+  g.scale(s, s);
+  falling(
+    g,
+    kind.air[0],
+    {
+      t: S.t,
+      top: 0,
+      h: Math.min(1920, H / s),
+      dense:
+        kind.air[1] *
+        (0.7 + 0.5 * S.level) *
+        (S.layout.wide ? 0.7 : 1) *
+        (S.lean ? 0.55 : 1),
+      level: clamp(a),
+      palette: [S.c.a, S.c.warm, S.c.b, S.c.wall],
+      hit: S.kick * 0.8,
+      beat: S.beat,
+      beatLength: S.song.beat,
+      front: false,
+    },
+    0,
+    1,
+  );
+}
 export function sky(S, front) {
   const { g, W, H } = S;
   for (const [name, a] of S.skies) {
@@ -155,33 +202,9 @@ export function sky(S, front) {
       kind.back?.(S, a);
       continue;
     }
-    if (!kind.air) continue;
-    const s = W / 1080,
-      h = H / s;
+    if (!kind.air || (S.glows && kind.air[0] === "Fog")) continue;
     g.save();
-    g.scale(s, s);
-    falling(
-      g,
-      kind.air[0],
-      {
-        t: S.t,
-        top: 0,
-        h: Math.min(1920, h),
-        dense:
-          kind.air[1] *
-          (0.7 + 0.5 * S.level) *
-          (S.layout.wide ? 0.7 : 1) *
-          (S.lean ? 0.55 : 1),
-        level: clamp(a),
-        palette: [S.c.a, S.c.warm, S.c.b, S.c.wall],
-        hit: S.kick * 0.8,
-        beat: S.beat,
-        beatLength: S.song.beat,
-        front: false,
-      },
-      0,
-      1,
-    );
+    blow(S, g, kind, W, H, a);
     g.restore();
   }
 }

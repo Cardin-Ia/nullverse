@@ -38,6 +38,7 @@ import {
   among,
   coverOf,
   ground as weatherOn,
+  fogLight,
   sky as weatherOver,
   skies,
   skyNow,
@@ -160,6 +161,7 @@ export function liveScene(t, state, W, H) {
     0.9 * S.wow("wind") * (0.7 + 0.3 * Math.sin(t * 2.3)),
   );
   // ---- Weather. Words bring their own through the shows, not through the sky.
+  S.glows = !S.lean;
   S.skies = skyNow({ ...S, act: () => 0 }).filter(([n]) =>
     canHave(S.set.name, n),
   );
@@ -832,7 +834,7 @@ function tone(S) {
         0.8 * Math.max(S.wow("drain"), S.wow("fade"), S.fxAt("Color Drain")));
     g.fillStyle = "#808080";
     full();
-    g.globalCompositeOperation = "soft-light";
+    g.globalCompositeOperation = "overlay";
     g.globalAlpha = 0.5 * grey;
     g.fillStyle = "#6f8ea8";
     full();
@@ -845,10 +847,11 @@ function tone(S) {
     breakdown: ["#5a5aa8", 0.16],
     outro: ["#ffb070", 0.12],
   }[part.type];
-  g.globalCompositeOperation = "soft-light";
+  g.globalCompositeOperation = "overlay";
   g.globalAlpha = warm[1] * (1 - grey * 0.6);
   g.fillStyle = warm[0];
-  full();
+  // Under grey light a faint tint cannot be seen.
+  if (g.globalAlpha > 0.05) full();
   g.globalCompositeOperation = "source-over";
   g.globalAlpha = 1;
   const x = layout.cx,
@@ -861,7 +864,7 @@ function tone(S) {
       y,
       Math.max(Math.hypot(W, H) * 0.62, layout.k * 1.6),
     );
-  m.addColorStop(0, "#00000000");
+  m.addColorStop(0, "#04030a00");
   m.addColorStop(
     1,
     fade("#04030a", clamp(0.5 * (0.35 + 0.65 * c.night) + 0.25 * S.hush)),
@@ -869,7 +872,6 @@ function tone(S) {
   g.fillStyle = m;
   full();
 }
-// Real glow: the bright parts of the finished picture, blurred, given back.
 let small, smaller;
 function bloom(S) {
   const { g, W, H } = S,
@@ -894,16 +896,32 @@ function bloom(S) {
   b.globalCompositeOperation = "copy";
   b.imageSmoothingQuality = "medium";
   b.drawImage(small, 0, 0, smaller.width, smaller.height);
+  // Daylight needs far less of it than the dark.
+  const much = mix(0.3, 1, S.c.night) * (1 - 0.45 * (S.pick.grey ?? 0)),
+    near = 0.5 + 0.12 * S.kick * S.level,
+    wide = 0.58 + 0.2 * S.dropping;
+  // The two sizes meet while they are small, so the big picture is lit once.
+  a.globalCompositeOperation = "source-over";
+  a.globalAlpha = 1 - near;
+  a.fillStyle = "#000";
+  a.fillRect(0, 0, w, h);
+  a.globalCompositeOperation = "screen";
+  a.imageSmoothingQuality = "medium";
+  a.globalAlpha = wide;
+  a.drawImage(smaller, 0, 0, w, h);
+  a.globalAlpha = 1;
+  a.globalCompositeOperation = "source-over";
+  a.globalAlpha = 1 - much;
+  a.fillRect(0, 0, w, h);
+  a.globalAlpha = 1;
+  // Mist is as soft as the glow, so it comes along with it.
+  a.imageSmoothingQuality = "low";
+  fogLight(S, a, w, h);
   g.save();
   g.globalCompositeOperation = "screen";
   g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = "medium";
-  // Daylight needs far less of it than the dark.
-  const much = mix(0.3, 1, S.c.night) * (1 - 0.45 * (S.pick.grey ?? 0));
-  g.globalAlpha = much * (0.5 + 0.12 * S.kick * S.level);
+  g.imageSmoothingQuality = "low";
   g.drawImage(small, 0, 0, W, H);
-  g.globalAlpha = much * (0.58 + 0.2 * S.dropping);
-  g.drawImage(smaller, 0, 0, W, H);
   g.restore();
 }
 void dark;

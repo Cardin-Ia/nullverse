@@ -396,7 +396,12 @@ for (const [name, spec] of [
       body.push(
         shorts(
           Array.from({ length: m.head.v }, (_, i) =>
-            Math.round(((p[i * 3 + j] - lo[j]) / (hi[j] - lo[j] || 1)) * 4095),
+            Math.max(
+              0,
+              Math.round(
+                ((p[i * 3 + j] - lo[j]) / (hi[j] - lo[j] || 1)) * 4095,
+              ),
+            ),
           ),
         ),
       );
