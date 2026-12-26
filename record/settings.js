@@ -178,8 +178,13 @@ export function clean(raw) {
       Object.keys(kept).length === choices.length &&
       (Object.hasOwn(moods, raw.kept.mood) ||
         Object.hasOwn(feelings, raw.kept.mood))
-    )
+    ) {
       out.kept = { ...kept, mood: raw.kept.mood, sig: raw.kept.sig };
+      // What was known of the song when it was picked.
+      if (typeof raw.kept.genre === "string")
+        out.kept.genre = raw.kept.genre.slice(0, 60);
+      if (typeof raw.kept.heard === "boolean") out.kept.heard = raw.kept.heard;
+    }
   }
   // ---- Second edition
   out.mixed = raw.mixed !== false;

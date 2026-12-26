@@ -9,13 +9,16 @@ import { styles } from "./syntax.js";
 const { drawRecord, reading } = await import("./record/stage.js");
 const { list } = await import("./record/sets/index.js");
 const { worlds, canHave } = await import("./record/worlds.js");
-const { parse } = await import("./record/world.js");
+const { heightOf, parse, worldOf } = await import("./record/world.js");
+const { layoutNames, layoutOf } = await import("./record/layouts.js");
+const { partsOf, modelFor } = await import("./record/things.js");
 const { modelNames, modelOf, unpackModels } = await import("./record/mesh.js");
 const { hasPicture, usePictures } = await import("./record/pictures.js");
 const { allFx, isCalm, moreFx } = await import("./record/fx.js");
 const { effects } = await import("./record/effects.js");
 const { shows } = await import("./record/shows.js");
 const { entryNames, finds, library } = await import("./record/lexicon.js");
+const { remember2 } = await import("./record/read.js");
 const { clean, fresh, slim } = await import("./record/settings.js");
 const { skies } = await import("./record/weathering.js");
 const { things } = await import("./record/objects.js");
@@ -70,13 +73,72 @@ for (const [n, e] of Object.entries(library)) {
     e.pictures.length || e.models.length || e.wonders.length,
     n + " shows nothing",
   );
+  // Pictures are for the menus only. On stage a word builds something, or the
+  // light, the weather and the people answer.
   for (const p of e.pictures) assert.ok(hasPicture(p), `${n}: no picture ${p}`);
+  for (const p of partsOf(e)) assert.ok(modelFor(p.name), `${n}: ${p.name}`);
+  assert.ok(partsOf(e).length || e.wonders.length, n + " has no answer");
   for (const m of e.models) assert.ok(modelOf(m), `${n}: no model ${m}`);
   for (const w of e.wonders) assert.ok(w in shows, `${n}: no show ${w}`);
   assert.ok(e.pull >= 0 && e.pull <= 3, n);
 }
 assert.ok(modelNames().length > 100);
 
+// ---- Nothing that draws a frame can reach the pictures.
+{
+  const seen = new Set(),
+    walk = (url) => {
+      if (seen.has(url.pathname)) return;
+      seen.add(url.pathname);
+      const text = readFileSync(url, "utf8");
+      for (const [, from] of text.matchAll(
+        /(?:from|import)\s*\(?\s*["'](\.[^"']+\.js)["']/g,
+      ))
+        walk(new URL(from, url));
+    };
+  for (const f of ["record/stage.js", "encode.js", "card.js"])
+    walk(new URL(f, import.meta.url));
+  assert.ok([...seen].some((f) => f.endsWith("/record/shows.js")));
+  for (const f of seen) {
+    assert.ok(!/\/pictures\.js$|\/icons\.js$/.test(f), "on stage: " + f);
+    assert.ok(
+      !/\p{Extended_Pictographic}/u.test(
+        !f.includes("/record/") || f.endsWith("lexicon.js")
+          ? ""
+          : readFileSync(f, "utf8").replace(/[©®™♥]/g, ""),
+      ),
+      "a drawn emoji in " + f,
+    );
+  }
+}
+
+// ---- Plans: many kinds, none of them everywhere, and something large to know
+// each set by.
+{
+  const kinds = {};
+  for (const set of list) {
+    const lay = layoutOf(set, 0),
+      w = worldOf(set, 0, []);
+    kinds[lay.kind] = (kinds[lay.kind] ?? 0) + 1;
+    assert.equal(lay.set, set.name);
+    assert.ok(layoutNames.includes(lay.kind));
+    assert.ok(lay.plots.length >= 4, set.name + " has no room for words");
+    const heroes = w.list.filter((o) => o.hero),
+      mid = w.list
+        .filter((o) => o.layer === "mid")
+        .map(heightOf)
+        .sort((a, b) => a - b),
+      usual = mid[mid.length >> 1];
+    const top = Math.max(...heroes.map(heightOf));
+    assert.ok(heroes.length >= 1 && heroes.length <= 3, set.name);
+    assert.ok(
+      top >= 2 * usual,
+      `${set.name}: ${top.toFixed(2)} beside ${usual.toFixed(2)}`,
+    );
+  }
+  assert.ok(Object.keys(kinds).length >= 6, JSON.stringify(kinds));
+  assert.ok(Math.max(...Object.values(kinds)) <= 8, JSON.stringify(kinds));
+}
 // ---- Every world: twelve kinds of things in three depths, six that move and
 // listen, a desk with three to six things, weather it can not have.
 for (const { name } of list) {
@@ -348,10 +410,42 @@ for (const s of songs) {
   for (const x of p.parts) assert.ok(x.effects.length <= 3, s.name);
   assert.deepEqual(pick(), p);
   // The mood can be set by hand and is kept.
+  if (s.genre && /hip/i.test(s.genre)) assert.match(p.why, /it is hip-hop/);
   const sad = pick({ mood: "Sad" });
   assert.equal(sad.mood, "Sad");
 }
 assert.ok(songs.length >= 20);
+
+// ---- The kind of music may arrive after the first pick.
+{
+  const s = songs.find((x) => x.name === "humble pie rap"),
+    song = {
+      duration: 80,
+      sound: null,
+      grid: { bpm: 120, origin: 0 },
+      title: s.title,
+      cues: cuesOf(s.lines, 4),
+    },
+    on = (genre, more) =>
+      reading({
+        ...song,
+        genre,
+        record: { ...fresh, on: true, v: 2, ...more },
+      }).pick;
+  const first = on("", {}),
+    kept = remember2({ ...fresh }, { ...song, genre: "" }, first);
+  assert.ok(!s.sets.includes(first.set));
+  // What was kept without it is given up, what was kept with it stands, and so
+  // does a choice by hand.
+  assert.equal(on("", { kept }).set, first.set);
+  assert.ok(s.sets.includes(on(s.genre, { kept }).set));
+  const { genre, heard, ...older } = kept;
+  void [genre, heard];
+  assert.equal(on(s.genre, { kept: older }).set, first.set);
+  assert.equal(on(s.genre, { kept, fixed: { set: "Ocean" } }).set, "Ocean");
+  const again = clean({ ...fresh, on: true, v: 2, kept });
+  assert.deepEqual(again.kept, kept);
+}
 
 // ---- Mixed effects: calm in the verse, big at the drop.
 {

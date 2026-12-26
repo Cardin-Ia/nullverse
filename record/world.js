@@ -285,7 +285,9 @@ export function worldOf(set, seed, old = []) {
   // Room for what was sung before.
   const keeps = [];
   for (let i = 0; i < 24 && keeps.length < 9; i++) {
-    const q = settleAt("small", 0.05, turn++, "keep", 30);
+    const q =
+      settleAt("small", 0.05, turn++, "keep", 30) ??
+      settleAt("crowd", 0.04, turn++, "keep", 40);
     if (!q) continue;
     taken.push({ px: q.px, py: q.py, size0: 0.055 });
     keeps.push(q);
@@ -313,6 +315,21 @@ const bright = (S, o) =>
   // Windows light one after another as the trip goes by, and go out the same way.
   clamp(S.lamps * mix(0.42, 1, o.woke)) *
   (1 - 0.96 * ease((S.asleep - o.r1 * 0.72) / 0.2));
+// Small things are lit apart from the ground: brighter on dark ground, darker
+// on pale ground.
+const pale =
+  /^(Snow|Christmas|Ocean|Summer|Cloud|Sakura|Y2K|Anime|Skate|Underwater)/;
+function apart(S) {
+  if (S.apart) return S.apart;
+  const f = pale.test(S.set.name) ? 0.7 : 1.7,
+    more = (v) => v.map((x) => x * f);
+  return (S.apart = {
+    ...S.look,
+    key: more(S.look.key),
+    fill: more(S.look.fill),
+    id: S.look.id + "~apart",
+  });
+}
 export function standing(S, o, p) {
   const { name, layer } = o;
   let up = 1,
@@ -358,6 +375,8 @@ export function standing(S, o, p) {
     S.hop *
     (0.4 + o.r4) *
     (layer === "tall" ? 0.35 : layer === "mid" ? 0.7 : 1.1);
+  const look = S.look;
+  if (layer === "small") S.look = apart(S);
   const hit = model(S, name, p, {
     size,
     up,
@@ -374,6 +393,7 @@ export function standing(S, o, p) {
     lean: sway,
     mirror: S.shiny * (layer === "tall" ? 1 : 0.7),
   });
+  S.look = look;
   if (!hit) return;
   S.touch?.(hit, name, p, o);
   const { v } = S;

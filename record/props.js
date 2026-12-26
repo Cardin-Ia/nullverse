@@ -1,9 +1,8 @@
-// The models and pictures of the second edition. They load once, the first
-// time something needs them.
+// The solids of the second edition. They load once, the first time something
+// needs them. Nothing on stage uses a flat picture.
 import { loadModels, modelsReady } from "./mesh.js";
-import { loadPictures, picturesReady } from "./pictures.js";
-export const propsReady = () => modelsReady() && picturesReady();
-export const loadProps = () => Promise.all([loadModels(), loadPictures()]);
+export const propsReady = modelsReady;
+export const loadProps = loadModels;
 // Before anything is drawn for good: exports, share pictures, thumbnails.
 export const propsFor = (state) =>
   state.record?.on && state.record.v === 2 && !propsReady()

@@ -49,3 +49,5 @@ SOFTWARE.
 ## Everything else
 
 Worlds, rooms, desk objects, effects, weather and the traveller's extras are drawn by Nullverse's own code. Fonts keep their licenses in `fonts/`. The alignment model is credited in the README.
+
+Since Record mode v3 the Fluent emoji pictures appear only as menu icons. Objects on stage are the 3D models listed above and shapes made in code (`record/shapes.js`).

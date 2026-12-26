@@ -1,7 +1,13 @@
 // Small still pictures of everything in the word library, for buttons.
 import { library } from "./lexicon.js";
 import { modelOf, modelsReady, raster } from "./mesh.js";
-import { drawPicture, hasPicture, picturesReady } from "./pictures.js";
+import {
+  drawPicture,
+  hasPicture,
+  loadPictures,
+  picturesReady,
+} from "./pictures.js";
+export { loadPictures as loadIcons };
 import { surface } from "./space.js";
 
 // Entries that only change the scene still need a face.

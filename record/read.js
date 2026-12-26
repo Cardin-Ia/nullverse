@@ -2,7 +2,7 @@
 // how bright the mood is, reads the lines for what they are about, and picks a
 // world where everything agrees: colors, sky, effects, camera, desk. What was
 // chosen by hand always stands. The same song and settings give the same answer.
-import { clamp, hash, textSeed } from "./space.js";
+import { clamp, hash, mix, textSeed } from "./space.js";
 import { finds, library } from "./lexicon.js";
 import { listen } from "./ear.js";
 import { list, sets } from "./sets/index.js";
@@ -160,6 +160,108 @@ const genres = [
   [/alternative|indie/i, 0.0, -0.15, "youth:.1"],
   [/pop/i, 0.25, 0.28, "youth:.1"],
 ];
+// Where each kind of music is at home. The first sets are its own, the second
+// ones suit it too, and any other place needs a song that is really about it.
+const families = [
+  [
+    /hip.?hop|rap|trap|drill|grime/i,
+    "hip-hop",
+    "Court and Block, Jersey Club Block Party",
+    "Skate Park, Night Drive, Rooftop Summer Night, Neon Cyberpunk",
+    1.35,
+  ],
+  [
+    /metal|hardcore/i,
+    "metal",
+    "Emo Basement Show, Wasteland Embers",
+    "Haunted Night, Mountain Cabin Storm, Neon Cyberpunk, Subway Late Night",
+    1,
+  ],
+  [
+    /punk|\bemo\b|grunge/i,
+    "punk rock",
+    "Emo Basement Show, Skate Park",
+    "Wasteland Embers, Subway Late Night, Y2K Bedroom, Overcast Coast",
+    0.9,
+  ],
+  [
+    /house|techno|trance|edm|electro|dance|dubstep|drum.?(&|n|and).?bass|club/i,
+    "dance music",
+    "House Warehouse Rave, Festival, Neon Cyberpunk, Jersey Club Block Party",
+    "Night Drive, Retro Arcade, Rooftop Summer Night, Space, Cloud Kingdom, Summer Beach, Y2K Bedroom, Carnival, Rainy Tokyo Street",
+    0.7,
+  ],
+  [
+    /lo.?fi|ambient|chill/i,
+    "slow, easy music",
+    "Chill Lofi, Rainy Tokyo Street, Cloud Kingdom",
+    "Autumn Town, Lonely Room, Overcast Coast, Space, Underwater City, Sakura Garden, Forest Campfire, Anime Rooftop Sunset, Subway Late Night, Snow Village",
+    0.6,
+  ],
+  [
+    /reggaeton|latin|afro|reggae/i,
+    "summer music",
+    "Summer Beach, Rooftop Summer Night, Festival",
+    "Carnival, Jersey Club Block Party, Court and Block, Night Drive, Ocean",
+    0.7,
+  ],
+  [
+    /country|americana|bluegrass/i,
+    "country",
+    "Desert Highway, Forest Campfire, Autumn Town",
+    "Drive-In Cinema, Mountain Cabin Storm, Overcast Coast, Lonely Room, Summer Beach, Snow Village",
+    0.8,
+  ],
+  [
+    /r&b|soul|funk/i,
+    "R&B",
+    "Night Drive, Subway Late Night, Rooftop Summer Night, Rainy Tokyo Street",
+    "Neon Cyberpunk, Lonely Room, Chill Lofi, Overcast Coast, Y2K Bedroom, Court and Block, Anime Rooftop Sunset, Drive-In Cinema",
+    0.45,
+  ],
+  [
+    /singer|songwriter|folk|acoustic/i,
+    "a songwriter's song",
+    "Lonely Room, Overcast Coast, Autumn Town, Forest Campfire",
+    "Chill Lofi, Mountain Cabin Storm, Rainy Tokyo Street, Subway Late Night, Snow Village, Sakura Garden, Ocean, Cathedral of Light, Desert Highway, Anime Rooftop Sunset, Drive-In Cinema",
+    0.45,
+  ],
+  [
+    /gospel|christian|worship/i,
+    "worship music",
+    "Cathedral of Light, Cloud Kingdom",
+    "Overcast Coast, Mountain Cabin Storm, Forest Campfire, Sakura Garden, Autumn Town, Ocean, Snow Village",
+    0.9,
+  ],
+  [
+    /jazz|blues/i,
+    "jazz and blues",
+    "Subway Late Night, Rainy Tokyo Street, Chill Lofi",
+    "Night Drive, Lonely Room, Rooftop Summer Night, Autumn Town, Drive-In Cinema, Overcast Coast",
+    0.6,
+  ],
+  [
+    /k-?pop|j-?pop|anime/i,
+    "pop",
+    "Anime Rooftop Sunset, Y2K Bedroom, Retro Arcade, Neon Cyberpunk",
+    "Sakura Garden, Festival, Night Drive, Rooftop Summer Night, Cloud Kingdom, Carnival, Rainy Tokyo Street, Summer Beach, Skate Park",
+    0.4,
+  ],
+  [
+    /rock/i,
+    "rock",
+    "Emo Basement Show, Desert Highway, Wasteland Embers, Skate Park",
+    "Festival, Overcast Coast, Subway Late Night, Mountain Cabin Storm, Anime Rooftop Sunset, Night Drive, Lonely Room, Rainy Tokyo Street, Autumn Town, Drive-In Cinema, Forest Campfire, Rooftop Summer Night",
+    0.4,
+  ],
+].map(([re, says, own, near, w]) => ({
+  re,
+  says,
+  own: own.split(", "),
+  near: near.split(", "),
+  w,
+}));
+const familyOf = (g) => (g && families.find((f) => f.re.test(g))) || null;
 const hint = (g) => {
   const hit = g && genres.find(([re]) => re.test(g));
   if (!hit) return null;
@@ -243,6 +345,12 @@ const turnsOf = [
   ],
   [/\b(blinding|neon|city|street) lights?\b/i, "night:.8 city:.7 neon:.5", ""],
   [/\b(piano|slow(ly)?|whisper|quiet|silence)\b/i, "quiet:.5", ""],
+  // Looking at an old love from outside.
+  [
+    /\b(broke up|breaking up|broken heart|heart ?break|left me|moved on|over (you|me)|settled down|(you|you're|he's|she's|they're) married|someone (new|else|like you)|used to (love|be mine|hold|know)|never find|old (flame|lover|friend)|wish(ing|ed)? you (well|the best)|don'?t forget me|last goodbye)\b/i,
+    "breakup:.8 longing:.7 sad:.6",
+    "party",
+  ],
 ];
 const known = new WeakMap();
 const parsed = new Map();
@@ -250,7 +358,8 @@ export function wordsOf(text, weight = 1) {
   const key = text + weight;
   let out = parsed.get(key);
   if (out) return out;
-  out = { themes: {}, hits: [] };
+  // signs: which different words speak for a theme.
+  out = { themes: {}, hits: [], signs: [] };
   const put = (k, v) => (out.themes[k] = (out.themes[k] ?? 0) + v);
   for (const f of finds(text)) {
     const e = library[f.name],
@@ -264,6 +373,10 @@ export function wordsOf(text, weight = 1) {
         .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").toLowerCase())
         .join(" "),
     });
+    if (!f.negated) {
+      const word = out.hits.at(-1).word.replace(/(s|ing|ed)$/, "");
+      for (const k of e.themes) out.signs.push([k, word]);
+    }
     e.themes.forEach((k, i) => {
       const v = pull * (i ? 0.8 : 1);
       // A beach nobody wants is a cold one.
@@ -278,6 +391,7 @@ export function wordsOf(text, weight = 1) {
       for (const x of plus.split(" ")) {
         const [k, v] = x.split(":");
         put(k, v * weight);
+        out.signs.push([k, text.toLowerCase()]);
       }
       off += " " + minus;
     }
@@ -296,6 +410,7 @@ const name = (s) =>
 function gather(lines, title) {
   const count = new Map(),
     themes = {},
+    signs = {},
     hits = new Map();
   let n = 0;
   const take = (text, w) => {
@@ -306,6 +421,7 @@ function gather(lines, title) {
       f = 1 / (1 + seen * 0.7);
     for (const [q, v] of Object.entries(got.themes))
       themes[q] = (themes[q] ?? 0) + v * f;
+    for (const [q, word] of got.signs) (signs[q] ??= new Set()).add(word);
     for (const h of got.hits) {
       const x = hits.get(h.name) ?? { ...h, sum: 0, n: 0 };
       x.sum += h.pull * f;
@@ -325,6 +441,7 @@ function gather(lines, title) {
   }
   return {
     themes,
+    signs,
     hits: [...hits.values()].sort((a, b) => b.sum - a.sum),
     told,
     lines: n,
@@ -411,6 +528,8 @@ export function moodOf(song, state, want) {
     energy,
     bright,
     themes: T,
+    signs: text.signs,
+    family: familyOf(forced || state.genre),
     hits: text.hits,
     heard: !!heard,
     byEar: !sound && !!ear,
@@ -426,39 +545,54 @@ export function moodOf(song, state, want) {
   mine.set(key, R);
   return R;
 }
-// Some worlds only make sense when the song is about them.
+// Some worlds only make sense when the song is about them: what it must speak of
+// and what it costs when it does not.
 const needs = {
   "Christmas Wonderland": [["christmas"], 1.9],
-  "Haunted Night": [["halloween", "dark"], 0.55],
+  "Haunted Night": [["halloween", "dark"], 0.8],
   "Snow Village": [["winter", "christmas", "snow", "cold"], 0.55],
   "Sakura Garden": [["spring", "romance"], 0.5],
-  Space: [["space"], 0.6],
-  "Desert Highway": [["desert", "country"], 0.5],
-  Carnival: [["carnival"], 0.5],
-  Ocean: [["ocean"], 0.45],
+  Space: [["space"], 0.8],
+  "Desert Highway": [["desert", "country", "road"], 0.6],
+  Carnival: [["carnival"], 0.8],
+  Ocean: [["ocean"], 0.55],
   "Summer Beach": [["summer", "ocean"], 0.5],
-  "Underwater City": [["ocean"], 0.7],
+  "Underwater City": [["ocean"], 0.9],
   "Night Drive": [["road", "night", "city", "neon"], 0.55],
-  "Autumn Town": [["autumn"], 0.45],
-  "Mountain Cabin Storm": [["storm", "mountain", "forest", "cold"], 0.5],
-  "Retro Arcade": [["arcade", "youth"], 0.4],
-  "Drive-In Cinema": [["cinema", "nostalgia"], 0.4],
-  "Cathedral of Light": [["faith", "hope"], 0.45],
+  "Autumn Town": [["autumn", "home"], 0.45],
+  "Mountain Cabin Storm": [["storm", "mountain", "forest", "cold"], 0.55],
+  "Retro Arcade": [["arcade"], 0.7],
+  // A memory alone is no film.
+  "Drive-In Cinema": [["cinema"], 1.2],
+  "Cathedral of Light": [["faith", "hope"], 0.55],
   "Cloud Kingdom": [["dream", "sky", "faith", "fantasy"], 0.35],
   "Overcast Coast": [["cold", "coast", "ocean", "longing", "rain"], 0.35],
-  "Forest Campfire": [["forest", "nature", "country"], 0.4],
-  "Wasteland Embers": [["fire", "anger", "dark"], 0.35],
-  "Emo Basement Show": [["rock", "anger"], 0.4],
+  "Forest Campfire": [["forest", "nature", "country"], 0.5],
+  "Wasteland Embers": [["fire", "anger", "dark"], 0.6],
+  // Anger alone is no band.
+  "Emo Basement Show": [["rock"], 1.3],
   "Neon Cyberpunk": [["future", "neon"], 0.3],
-  "Anime Rooftop Sunset": [["sunset", "youth"], 0.2],
-  "Skate Park": [["youth", "street"], 0.25],
-  "Y2K Bedroom": [["youth", "nostalgia", "room"], 0.35],
+  "Anime Rooftop Sunset": [["sunset", "youth"], 0.25],
+  "Skate Park": [["youth", "street"], 0.3],
+  "Y2K Bedroom": [["youth", "nostalgia", "room"], 0.45],
   "Court and Block": [["street", "power", "luxury"], 0.3],
   "Rainy Tokyo Street": [["rain", "neon", "city"], 0.25],
 };
-export function worldScore(name, R) {
+// Quiet places for someone who is looking back.
+const alone = {
+  "Lonely Room": 1,
+  "Overcast Coast": 1,
+  "Rainy Tokyo Street": 0.85,
+  "Subway Late Night": 0.8,
+  "Autumn Town": 0.55,
+  "Chill Lofi": 0.45,
+  "Mountain Cabin Storm": 0.35,
+};
+// Everything that speaks for a set and against it, by name.
+export function scoreOf(name, R) {
   const w = worlds[name],
-    T = R.themes;
+    T = R.themes,
+    { family } = R;
   let about = 0;
   w.themes.forEach(
     (k, i) => (about += Math.min(1.25, T[k] ?? 0) * (i < 3 ? 0.62 : 0.42)),
@@ -471,17 +605,52 @@ export function worldScore(name, R) {
       2.2 * Math.max(0, Math.abs(dP) - 0.55) +
       1.4 * Math.max(0, Math.abs(dE) - 0.75);
   const [asks, cost] = needs[name] ?? [[], 0],
+    own = !!family?.own.includes(name);
+  // One word is an accident, two may be, three are what the song is about.
+  const words = new Set(asks.flatMap((k) => [...(R.signs[k] ?? [])])).size,
+    sure = own ? 1 : words > 2 ? 1 : words === 2 ? 0.7 : 0,
     has = asks.length
-      ? Math.min(1, Math.max(...asks.map((k) => T[k] ?? 0)) / 0.5)
+      ? sure * Math.min(1, Math.max(...asks.map((k) => T[k] ?? 0)) / 0.5)
       : 1;
+  about =
+    Math.min(1.9, about) *
+    (asks.length && cost >= 0.5 ? mix(0.45, 1, sure) : 1);
+  // A place far from this kind of music has to be earned by the words.
+  const kind = !family
+    ? 0
+    : own
+      ? family.w
+      : family.near.includes(name)
+        ? 0.1 * family.w
+        : -0.8 * family.w * (1 - 0.75 * (words > 3 ? has : 0));
+  // Someone left, and the song is not loud about it.
+  const left = Math.min(
+      1,
+      1.1 * (T.breakup ?? 0) +
+        0.5 * Math.min(T.longing ?? 0, 1) * Math.min(1, (T.sad ?? 0) + 0.3),
+    ),
+    soft = clamp((0.35 - R.energy) / 0.4),
+    quiet = left * soft * (alone[name] ?? (w.feel[1] > 0.2 ? -0.6 : -0.15));
   // A song that names the day wants the day itself, not only its weather.
   const day =
     name === "Christmas Wonderland" ? 0.6 * Math.min(1, T.christmas ?? 0) : 0;
   // Soft rock is no basement show.
-  const soft =
+  const mild =
     name === "Emo Basement Show" ? 2.5 * Math.max(0, 0.35 - R.energy) : 0;
-  return Math.min(1.9, about) + near + day - soft - clash - cost * (1 - has);
+  const shut = cost * (1 - has);
+  return {
+    about,
+    near,
+    kind,
+    quiet,
+    day,
+    clash: -clash,
+    mild: -mild,
+    shut: -shut,
+    sum: about + near + kind + quiet + day - clash - mild - shut,
+  };
 }
+export const worldScore = (name, R) => scoreOf(name, R).sum;
 export const signature2 = (want, state) =>
   textSeed(
     [
@@ -495,6 +664,11 @@ export const signature2 = (want, state) =>
     ].join("|"),
   ).toString(36);
 
+// A pick made before the kind of music or the preview was known is made again.
+const stillGood = (want, state) =>
+  want.kept?.sig === signature2(want, state) &&
+  !(want.kept.genre === "" && state.genre) &&
+  !(want.kept.heard === false && want.ear);
 const seasonOf = (T) =>
   (T.winter ?? 0) + (T.christmas ?? 0) > 0.7
     ? "Winter"
@@ -533,8 +707,7 @@ function choose(want, state, song) {
   const fixed = want.fixed ?? {},
     n = want.seed ?? 0,
     R = moodOf(song, state, want),
-    kept =
-      want.kept && want.kept.sig === signature2(want, state) ? want.kept : null,
+    kept = stillGood(want, state) ? want.kept : null,
     mood = kept?.mood && feelings[kept.mood] ? kept.mood : R.mood,
     m = feelings[mood],
     T = R.themes;
@@ -649,7 +822,7 @@ function choose(want, state, song) {
     ...(want.seed ? desk : world.desk),
   ].slice(0, 6);
   Object.assign(auto, kept);
-  delete auto.sig;
+  for (const k of ["sig", "genre", "heard"]) delete auto[k];
   delete auto.mood;
   const pick = {
     ...auto,
@@ -742,7 +915,7 @@ function why(pick, R, song, fixed, set) {
         (h) =>
           !h.neg &&
           library[h.name].themes.some((k) => w.themes.includes(k)) &&
-          h.sum >= 0.45,
+          h.sum >= (R.family ? 0.6 : 0.45),
       )
       .slice(0, 3)
       .map((h) => `“${h.word.replace(/^(i|a|the|my) /, "")}”`),
@@ -752,8 +925,14 @@ function why(pick, R, song, fixed, set) {
     R.energy > 0.15 && R.bright < -0.15
       ? "dark"
       : near(R.bright, ["dark", "sad", "moody", "warm", "bright"]);
+  const parts = scoreOf(pick.set, R);
   if (R.asked) because.push(`you asked for ${R.asked.toLowerCase()}`);
+  // The kind of music comes first when it weighed the most.
+  const kind = parts.kind > 0.2 && R.family ? `it is ${R.family.says}` : "";
+  if (kind && parts.kind >= parts.about * 0.6) because.push(kind);
+  if (parts.quiet > 0.25) because.push("it is about someone who is gone");
   if (words.length) because.push(`the words say ${and([...new Set(words)])}`);
+  if (kind && !because.includes(kind)) because.push(kind);
   if (!R.asked && !R.weak)
     because.push(
       `it sounds ${near(R.energy, ["very quiet", "calm", "relaxed", "driving", "high-energy"])} and ${tint}`,
@@ -774,5 +953,7 @@ function why(pick, R, song, fixed, set) {
 export const remember2 = (want, state, pick) => ({
   ...pick.auto,
   mood: pick.mood,
+  genre: state.genre ?? "",
+  heard: !!(want.ear || state.sound),
   sig: signature2(want, state),
 });

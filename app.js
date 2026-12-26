@@ -25,6 +25,7 @@ import { best, reading } from "./record/stage.js";
 import { remember as keepOld } from "./record/director.js";
 import { moodNames, remember2 } from "./record/read.js";
 import { playground } from "./record/play.js";
+import { loadIcons } from "./record/icons.js";
 import { loadProps, propsFor, propsReady } from "./record/props.js";
 import { hearSong, earOf, inStep } from "./preview.js";
 import { coverReady, onCover } from "./record/cover.js";
@@ -3627,7 +3628,8 @@ function showMode() {
 }
 const canvasHelp =
   "The record. Comma and period turn it, plus and minus zoom, Shift with the arrows walks round, O puts something down, 1 to 9 play the pads.";
-// The new edition's models and pictures, fetched once.
+// The new edition's models, fetched once, and after them the pictures that only
+// the menus show.
 let fetching;
 function props() {
   fetching ??= loadProps()
@@ -3635,6 +3637,7 @@ function props() {
       if (rec.on) paint();
       recordUI.repaint();
       recordCard();
+      loadIcons().then(recordUI.repaint, () => {});
     })
     .catch(() => {
       // Try again with the next frame, but not at once.
