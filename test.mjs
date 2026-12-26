@@ -1859,3 +1859,121 @@ console.log("All checks passed");
   assert.equal(asked.length, 2);
   assert.ok(asked.every((q) => !q.has("media") && q.get("entity") === "song"));
 }
+
+// Free on-device alignment: the maths, without the downloaded models.
+{
+  const dsp = await import("./voicedsp.js");
+  const { stretches } = await import("./tabsound.js");
+  const left = Float32Array.from(
+      { length: dsp.CHUNK },
+      (_, i) => Math.sin(i * 0.05) * 0.5 + Math.sin(i * 0.31) * 0.2,
+    ),
+    right = left.map((v, i) => v * 0.5 + Math.cos(i * 0.11) * 0.1),
+    back = dsp.voice(dsp.picture(left, right));
+  assert.equal(back.length, dsp.STEP);
+  for (let i = 0; i < back.length; i += 7) {
+    const want = (left[i + dsp.TRIM] + right[i + dsp.TRIM]) / 2;
+    assert.ok(Math.abs(back[i] / 1.021 - want) < 0.001);
+  }
+  const tone = dsp.toSpeech(
+    Float32Array.from({ length: 22050 }, (_, i) =>
+      Math.sin((2 * Math.PI * 440 * i) / 44100),
+    ),
+  );
+  assert.equal(tone.length, 8000);
+  assert.ok(Math.abs(tone[4000] - Math.sin((2 * Math.PI * 440) / 4)) < 0.01);
+  // "hi" at 1 s, a break, then "hi" and "yo" at 3 s and 3.2 s.
+  const ticks = 250,
+    E = new Float32Array(ticks * dsp.SYMBOLS).fill(-9),
+    say = (t, c) => {
+      E[t * dsp.SYMBOLS] = -9;
+      E[t * dsp.SYMBOLS + dsp.spell(c)[0]] = -0.01;
+    };
+  for (let t = 0; t < ticks; t++) E[t * dsp.SYMBOLS] = -0.01;
+  [
+    [50, "h"],
+    [52, "i"],
+    [150, "h"],
+    [152, "i"],
+    [160, "y"],
+    [163, "o"],
+  ].forEach(([t, c]) => say(t, c));
+  const got = dsp.match(
+    E,
+    [
+      { text: "Hi,", last: true },
+      { text: "hi" },
+      { text: "7" },
+      { text: "YO!", last: true },
+    ],
+    { early: 0 },
+  );
+  assert.deepEqual(
+    got.map((w) => w.text),
+    ["Hi,", "hi", "7", "YO!"],
+  );
+  [1, 3, 3.06, 3.2].forEach((t, i) =>
+    assert.ok(Math.abs(got[i].start - t) < 0.001, i + ": " + got[i].start),
+  );
+  assert.ok(Number.isNaN(got[2].loss));
+  const { doubt } = await import("./listen.js");
+  // Views cover every tick once, and never reach past the song.
+  for (const samples of [40000, 330000, 1000000]) {
+    const all = Math.floor(samples / dsp.TICK),
+      sheet = new Float32Array(all * dsp.SYMBOLS);
+    for (let k = 0; k < dsp.views(samples); k++) {
+      const { from, to } = dsp.view(k, samples);
+      assert.ok(from >= 0 && to <= all && to - from <= 1000);
+      const rows = new Float32Array((to - from) * dsp.SYMBOLS);
+      for (let t = from; t < to; t++) rows[(t - from) * dsp.SYMBOLS] = t + 1;
+      dsp.place(sheet, rows, k, from);
+    }
+    for (let t = 0; t < all; t++) assert.equal(sheet[t * dsp.SYMBOLS], t + 1);
+  }
+  assert.ok(doubt(got) < 0.1);
+  assert.equal(doubt([]), 9);
+  // The result goes straight through the same checks as every other provider.
+  const { fit } = await import("./vocalfit.js");
+  const cues = fit(
+    { words: got },
+    { duration: 5, cues: [{ text: "Hi," }, { text: "hi 7 YO!" }] },
+  );
+  assert.deepEqual(
+    cues.map((q) => [q.text, q.t]),
+    [
+      ["Hi,", 1],
+      ["hi 7 YO!", 3],
+    ],
+  );
+  // A song heard from 2 s in, an ad for 3 s, then the rest.
+  const marks = [];
+  for (let at = 0.1; at < 12; at += 0.1)
+    marks.push({
+      at,
+      clock:
+        at < 2
+          ? 0
+          : at < 5
+            ? at - 2 + (Math.round(at * 10) % 3) * 0.05
+            : at < 8
+              ? 3
+              : at - 5,
+      playing: at >= 2 && (at < 5 || at >= 8),
+    });
+  const parts = stretches(marks, 12);
+  assert.equal(parts.length, 2);
+  assert.ok(Math.abs(parts[0].offset + 1.95) < 0.06);
+  assert.ok(Math.abs(parts[1].offset + 5) < 0.001);
+  // Half a second of sound lost at 10 s does not shift what follows.
+  const lossy = stretches(
+    Array.from({ length: 200 }, (_, i) => ({
+      at: i / 10,
+      clock: i / 10 + (i < 100 ? 0 : 0.5),
+      playing: true,
+    })),
+    20,
+  );
+  assert.equal(lossy[0].offset, 0);
+  assert.ok(Math.abs(lossy.at(-1).offset - 0.5) < 0.001);
+  assert.ok(lossy.at(-1).from < 11.5);
+}

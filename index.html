@@ -190,6 +190,7 @@
           </div>
           <div class="syncTools">
             <button id="ai">Align with ElevenLabs</button
+            ><button id="freeSync">Align free</button
             ><a
               id="gliss"
               href="https://www.gliss.pro/tools/alignment"
@@ -724,6 +725,29 @@
       </div>
     </form>
   </dialog>
+  <dialog id="freePanel">
+    <form method="dialog">
+      <h2>Align free on this device</h2>
+      <p id="freeText"></p>
+      <p id="freeSpeed"></p>
+      <label class="check" id="freeKeepRow"
+        ><input type="checkbox" id="freeKeep" checked /><span
+          id="freeKeepText"
+        ></span
+      ></label>
+      <div class="actions">
+        <button class="hot" id="freeGo" value="go">Align</button
+        ><button class="hot" id="freeHear" value="hear">
+          Play it and listen</button
+        ><button id="freeFile" value="file">Use the song file</button
+        ><button formnovalidate value="cancel">Cancel</button>
+      </div>
+      <p id="freeCredit">
+        Works best with English vocals. Voice model from Ultimate Vocal Remover.
+      </p>
+    </form>
+  </dialog>
+  <input hidden type="file" id="timingFile" accept="audio/*" />
   <dialog id="sharePanel">
     <button class="close" aria-label="Close">×</button>
     <h2>Share</h2>
@@ -893,6 +917,7 @@
     </p>
     <div class="actions">
       <button class="hot" id="syncPaste">Align with ElevenLabs</button
+      ><button id="freePaste">Align free</button
       ><button id="apply">Use lyrics</button>
     </div>
     <p id="pasteHelp">

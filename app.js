@@ -8,6 +8,8 @@ import { cleanTheme, frames, patterns } from "./worlds.js";
 import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
 import { fit, sung, loudness } from "./vocalfit";
+import { listen, ready as modelsKept, graphics, megabytes } from "./listen";
+import { canHear, hearTab } from "./tabsound";
 import { parseLRC, isLabel, findTiming, songName } from "./autotime";
 import { toHash, fromHash, pack, unpack, mend } from "./sharelink";
 import { songCard } from "./card";
@@ -351,6 +353,7 @@ function syncTools() {
     ? "Align with ElevenLabs"
     : "Transcribe with Gemini";
   ui.ai.classList.toggle("ready", !!services[words ? "align" : "transcribe"]);
+  ui.freeSync.hidden = !words;
 }
 // The AI word check. Off until ticked, then remembered in this browser and run
 // once for every new set of lyrics. The built-in list always works without it.
@@ -812,6 +815,11 @@ ui.syncPaste.onclick = () => {
   }
   ui.apply.click();
   ui.ai.click();
+};
+ui.freePaste.onclick = () => {
+  if (!ui.lyricText.value.trim()) return;
+  ui.apply.click();
+  if (!ui.words.open) ui.freeSync.click();
 };
 ui.apply.onclick = () => {
   try {
@@ -1845,6 +1853,168 @@ async function runAI(section) {
     job = null;
     ui.ai.disabled = ui.generate.disabled = false;
     ui.cancelAI.hidden = true;
+  }
+}
+// Timing on the visitor's own device. No key, no limit, nothing sent.
+ui.freeSync.onclick = () => runFree();
+async function runFree() {
+  if (job || !buffer) return;
+  if (location.protocol === "file:")
+    return error("Free alignment works on the Nullverse website.");
+  const lines = sung(cues);
+  if (!lines.length) return error("Paste the lyrics first.");
+  if (buffer.duration > 900)
+    return error("Free alignment can time up to 15 minutes of audio.");
+  const linkOnly = !currentBlob,
+    playable = linkOnly && !!trackLink && canHear(),
+    who = trackLink ? service(trackLink) : "this link";
+  const [kept, gpu] = await Promise.all([modelsKept(), graphics()]);
+  if (job) return;
+  ui.freeText.textContent =
+    (linkOnly
+      ? who +
+        " does not share its audio. " +
+        (playable
+          ? "Nullverse can listen while the song plays once from start to end. Your browser will ask to share this tab. Keep its audio on. Or choose the same recording as a file. It is only used for timing. "
+          : "Choose the same recording as a file. It is only used for timing, and the link stays your player. ")
+      : "") +
+    "The song is timed in your browser and never uploaded. Free, with no daily limit." +
+    (kept
+      ? ""
+      : " The first time downloads about " +
+        megabytes +
+        " MB, kept in this browser.");
+  ui.freeSpeed.textContent = matchMedia("(pointer: coarse)").matches
+    ? "A computer is best for this. Phones can be slow or run out of memory, so save your project first."
+    : gpu
+      ? "Keep this tab open while it works."
+      : "This browser offers no graphics speed-up, so a full song can take 10 minutes or more. Chrome or Edge on a computer is fastest.";
+  const fixed = cues.filter((q) => q.fixed).length;
+  ui.freeKeepRow.hidden = !fixed;
+  ui.freeKeepText.textContent =
+    "Keep my " + fixed + " corrected " + (fixed === 1 ? "line" : "lines");
+  ui.freeKeep.checked = true;
+  ui.freeGo.hidden = linkOnly;
+  ui.freeHear.hidden = !playable;
+  ui.freeFile.hidden = !linkOnly;
+  ui.freePanel.returnValue = "";
+  ui.freePanel.showModal();
+  await new Promise((done) =>
+    ui.freePanel.addEventListener("close", done, { once: true }),
+  );
+  const way = ui.freePanel.returnValue;
+  if (way === "file") {
+    ui.timingFile.value = "";
+    return ui.timingFile.click();
+  }
+  if (way === "go") alignFree(() => buffer, gpu);
+  if (way === "hear")
+    alignFree(
+      (signal) =>
+        hearTab(audio, buffer.duration, {
+          signal,
+          progress: (f) =>
+            error(
+              "Listening… " + Math.round(f * 100) + "%. Let the song play.",
+            ),
+        }),
+      gpu,
+    );
+}
+ui.timingFile.onchange = async () => {
+  const file = ui.timingFile.files[0];
+  if (!file) return;
+  alignFree(
+    async () => {
+      error("Reading the song…");
+      const sound = new AudioContext();
+      try {
+        return await sound.decodeAudioData(await file.arrayBuffer());
+      } catch {
+        throw Error("Cannot read this file. Try MP3 or WAV.");
+      } finally {
+        sound.close();
+      }
+    },
+    await graphics(),
+  );
+};
+async function alignFree(source, gpu) {
+  if (job) return;
+  endTap();
+  audio.pause();
+  const rev = revision,
+    keep = ui.freeKeep.checked,
+    lines = sung(cues),
+    length = buffer.duration,
+    mine = (job = new AbortController());
+  ui.ai.disabled = ui.generate.disabled = ui.freeSync.disabled = true;
+  ui.cancelAI.hidden = false;
+  ui.cancelAI.textContent = "Cancel alignment";
+  ui.cancelAI.onclick = () => mine.abort();
+  let began = 0;
+  try {
+    const sound = await source(mine.signal);
+    mine.signal.throwIfAborted();
+    const heard = await listen(sound, lines, {
+      signal: mine.signal,
+      gpu,
+      progress(step, f) {
+        const done = Math.round(f * 100) + "%";
+        if (step === "download")
+          return error("Downloading the voice model… " + done);
+        if (step === "voice") {
+          began ||= performance.now() - 1;
+          const left = ((performance.now() - began) / 60000) * (1 / f - 1);
+          return error(
+            "Separating the voice… " +
+              done +
+              (f > 0.1 && left > 1
+                ? ". About " + Math.ceil(left) + " min left"
+                : ""),
+          );
+        }
+        if (step === "letters") return error("Hearing the words… " + done);
+        error(step === "match" ? "Matching the lyrics…" : "Getting ready…");
+      },
+    });
+    if (rev !== revision)
+      return error("You edited the lyrics while waiting, so they were kept.");
+    const timed = fit(heard, {
+      duration: length,
+      cues: structuredClone(cues),
+      silent: loudness(sound),
+      keep,
+    });
+    remember();
+    cues = timed;
+    ui.tapFrom.value = "0";
+    rows();
+    seek(timed[0].t);
+    const check = timed.filter((q) => q.review).length,
+      off = Math.abs(sound.duration - length);
+    error(
+      "Aligned " +
+        timed.length +
+        (timed.length === 1 ? " line." : " lines.") +
+        (heard.doubt > 2.6
+          ? " The words were hard to hear, so check the timing."
+          : "") +
+        (check ? " " + check + " marked ! need a listen." : "") +
+        (off > 1.5
+          ? " That file is " +
+            Math.round(off) +
+            " seconds different in length. If lines run early or late, use Shift all."
+          : ""),
+    );
+  } catch (e) {
+    if (rev === revision || mine.signal.aborted)
+      error(mine.signal.aborted ? "Cancelled." : readable(e));
+  } finally {
+    job = null;
+    ui.ai.disabled = ui.generate.disabled = ui.freeSync.disabled = false;
+    ui.cancelAI.hidden = true;
+    ui.cancelAI.textContent = "Cancel request";
   }
 }
 // Phones often report no type, or a wrong one. Read the first bytes instead.

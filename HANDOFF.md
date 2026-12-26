@@ -143,3 +143,7 @@ There are 50. `catalog.js` holds the names, menu groups and meanings (also sent 
 - `weather.js` and `cursor.js` hold the particle and light menus. Everything is a function of time, so seeking and export repeat exactly. New entries appear in the menus by themselves.
 - `templates.js` lists the looks. A template may only set the keys in `base`.
 - New state fields `view`, `weather`, `trail` and `light` default to the old look. `looks.js` pins the palettes that Mixed uses, so adding palettes does not recolor old songs.
+
+## Free on-device alignment
+
+`listen.js` runs the job: model download, check and cache, a pool of `voice-worker.js` workers, then `match` in `voicedsp.js`. Voice isolation uses WebGPU with one worker when a real graphics adapter exists and falls back to WebAssembly workers. Letters always use WebAssembly. Each WebAssembly worker needs about 1.1 GB, so devices reporting under 8 GB get one. `tabsound.js` hears a shared tab for link songs and places sound on the player's clock. Results go through `vocalfit.fit` like every other provider. The match settings were tuned on 10 JamendoLyrics songs and checked on 10 others.

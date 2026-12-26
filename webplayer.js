@@ -1,4 +1,4 @@
-// Official player APIs only. No stream extraction or recording.
+// Official player APIs only. No stream extraction. See tabsound.js for timing.
 const libraries = {};
 function sdk(spotify) {
   const callback = spotify
