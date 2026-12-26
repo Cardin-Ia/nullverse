@@ -75,6 +75,7 @@ git worktree remove "$release"
 - controls.js runs the volume and speed controls. autotime.js parses LRC, cleans titles and matches published line times to pasted lyrics. vocalfit.js turns provider timestamps into cues. sharelink.js packs and validates shared projects.
 - album.js handles IndexedDB and sharing. encode.js produces portrait H.264/AAC MP4. links.js validates URLs. webplayer.js controls official embeds and browser audio.
 - provider.mjs calls ElevenLabs Forced Alignment and Gemini 3.5 Transcribe. server.mjs serves the private loopback app. vocals.mjs implements the Worker and worker.mjs is its entry. bundle-worker.mjs builds nullverse-vocals.bundle.js, and npm test fails when that file is stale. wrangler.jsonc configures it. deploy-worker.mjs stages secrets temporarily and runs Wrangler.
+- record/ is Record mode, see below. test-record.mjs checks it.
 - test.mjs includes regression tests, synthetic fixtures and mocked provider responses. vite.config.js configures workers. portable.mjs builds standalone HTML. package.json defines scripts and dependencies, package-lock.json pins them, .npmrc disables install hooks and .gitignore excludes generated and private files.
 - public contains the licensed demo and icons. fonts contains the original Fontsource WOFF and WOFF2 files and licenses. The source imports the matching locked npm packages.
 - README.md covers operation and credits. MOTION.md records visual research. VALIDATION.md describes the retired local matcher.
@@ -143,6 +144,17 @@ There are 50. `catalog.js` holds the names, menu groups and meanings (also sent 
 - `weather.js` and `cursor.js` hold the particle and light menus. Everything is a function of time, so seeking and export repeat exactly. New entries appear in the menus by themselves.
 - `templates.js` lists the looks. A template may only set the keys in `base`.
 - New state fields `view`, `weather`, `trail` and `light` default to the old look. `looks.js` pins the palettes that Mixed uses, so adding palettes does not recolor old songs.
+
+## Record mode
+
+`scene.js` hands over to `record/stage.js` when `state.record.on` is set. Everything else in the app, the exporter included, still calls `draw`.
+
+- `song.js` listens once: kicks, snares, hats, parts of the song, how far the traveller has come. `triggers.js` turns words into events. `director.js` picks and explains. `settings.js` lists every choice and checks files and links. `panel.js` is the whole panel.
+- `space.js` is the geometry (parallel projection, so flat pictures are painted once and only turned), `way.js` the spiral road and the layout kit, `vinyl.js` the deck, `room.js` and `backdrops.js` the wall, `objects.js` the desk, `words.js` the code panel, captions and signs, `camera.js` the shots.
+- `S` is one frame. It is built from the time alone in `sceneOf`. Things that stand on the record are pushed with their depth and painted back to front.
+- A project stores `studio.record`, only what differs from the defaults. Projects without it open as before. `kept` holds the Auto Director's picks with a signature of the lyrics, song type, shuffle number and locked world. When those change, it picks again.
+- `pace.js` lowers the preview's resolution when frames run late. Exports never use it.
+- `test-record.mjs` runs the renderer against a canvas that only writes down its orders. It draws every entry, checks that a moment is always the same picture, and feeds the settings broken files.
 
 ## Free on-device alignment
 

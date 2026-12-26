@@ -36,6 +36,37 @@ For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only
 - Timeline supports zoom, range selection, dragging, right-edge trim, loop, split and merge. Shift-click or use Select multiple. Align selection asks before sending the selected audio and lyrics for another alignment. Beat snap uses the BPM grid. Vocal snap requires timed words. Camera keyframes interpolate scale, pan and lift. Effect at playhead adds a delayed code effect to the current lyric.
 - Space plays or pauses outside form controls. F toggles playback, T starts or advances tap sync. Use Ctrl/Cmd Z to undo cue and keyframe edits and Shift with it to redo.
 
+## Record mode
+
+**Studio / Record** in the header, or the card on the start screen, puts the same song on a spinning record. A tiny world stands on the vinyl, and its traveller follows the spiral groove for exactly as long as the song lasts. The song, lyrics and timing are shared with Studio. Nothing you change in Record alters a Studio setting.
+
+- The **Auto Director** picks the world, room, colors, time of day, record, turntable, tonearm, desk objects, finish, weather, effects and camera from the sound, tempo, lyrics and cover. One line says what it chose and why. **Shuffle** moves on, tapping any choice locks it, **All auto** lets go of every lock and **Undo** steps back. The same song and settings always give the same answer. A saved or shared project remembers its picks.
+- **Sets** holds 18 worlds, each with its own traveller, buildings, people and sky object. **Look** has 12 rooms, 14 desk objects, 8 records, turntables, tonearms, colors, light and finishes. **Weather**, **Effects** and **Motion** hold the rest. Weather can change with the part of the song.
+- **Lyrics** shows a typing code panel, clean captions, signs inside the scene, or nothing. Hidden words still set things off: rain starts rain, home lights the house, alone dims the town.
+- The record turns once every 32 beats by default, with 16, 64 and a true 33⅓ rpm to choose from. Uploaded songs move to their real kicks, snares and bass. YouTube and Spotify songs keep their sound private, so they follow the beat grid.
+- **Strobe** stays under three flashes a second.
+- **Hide controls**, Playback Mode, Export, Save project, Save to Album, Backup and Share all work as in Studio. The preview lowers its own resolution when a device falls behind. Exports always use full detail.
+
+### Adding to it
+
+Every list is a plain object in `record/`. Add one entry and it appears in the menus, the Auto Director, saved projects and share links. `npm test` draws every entry and fails on missing descriptions or broken numbers.
+
+| To add                     | Edit                                                           | An entry needs                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| World                      | a new file in `record/sets/`, listed in `record/sets/index.js` | see below                                                                                                                      |
+| Room                       | `backdrops` in `backdrops.js`                                  | `note`, `fits`, `paint(g, c, box)` for the still picture, optional `live(S)` for what moves                                    |
+| Desk object                | `things` in `objects.js`                                       | `note`, `fits`, `draw(S, p)`                                                                                                   |
+| Record, turntable, tonearm | `records`, `bodies`, `arms` in `vinyl.js`                      | `note`, `fits`, and `paint` or colors like its neighbours                                                                      |
+| Weather                    | `skies` in `weathering.js`                                     | `note`, `fits`, `air` (a name from `weather.js` and how thick), `back(S, a)` behind the record, `land(S, a)` on it             |
+| Effect                     | `effects` in `effects.js`                                      | `note`, `fits`, any of `behind`, `base`, `among`, `front`, `over`                                                              |
+| Word trigger               | `triggers` in `triggers.js`                                    | `says`, `words`, `from` (word effects that mean the same), `time` (rise, hold, fall in seconds), optional `code` for the panel |
+
+`fits` lists the moods an entry suits, best first: Night, Party, Hype, Hard, Sad, Love, Chill, Wonder. The Auto Director reads it.
+
+A world exports one object. `name`, `note`, `fits`, `words` (lyrics that call for it), `tags` (how well it suits each kind of song), `talk` (words printed on the vinyl), `hand` (its traveller, used in the code panel), `backdrops`, `tones` (its colors) and `way` (laps and width of the road) describe it. `ground` and `path` paint the disc and the road once. `plan` lays out pieces with `row` along the road and `scatter` elsewhere. `pieces` draws each kind, `center` the destination, `hero` the traveller and `sky` the object on the tonearm's post. `sure` names words that leave no doubt, such as Santa. Copy `night-drive.js` to start.
+
+Draw only from what `S` offers: the time `S.t`, `S.kick`, `S.snare`, `S.hat`, `S.bass`, `S.voice`, `S.level`, `S.act("rain")`, the part of the song `S.part` and the seeded `hash`. Never use a random number, the clock or anything kept from the last frame. That is what makes seeking, preview and export match.
+
 ## Directing the scene
 
 - In **Style**, Format sets both the monitor and the export. Portrait, landscape, square and 4:5 are saved with the project. Landscape opens the camera slightly to leave room around the active line.

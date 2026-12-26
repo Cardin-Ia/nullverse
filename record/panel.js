@@ -22,6 +22,7 @@ import { things } from "./objects.js";
 import { shots } from "./camera.js";
 import { hours } from "./tones.js";
 import { codeStyles, lyricModes } from "./words.js";
+import { estimate } from "../timing.js";
 import { spins } from "./spins.js";
 import { drawRecord, reading } from "./stage.js";
 import { clean, many, single } from "./settings.js";
@@ -78,7 +79,11 @@ const demo = [
   [7, "every window is a little star"],
   [12, "keep the needle down and drive"],
   [19.4, "round and round until we are home"],
-].map(([t, text]) => ({ t, text }));
+].map(([t, text], i, all) => ({
+  t,
+  text,
+  words: estimate(text, t, all[i + 1]?.[0] ?? t + 4, { origin: 0, bpm: 96 }),
+}));
 const base = { cues: [], duration: 28, grid: { origin: 0, bpm: 96 } };
 const pictures = new Map();
 const small = 460;
@@ -152,7 +157,7 @@ function shoot(key, name, now, box, t) {
     if (key !== "lyrics")
       cut = (S) => {
         const p = S.layout.panel;
-        return [p.x, p.y + p.h * 0.2, p.w * 0.74, p.h * 0.72];
+        return [p.x, p.y + p.h * 0.24, p.w * 0.8, p.h * 0.72];
       };
   }
   const w = small,

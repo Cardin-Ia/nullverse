@@ -458,23 +458,6 @@ export function platter(S) {
   const style = records[S.record],
     disc = discPicture(S);
   flat(v, 0, v.turn, () => lay(g, disc));
-  if (style.glow || S.fx("Glow Grooves")) {
-    flat(v, 0, v.turn, () => {
-      g.globalCompositeOperation = "lighter";
-      for (let j = 0; j < 9; j++) {
-        const r = 0.36 + j * 0.073,
-          band = S.bands[Math.floor(j * 2.6)] ?? 0;
-        g.globalAlpha = clamp(
-          (0.12 + 0.8 * band * (0.4 + 0.6 * S.kick)) * S.open,
-        );
-        g.strokeStyle = j % 2 ? c.a : c.b;
-        g.lineWidth = 0.0035 + 0.006 * band;
-        g.beginPath();
-        g.arc(0, 0, r, 0, TAU);
-        g.stroke();
-      }
-    });
-  }
   // The land comes in through a growing hole with a burning edge.
   if (S.open > 0.001) {
     const ground = groundPicture(S);
@@ -514,6 +497,30 @@ export function platter(S) {
         }
       }
       g.restore();
+    });
+  }
+  // Grooves that burn: each ring answers to its own band of the sound.
+  if (style.glow || S.fx("Glow Grooves")) {
+    // On any other record they only shimmer, and a lonely town stays dark.
+    const full = style.glow ? 1 : 0.2 + 0.5 * S.level * S.pick.glow;
+    flat(v, 0, v.turn, () => {
+      g.globalCompositeOperation = "lighter";
+      for (let j = 0; j < 17; j++) {
+        const r = 0.31 + j * 0.0405,
+          band = S.bands[Math.floor(j * 1.6)] ?? 0,
+          on = 0.34 + 0.66 * band * (0.45 + 0.55 * S.kick);
+        g.strokeStyle = j % 3 === 2 ? c.warm : j % 3 ? c.a : c.b;
+        for (const [w, al] of [
+          [0.02 + 0.016 * band, 0.2],
+          [0.0045 + 0.004 * band, 0.9],
+        ]) {
+          g.globalAlpha = clamp(al * on * full);
+          g.lineWidth = w;
+          g.beginPath();
+          g.arc(0, 0, r, 0, TAU);
+          g.stroke();
+        }
+      }
     });
   }
   // Two wedges of light stay where the lamps are while the record turns by.

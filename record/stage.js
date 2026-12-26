@@ -153,7 +153,7 @@ export function drawRecord(canvas, t, state) {
   pad ??= surface(w, h);
   if (pad.width !== w || pad.height !== h) ((pad.width = w), (pad.height = h));
   const S = scene(pad.getContext("2d"), w, h, t, state);
-  out.imageSmoothingQuality = "high";
+  out.imageSmoothingQuality = "low";
   out.drawImage(pad, 0, 0, W, H);
   return S;
 }
@@ -265,6 +265,8 @@ export function sceneOf(t, state, W, H) {
     objects: pick.objects,
     words: typeWords(cues, set),
     type: want.type !== false,
+    // A slow device showing a preview leaves out what few would miss.
+    lean: (state.detail ?? 1) < 0.7,
     picture: cover?.picture ?? null,
     pictureKey: cover?.key ?? "none",
     part,
@@ -401,7 +403,7 @@ function scene(g, W, H, t, state) {
   g.save();
   g.globalAlpha = 1;
   g.globalCompositeOperation = "source-over";
-  g.imageSmoothingQuality = "medium";
+  g.imageSmoothingQuality = "low";
   if (cam.roll) {
     g.translate(layout.mx, layout.my);
     g.rotate(cam.roll);

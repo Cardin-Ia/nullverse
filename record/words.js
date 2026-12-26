@@ -168,6 +168,9 @@ function opening(lang, name) {
 const pad = { Assembly: "  " };
 // "rain.start(0.8)" as colored pieces, in the grammar of each language.
 function order(lang, s) {
+  // Only Python writes its truths with a capital.
+  if (lang !== "Python")
+    s = s.replace(/\b(True|False)\b/g, (v) => v.toLowerCase());
   if (lang === "HTML")
     return [
       ["key", "<!-- "],

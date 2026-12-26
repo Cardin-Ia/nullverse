@@ -139,10 +139,13 @@ export function wall(v, x0, z0, x1, z1, y, h, picture, alpha = 1, crop = 1) {
   if (alpha < 0.012 || h <= 0) return;
   const X0 = v.X(x0),
     Y0 = v.Y(y + h, z0),
-    H = h * v.k * v.cp;
+    H = h * v.k * v.cp,
+    W = v.X(x1) - X0;
+  // Seen edge on there is nothing to see.
+  if (Math.abs(W) < 0.35) return;
   g.save();
   g.globalAlpha *= alpha;
-  g.transform(v.X(x1) - X0, v.Y(y + h, z1) - Y0, 0, H, X0, Y0);
+  g.transform(W, v.Y(y + h, z1) - Y0, 0, H, X0, Y0);
   const top = crop < 1 ? picture.height * crop : picture.height;
   g.drawImage(picture, 0, 0, picture.width, top, 0, 0, 1, 1);
   g.restore();

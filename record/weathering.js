@@ -35,9 +35,9 @@ export const skies = {
   Storm: {
     note: "lightning over the city, wind and rain",
     fits: "Hard Sad",
-    air: ["Thunderstorm", 0.7],
+    air: ["Thunderstorm", 0.9],
     wet: 1,
-    land: ripples,
+    land: (S, a) => (ripples(S, a), mist(S, a * 0.8)),
     back: lightning,
   },
   Snow: {
@@ -73,12 +73,16 @@ export const skies = {
   Stars: {
     note: "a clear sky full of them",
     fits: "Wonder Love",
+    air: ["Stardust", 0.42],
     back: starfield,
+    land: twinkles,
   },
   "Shooting Stars": {
     note: "make a wish",
     fits: "Wonder Love",
+    air: ["Shooting Stars", 0.3],
     back: (S, a) => (starfield(S, a * 0.7), meteors(S, a)),
+    land: twinkles,
   },
   Aurora: { note: "curtains of light", fits: "Wonder", back: aurora },
   Confetti: {
@@ -91,16 +95,17 @@ export const skies = {
     note: "they burst on the beat",
     fits: "Hype Party",
     back: fireworks,
+    land: blooms,
   },
   Fireflies: {
     note: "slow green lights",
     fits: "Chill Wonder",
-    air: ["Fireflies", 0.6],
+    air: ["Fireflies", 1.3],
   },
   "Dust Motes": {
     note: "specks in warm light",
     fits: "Chill Love",
-    air: ["Dust Motes", 0.7],
+    air: ["Dust Motes", 1.5],
   },
 };
 // Words bring their own weather for a while, whatever was picked.
@@ -162,7 +167,11 @@ export function sky(S, front) {
         t: S.t,
         top: 0,
         h: Math.min(1920, h),
-        dense: kind.air[1] * (0.7 + 0.5 * S.level) * (S.layout.wide ? 0.7 : 1),
+        dense:
+          kind.air[1] *
+          (0.7 + 0.5 * S.level) *
+          (S.layout.wide ? 0.7 : 1) *
+          (S.lean ? 0.55 : 1),
         level: clamp(a),
         palette: [S.c.a, S.c.warm, S.c.b, S.c.wall],
         hit: S.kick * 0.8,
@@ -224,7 +233,7 @@ function wet(S) {
 function ripples(S, a) {
   const { g, v, t } = S;
   flat(v, 0.001, v.yaw, () => {
-    for (let j = 0; j < 54; j++) {
+    for (let j = 0; j < (S.lean ? 26 : 54); j++) {
       const q = t * 1.1 + hash(j * 3),
         n = Math.floor(q),
         u = q - n,
@@ -279,7 +288,8 @@ function snowed(S) {
 function litter(S, a, tones, seed) {
   const { g, v } = S,
     many =
-      150 * clamp((S.t - S.song.opened) / Math.min(30, S.song.duration * 0.4));
+      (S.lean ? 60 : 150) *
+      clamp((S.t - S.song.opened) / Math.min(30, S.song.duration * 0.4));
   flat(v, 0.001, v.turn, () => {
     for (let j = 0; j < many; j++) {
       const r = Math.sqrt(hash(j * 5 + seed)) * 0.97,
@@ -337,42 +347,67 @@ function starfield(S, a) {
   for (let j = 0; j < 190; j++) {
     const x = hash(j * 3) * W,
       y = hash(j * 7) ** 1.2 * low,
-      s = (0.7 + 2.1 * hash(j * 5) ** 4) * S.layout.u * 1.6,
+      s = (0.9 + 2.6 * hash(j * 5) ** 4) * S.layout.u * 1.8,
       tw = 0.5 + 0.5 * Math.sin(t * (1 + 3 * hash(j * 11)) + j);
     g.globalAlpha =
       clamp(a * (0.25 + 0.6 * tw + 0.4 * S.hat * hash(j))) * night(S);
     g.fillRect(x, y, s, s);
-    if (j % 23 === 0)
-      glow(
-        g,
-        j % 2 ? "#cfe0ff" : S.c.a,
-        x + s / 2,
-        y + s / 2,
-        s * 9,
-        s * 9,
-        a * tw * 0.7 * night(S),
-      );
+    if (j % 9) continue;
+    // The bright ones wear a cross of light.
+    const X = x + s / 2,
+      Y = y + s / 2,
+      l = (9 + 20 * hash(j * 19)) * S.layout.u * (0.6 + 0.6 * tw);
+    glow(
+      g,
+      j % 2 ? "#cfe0ff" : S.c.a,
+      X,
+      Y,
+      l * 1.7,
+      l * 1.7,
+      a * (0.35 + 0.65 * tw) * night(S),
+    );
+    g.globalAlpha = clamp(a * (0.3 + 0.7 * tw)) * night(S);
+    g.fillRect(X - l, Y - s * 0.25, 2 * l, s * 0.5);
+    g.fillRect(X - s * 0.25, Y - l, s * 0.5, 2 * l);
   }
   g.globalAlpha = 1;
+}
+// The sky lies mirrored in the vinyl.
+function twinkles(S, a) {
+  const { v, t } = S;
+  for (let j = 0; j < 40; j++) {
+    const r = 0.3 + 0.66 * Math.sqrt(hash(j * 5 + 2)),
+      b = hash(j * 9 + 4) * TAU + v.turn,
+      on = Math.max(0, Math.sin(t * (0.8 + 1.6 * hash(j)) + j * 3));
+    glow(
+      v.g,
+      j % 3 ? "#e6efff" : S.c.a,
+      v.X(Math.cos(b) * r),
+      v.Y(0, Math.sin(b) * r),
+      v.k * (0.016 + 0.014 * hash(j * 13)),
+      v.k * (0.011 + 0.009 * hash(j * 13)),
+      a * on * (0.7 + 0.5 * S.hat),
+    );
+  }
 }
 function meteors(S, a) {
   const { g, W, t, song } = S,
     low = S.wallAt(0, -0.4)[1],
     every = song.beat * 4;
-  for (let j = 0; j < 3; j++) {
-    const q = t / every + j / 3,
+  for (let j = 0; j < 5; j++) {
+    const q = t / every + j / 5,
       n = Math.floor(q),
       u = (q - n) * 2.6;
     if (u > 1 || hash(n * 7 + j) < 0.3) continue;
     const x = W * (0.25 + 0.85 * hash(n * 13 + j)) - u * W * 0.5,
       y = low * (0.02 + 0.4 * hash(n * 17 + j)) + u * low * 0.5,
-      l = W * 0.16 * Math.sin(Math.PI * u);
+      l = W * 0.24 * Math.sin(Math.PI * u);
     const m = g.createLinearGradient(x, y, x + l, y - l * 0.62);
     m.addColorStop(0, "#ffffff");
     m.addColorStop(1, "#ffffff00");
     g.strokeStyle = m;
     g.globalAlpha = a * Math.sin(Math.PI * u);
-    g.lineWidth = 2.4 * S.layout.u;
+    g.lineWidth = 4 * S.layout.u;
     g.beginPath();
     g.moveTo(x, y);
     g.lineTo(x + l, y - l * 0.62);
@@ -501,20 +536,17 @@ export function burst(S, x, y, r, u, tones, seed, a = 1) {
   }
   g.globalAlpha = 1;
 }
-export function fireworks(S, a) {
-  const { W, song, t, c, v } = S,
-    low = S.wallAt(0, -0.55)[1],
-    step = song.beat * (S.part.type === "drop" ? 1 : 2);
+// The shells in the air right now: which, how old, in what colors.
+function shells(S) {
+  const { song, t, c } = S,
+    step = song.beat * (S.part.type === "drop" ? 1 : 2),
+    out = [];
   for (let j = 0; j < 4; j++) {
-    const n = Math.floor((t - 0) / step) - j,
-      at = n * step,
-      u = (t - at) / 1.6;
-    if (n < 0 || u > 1 || hash(n * 3) > 0.35 + 0.65 * S.level) continue;
-    burst(
-      S,
-      W * (0.12 + 0.72 * hash(n * 7)),
-      low * (0.18 + 0.5 * hash(n * 11)),
-      v.k * (0.3 + 0.24 * hash(n * 13)),
+    const n = Math.floor(t / step) - j,
+      u = (t - n * step) / 1.6;
+    if (n < 0 || u > 1 || hash(n * 3) > 0.55 + 0.45 * S.level) continue;
+    out.push([
+      n,
       u,
       [
         [c.a, "#ffffff"],
@@ -522,8 +554,39 @@ export function fireworks(S, a) {
         [c.warm, "#fff3c4"],
         [c.trim, c.a],
       ][n % 4],
+    ]);
+  }
+  return out;
+}
+export function fireworks(S, a) {
+  const { W, v } = S,
+    low = S.wallAt(0, -0.55)[1];
+  for (const [n, u, tones] of shells(S))
+    burst(
+      S,
+      W * (0.12 + 0.72 * hash(n * 7)),
+      low * (0.18 + 0.5 * hash(n * 11)),
+      v.k * (0.36 + 0.26 * hash(n * 13)),
+      u,
+      tones,
       n * 40,
       a,
+    );
+}
+// Each one lights the vinyl for a moment.
+function blooms(S, a) {
+  const { v, W } = S;
+  for (const [n, u, tones] of shells(S)) {
+    const x = clamp(0.12 + 0.72 * hash(n * 7)) * W;
+    glow(
+      v.g,
+      tones[0],
+      x,
+      v.Y(0, -0.2),
+      v.k * 0.75,
+      v.k * 0.42,
+      a * 0.6 * (1 - u) ** 2,
+      0,
     );
   }
 }

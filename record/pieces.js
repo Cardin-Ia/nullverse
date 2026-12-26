@@ -116,8 +116,22 @@ export function facade(c, look) {
         g.fillRect(X, Y, cw - 5, ch - 6);
         g.globalAlpha = 1;
       }
-    return { base, lit, more };
+    return { base, lit, more, mixed: [base] };
   });
+}
+// Walls with their windows lit this much, in fine steps. One picture is far
+// quicker to stand up than two, and a town has hundreds of walls.
+const steps = 14;
+function lamplit(f, on) {
+  const n = Math.round(clamp(on) * steps);
+  return (f.mixed[n] ??= (() => {
+    const q = surface(f.base.width, f.base.height),
+      g = q.getContext("2d");
+    g.drawImage(f.base, 0, 0);
+    g.globalAlpha = n / steps;
+    g.drawImage(f.lit, 0, 0);
+    return q;
+  })());
 }
 // A block of flats or a tower, whatever its height asks for.
 export function tower(S, o, p) {
@@ -141,23 +155,15 @@ export function tower(S, o, p) {
     S.lamps * (0.75 + 0.5 * o.r5) + S.flash * (o.r2 > 0.4 ? 0.7 : 0.2),
   );
   box(v, p, o.w, o.d, h, {
-    tex: f.base,
+    tex: lamplit(f, own),
     crop,
     solid: false,
     top: blend(blend(c.body, c.wall, 0.12), "#dfe8fa", 0.85 * S.cover),
-    edge: fade(c.line, 0.2 * clamp(S.lamps + 0.25)),
+    edge: S.lean ? null : fade(c.line, 0.2 * clamp(S.lamps + 0.25)),
     over: null,
   });
-  if (own > 0.02)
-    box(v, p, o.w, o.d, h, {
-      tex: f.lit,
-      texAlpha: own,
-      crop,
-      solid: false,
-      top: null,
-    });
   const extra = clamp(S.busy * 1.15 - 0.15 * o.r1 + S.voice * 0.3 * o.r4) * own;
-  if (extra > 0.05)
+  if (extra > (S.lean ? 0.45 : 0.05))
     box(v, p, o.w, o.d, h, {
       tex: f.more,
       texAlpha: extra,
@@ -183,7 +189,7 @@ export function tower(S, o, p) {
 // The lights of a building smeared down the shiny vinyl toward us.
 export function smear(S, color, x, z, w, h, alpha) {
   const { v } = S;
-  if (alpha < 0.02) return;
+  if (alpha < (S.lean ? 0.22 : 0.02)) return;
   const s = keep("smear" + color, () => {
     const q = surface(32, 96),
       g = q.getContext("2d");
