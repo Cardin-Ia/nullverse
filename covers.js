@@ -92,6 +92,12 @@ async function ask(term, send) {
   return out;
 }
 
+// "(From a film)", "(feat. a guest)" and "(Remastered)" name the same recording.
+// A remix, a live take or a karaoke version is another one, unless asked for.
+const notes =
+  /[([](from|feat|ft|with|remaster|\d{4} remaster|deluxe|explicit|bonus)\b[^)\]]*[)\]]/gi;
+const others =
+  /\b(remix|mix|live|acoustic|karaoke|instrumental|cover|tribute|arr|sped|slowed|demo|edit|version)\b/i;
 // The cover to use without asking, or null when none clearly fits.
 export function bestCover(found, title, duration = 0) {
   const have = new Set(words(coverQuery(title)));
@@ -107,8 +113,12 @@ export function bestCover(found, title, duration = 0) {
     const named = new Set([...words(c.song), ...words(c.artist)]);
     const covered = [...have].filter((w) => named.has(w)).length / have.size;
     if (covered < 0.6) continue;
-    const extra = words(c.song).filter((w) => !have.has(w)).length;
-    const score = covered + artist - extra * 0.2 - Math.min(off, 20) * 0.02;
+    const extra = words(c.song.replace(notes, " ")).filter(
+        (w) => !have.has(w),
+      ).length,
+      other = others.test(c.song) !== others.test(title) ? 0.5 : 0;
+    const score =
+      covered + artist - extra * 0.2 - other - Math.min(off, 20) * 0.02;
     if (!best || score > best.score) best = { ...c, score };
   }
   return best;

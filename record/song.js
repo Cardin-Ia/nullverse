@@ -310,11 +310,63 @@ function partsFromWords(cues, duration, repeated) {
   return named(parts, cues, duration, repeated);
 }
 
+// The second edition never stays in one part for most of a song. Lyrics without a
+// chorus to find get the shape most songs have, cut where lines begin, and what
+// runs on for long is cut where a line begins.
+const shape = [
+  [0, "intro", 0.25],
+  [0.08, "verse", 0.5],
+  [0.25, "build", 0.65],
+  [0.32, "drop", 0.92],
+  [0.46, "verse", 0.52],
+  [0.6, "breakdown", 0.35],
+  [0.68, "build", 0.65],
+  [0.74, "drop", 1],
+  [0.93, "outro", 0.25],
+];
+function paced(parts, cues, duration) {
+  const starts = cues.filter(isSung).map((q) => q.t),
+    line = (t) => {
+      const q = starts.reduce(
+        (a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a),
+        Infinity,
+      );
+      return Math.abs(q - t) < 5 ? q : t;
+    };
+  const most = Math.max(...parts.map((p) => p.to - p.from));
+  if (duration > 40 && most > duration * 0.5) {
+    const edges = shape.map(([u], i) => (i ? line(u * duration) : 0));
+    return shape
+      .map(([, type, level], i) => ({
+        from: edges[i],
+        to: edges[i + 1] ?? duration,
+        type,
+        level,
+        low: level,
+        rise: 0,
+        again: 0,
+      }))
+      .filter((p) => p.to - p.from > 0.5);
+  }
+  return parts.flatMap((p) => {
+    const n = Math.floor((p.to - p.from) / 34);
+    if (n < 2) return [p];
+    const edges = Array.from({ length: n + 1 }, (_, i) =>
+      i % n ? line(mix(p.from, p.to, i / n)) : i ? p.to : p.from,
+    );
+    return edges
+      .slice(1)
+      .map((to, i) => ({ ...p, from: edges[i], to }))
+      .filter((q) => q.to - q.from > 0.5);
+  });
+}
+
 const known = new WeakMap(),
   loose = new Map();
-export function study({ sound, cues, duration, grid, kind }) {
+export function study({ sound, cues, duration, grid, kind, arc = false }) {
   const real = sound?.getChannelData ? sound : null;
   const key =
+    (arc ? "arc|" : "") +
     duration.toFixed(2) +
     "|" +
     grid.bpm +
@@ -345,7 +397,7 @@ export function study({ sound, cues, duration, grid, kind }) {
     if (real && !shelf.curves) shelf.curves = prepare(real);
     shelf.set(
       key,
-      (out = build(shelf.curves, { cues, duration, grid, kind, key })),
+      (out = build(shelf.curves, { cues, duration, grid, kind, key, arc })),
     );
   }
   return out;
@@ -378,7 +430,7 @@ const read = (x, t) => {
   return x[i] + (x[i + 1] - x[i]) * (p - i);
 };
 
-function build(c, { cues, duration, grid, kind, key }) {
+function build(c, { cues, duration, grid, kind, key, arc }) {
   const beat = 60 / grid.bpm,
     sung = cues.filter(isSung);
   const seen = new Map();
@@ -392,10 +444,11 @@ function build(c, { cues, duration, grid, kind, key }) {
   for (let t = start + bar; t < duration - bar * 0.5; t += bar)
     if (t > bar * 0.5) bars.push(t);
   bars.push(duration);
-  const parts =
-    c && bars.length > 5
+  const heard = c && bars.length > 5,
+    found = heard
       ? partsFromSound(c, bars, bar, cues, duration, repeated)
-      : partsFromWords(cues, duration, repeated);
+      : partsFromWords(cues, duration, repeated),
+    parts = arc && !heard ? paced(found, cues, duration) : found;
   const peak = parts
     .filter((p) => p.type === "drop")
     .reduce((a, b) =>

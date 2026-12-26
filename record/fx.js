@@ -26,7 +26,7 @@ Lens Flares | shine | calm | Night Love Hype | city luxury summer cinema | the l
 Color Drain | drain | calm | Sad Hard | sad cold dark longing | color leaves, then returns
 Butterflies | butterflies | calm | Love Wonder | spring romance nature happy | they circle the middle
 Speed Lines | speed | loud | Hype Hard Party | road energy anger | rushing at the edges
-Halo | halo | calm | Wonder Love | faith hope power | a ring of light over the middle
+Halo | halo | calm | Wonder Love | faith hope | a ring of light over the middle
 Rising Tide | flood | calm | Sad Wonder | ocean sad coast rain | water climbs over the town
 Balloon Lift | balloons | loud | Party Love | party happy carnival summer | balloons let go
 Firefly Swarm | fireflies | calm | Chill Wonder Love | forest nature quiet summer | small green lights
@@ -37,11 +37,11 @@ Rising Skyline | city | loud | Night Hype | city luxury power neon | towers grow
 Fog Bank | fog | calm | Sad Hard Night | cold coast dark quiet | slow fog between the houses
 Heartbeat | heartbeat | calm | Love Sad | romance touch longing | a pulse runs round the rim
 Flower Field | bloom | calm | Love Chill | spring romance nature | flowers open to the rim
-Paparazzi | flashes | loud | Hype Party | luxury cinema power | camera flashes, slow enough for the eyes
+Paparazzi | flashes | loud | Hype Party | luxury cinema | camera flashes, slow enough for the eyes
 Light Beams | beams | loud | Party Wonder | party music faith | beams fan out behind the record
 Glitter Rain | glitter | calm | Love Party | luxury happy youth | glints all over the vinyl
 Drifting Clouds | clouds | calm | Chill Wonder Sad | sky dream quiet | clouds slide over the town
-Money Rain | money | loud | Hype | luxury power street | bills come down
+Money Rain | money | loud | Hype | luxury money | bills come down
 VHS Tear | glitch | loud | Hard Hype | future arcade anger | the tape slips now and then
 Old TV | scan | calm | Night Chill | nostalgia arcade cinema room | scanlines and a slow roll
 Leaf Whirl | leaves | calm | Chill Sad | autumn nostalgia wind | leaves turn in the air
@@ -135,6 +135,9 @@ export function mixFor(
         }[p.type] - Math.min(1, locked.length),
       ),
       local = themes[i] ?? {};
+    const day = !about.some((x) =>
+      /night|neon|space|dark|party|cinema|storm|faith|halloween/.test(x),
+    );
     const score = names
       .map((n) => {
         const fits = (classicFx[n].fits ?? "").split(" "),
@@ -145,25 +148,47 @@ export function mixFor(
             1,
             themesOf(n).reduce((x, k) => x + (local[k] ?? 0), 0),
           ) * 0.9;
-        s +=
-          isCalm(n) === big && !(big && (mood?.energy ?? 0) < -0.2)
-            ? -1.4
-            : 0.3;
+        // The world has its own: gulls belong to the coast, lasers to the club,
+        // and lights in the air need the dark.
+        const same = themesOf(n).filter((x) => about.includes(x)).length;
+        s += same ? 0.25 + 0.4 * Math.min(2, same) : about.length ? -0.45 : 0;
+        if (
+          day &&
+          /Searchl|Laser|Neon|Light Beams|Comet|Firew|Aurora|Firefl/.test(n)
+        )
+          s -= 1;
+        // Calm under the voice. On the big parts something calm may join in, if it
+        // belongs here: frost in the snow, petals in the garden.
+        s += isCalm(n)
+          ? big && !((mood?.energy ?? 0) < -0.2)
+            ? same
+              ? -0.3
+              : -1.4
+            : 0.3
+          : big
+            ? 0.3
+            : -1.4;
         // What was on lately rests.
         // Towers only grow behind a town.
         if (
           n === "Rising Skyline" &&
-          !about.some((x) => /city|neon|power|luxury/.test(x))
+          !about.some((x) => /city|neon|luxury/.test(x))
         )
           return [n, -9];
         if (
           /Rising Tide|Water Refl/.test(n) &&
-          !about.some((x) => /ocean|rain|coast|sad/.test(x))
+          !about.some((x) => /ocean|rain|coast/.test(x))
         )
-          s -= 0.6;
+          s -= 3;
+        if (
+          n === "Halo" &&
+          !about.some((x) => /faith|hope|dream|sky/.test(x)) &&
+          !((local.faith ?? 0) > 0.4)
+        )
+          s -= 3;
         // A quiet song has quiet peaks.
         if (!isCalm(n) && (mood?.energy ?? 0) < -0.2) s -= 1.9;
-        s -= Math.max(0, 1.2 - 0.3 * (i - (used.get(n) ?? -9)));
+        s -= Math.max(0, 1.7 - 0.35 * (i - (used.get(n) ?? -9)));
         if (
           mood?.grey > 0.3 &&
           /Hearts|Sparkles|Bubbles|Butterflies|Glitter|Confetti|Balloon|Flower|Disco/.test(
@@ -174,10 +199,10 @@ export function mixFor(
         return [n, s + 0.5 * hash((textSeed(n) % 7919) + i * 31 + seed * 101)];
       })
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-    const pick = score
-      .filter(([, s]) => s > 0.1)
-      .slice(0, most)
-      .map(([n]) => n);
+    const good = score.filter(([, s]) => s > 0.1).map(([n]) => n),
+      // Something strong leads the big parts.
+      lead = big && good.find((n) => !isCalm(n)),
+      pick = [...new Set(lead && most ? [lead, ...good] : good)].slice(0, most);
     // Never two that shake the eye at once.
     const wild = pick.filter((n) =>
       [

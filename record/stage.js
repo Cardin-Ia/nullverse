@@ -165,7 +165,14 @@ const pickFor = (want, o) => (want.v === 2 ? resolve2 : resolve)(want, o);
 export function reading(state) {
   const { cues, duration, grid, sound, kind } = state,
     want = tidy(state.record),
-    song = study({ sound, cues, duration, grid, kind });
+    song = study({
+      sound,
+      cues,
+      duration,
+      grid,
+      kind,
+      arc: want.v === 2,
+    });
   return { song, want, pick: pickFor(want, { state, song }) };
 }
 // A moment that shows the world at its fullest, for covers and thumbnails.
@@ -190,6 +197,7 @@ export function sceneOf(t, state, W, H) {
     duration,
     grid,
     kind: state.kind,
+    arc: want.v === 2,
   });
   const cover = sleeve(state.cover);
   const pick = pickFor(want, { state, song, cover });

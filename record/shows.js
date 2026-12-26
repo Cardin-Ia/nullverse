@@ -789,13 +789,13 @@ export const shows = {
       // Water climbs over the town and light plays under it.
       const { g, v, t, c } = S,
         h =
-          0.16 * ease(Math.min(1, o.u / 2)) * a * (1 + 0.15 * Math.min(3, o.n));
+          0.07 * ease(Math.min(1, o.u / 2)) * a * (1 + 0.15 * Math.min(3, o.n));
       push(0.95, () => {
         const deep = tone(S, blend(c.b, "#1a5f9a", 0.6), o);
         flat(v, h, 0, () => {
-          g.globalAlpha = 0.5 * a;
+          g.globalAlpha = 0.34 * a;
           const m = g.createRadialGradient(0.1, -0.3, 0.05, 0, 0, 1);
-          m.addColorStop(0, light(deep, 0.35));
+          m.addColorStop(0, fade(light(deep, 0.35), 0.35));
           m.addColorStop(1, deep);
           g.fillStyle = m;
           g.beginPath();
@@ -807,6 +807,10 @@ export const shows = {
           g.fill();
           g.globalCompositeOperation = "screen";
           g.strokeStyle = "#dffcff";
+          // Foam where the water meets the rim.
+          g.globalAlpha = 0.55 * a;
+          g.lineWidth = 0.014;
+          g.stroke();
           for (let j = 0; j < 34; j++) {
             const r = 0.1 + 0.86 * hash(j * 3),
               b = hash(j * 7) * TAU + 0.15 * Math.sin(t * 0.6 + j);
@@ -2672,9 +2676,9 @@ export const shows = {
   scan: {
     over(S, a) {
       const { g, W, H, t } = S;
-      g.globalAlpha = 0.3 * a;
+      g.globalAlpha = 0.17 * a;
       g.fillStyle = "#000000";
-      const step = Math.max(3, Math.round(H / 260));
+      const step = Math.max(3, Math.round(H / 420));
       for (let y = 0; y < H; y += step * 2) g.fillRect(0, y, W, step);
       const y = wrap(t * 0.22, 1) * H * 1.3 - H * 0.15,
         m = g.createLinearGradient(0, y - H * 0.1, 0, y + H * 0.1);

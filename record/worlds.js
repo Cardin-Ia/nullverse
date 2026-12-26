@@ -539,7 +539,7 @@ export const worlds = {
     never: "Petals Snow Leaves Fireflies Rain Storm Fog Confetti",
     finale: ["hit", "redden", "flashes"],
     themes: "anger sad rock youth dark energy",
-    feel: [0.65, -0.55],
+    feel: [0.6, -0.32],
   },
   "Anime Rooftop Sunset": {
     tall: "sky-e*2:.48 block-n*3:.28 roof-tank*3:.18 sky-a*1:.44",

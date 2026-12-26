@@ -1468,6 +1468,13 @@ import { DatabaseSync } from "node:sqlite";
   // No clear match keeps the default cover.
   assert.equal(bestCover(found, "Sweater Weather", 100), null);
   assert.equal(bestCover(found, "Untitled recording 7", 240), null);
+  // The song itself, not a remix, unless the remix was asked for.
+  const takes = ["Glow (Live)", 'Glow (From "A Film")', "Glow (Beach Mix)"].map(
+    (song) => ({ song, artist: "Some Singer", seconds: 200 }),
+  );
+  const chosen = (title) => bestCover(takes, title, 200).song;
+  assert.equal(chosen("Some Singer - Glow"), takes[1].song);
+  assert.equal(chosen("Some Singer - Glow (Live)"), takes[0].song);
   assert.deepEqual(await findCovers(" .mp3"), []);
 }
 

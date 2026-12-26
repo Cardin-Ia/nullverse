@@ -156,7 +156,7 @@ const genres = [
   [/gospel|christian|worship/i, 0.05, 0.4, "faith:1"],
   [/jazz|blues/i, -0.35, 0.05, "night:.3 quiet:.2"],
   [/classical|soundtrack|piano/i, -0.4, 0, "quiet:.3 dream:.2"],
-  [/rock/i, 0.45, -0.08, "rock:.5"],
+  [/rock/i, 0.45, -0.08, "rock:.9"],
   [/alternative|indie/i, 0.0, -0.15, "youth:.1"],
   [/pop/i, 0.25, 0.28, "youth:.1"],
 ];
@@ -474,7 +474,10 @@ export function worldScore(name, R) {
     has = asks.length
       ? Math.min(1, Math.max(...asks.map((k) => T[k] ?? 0)) / 0.5)
       : 1;
-  return Math.min(1.9, about) + near - clash - cost * (1 - has);
+  // A song that names the day wants the day itself, not only its weather.
+  const day =
+    name === "Christmas Wonderland" ? 0.6 * Math.min(1, T.christmas ?? 0) : 0;
+  return Math.min(1.9, about) + near + day - clash - cost * (1 - has);
 }
 export const signature2 = (want, state) =>
   textSeed(
