@@ -1845,3 +1845,17 @@ console.log("All checks passed");
   for (const [k, v] of Object.entries(direction))
     assert.equal(back.direction[k], v);
 }
+
+// "media" in the cover search sends iPhones to Apple's Music app, so it stays out.
+{
+  const asked = [];
+  let busy = true;
+  const found = await findCovers("Sia - Snowman (Lyrics)", async (url) => {
+    asked.push(new URL(url).searchParams);
+    if (busy) return ((busy = false), { ok: false });
+    return { ok: true, json: async () => ({ results: [] }) };
+  });
+  assert.deepEqual(found, []);
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every((q) => !q.has("media") && q.get("entity") === "song"));
+}

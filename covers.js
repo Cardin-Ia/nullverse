@@ -30,7 +30,7 @@ export async function findCovers(title, send = fetch) {
   if (!term) return [];
   const query = new URLSearchParams({
     term,
-    media: "music",
+    // No "media" here: with it, Apple sends iPhones to its Music app instead.
     entity: "song",
     limit: "24",
   });
@@ -41,7 +41,11 @@ export async function findCovers(title, send = fetch) {
       signal: AbortSignal.timeout(9000),
     });
   // The service drops a request now and then.
-  const res = await ask().catch(() => ask());
+  let res = await ask().catch(() => ask());
+  if (!res.ok) {
+    await new Promise((r) => setTimeout(r, 700));
+    res = await ask();
+  }
   if (!res.ok) throw Error("The cover search is busy. Try again in a minute.");
   const { results } = await res.json();
   const seen = new Set(),

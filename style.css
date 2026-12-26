@@ -2393,11 +2393,11 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
   white-space: nowrap;
   color: #aba9b6;
 }
-/* Shared songs have no header, so they carry the name themselves. */
+/* Playback Mode and shared songs hide the header, so they carry the name. */
 #maker {
   display: none;
 }
-.guest.karaoke:not(.bare) #maker {
+.karaoke:not(.bare) #maker {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2407,11 +2407,11 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
   font-weight: 700;
   letter-spacing: -0.8px;
 }
-.guest.karaoke #maker + .modebar {
+.karaoke #maker + .modebar {
   padding-top: 8px;
 }
 @media (min-width: 1080px) {
-  .guest.karaoke:not(.bare) #maker {
+  .karaoke:not(.bare) #maker {
     position: absolute;
     top: 0;
     left: 22px;
@@ -2419,8 +2419,42 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
     height: 55px;
     padding: 0;
   }
-  .guest.karaoke #maker + .modebar {
+  .karaoke #maker + .modebar {
     padding-top: 10px;
+  }
+}
+
+/* On a phone the cover, title and name share a row, so the video stays big. */
+@media (max-width: 560px) {
+  .karaoke:not(.guest, .bare) #maker {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: 14px;
+    z-index: 7;
+    height: 46px;
+    padding: 0;
+  }
+  .karaoke:not(.guest) #maker + .modebar {
+    flex-wrap: wrap;
+    gap: 8px 6px;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  body.karaoke:not(.guest) #playingTitle {
+    flex: 1 1 calc(100% - 200px);
+    min-width: 0;
+    margin-right: 126px;
+    overflow: hidden;
+    line-height: 46px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .karaoke:not(.guest) .modebar button {
+    flex: 1 1 auto;
+    justify-content: center;
+    margin: 0;
+    padding: 9px 6px;
+    font-size: 12px;
   }
 }
 
