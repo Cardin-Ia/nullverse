@@ -75,7 +75,7 @@ git worktree remove "$release"
 - controls.js runs the volume and speed controls. autotime.js parses LRC, cleans titles and matches published line times to pasted lyrics. vocalfit.js turns provider timestamps into cues. sharelink.js packs and validates shared projects.
 - album.js handles IndexedDB and sharing. encode.js produces portrait H.264/AAC MP4. links.js validates URLs. webplayer.js controls official embeds and browser audio.
 - provider.mjs calls ElevenLabs Forced Alignment and Gemini 3.5 Transcribe. server.mjs serves the private loopback app. vocals.mjs implements the Worker and worker.mjs is its entry. bundle-worker.mjs builds nullverse-vocals.bundle.js, and npm test fails when that file is stale. wrangler.jsonc configures it. deploy-worker.mjs stages secrets temporarily and runs Wrangler.
-- record/ is Record mode, see below. test-record.mjs checks it.
+- record/ is Record mode, see below. test-record.mjs and test-live.mjs check it.
 - test.mjs includes regression tests, synthetic fixtures and mocked provider responses. vite.config.js configures workers. portable.mjs builds standalone HTML. package.json defines scripts and dependencies, package-lock.json pins them, .npmrc disables install hooks and .gitignore excludes generated and private files.
 - public contains the licensed demo and icons. fonts contains the original Fontsource WOFF and WOFF2 files and licenses. The source imports the matching locked npm packages.
 - README.md covers operation and credits. MOTION.md records visual research. VALIDATION.md describes the retired local matcher.
@@ -149,12 +149,18 @@ There are 50. `catalog.js` holds the names, menu groups and meanings (also sent 
 
 `scene.js` hands over to `record/stage.js` when `state.record.on` is set. Everything else in the app, the exporter included, still calls `draw`.
 
-- `song.js` listens once: kicks, snares, hats, parts of the song, how far the traveller has come. `triggers.js` turns words into events. `director.js` picks and explains. `settings.js` lists every choice and checks files and links. `panel.js` is the whole panel.
-- `space.js` is the geometry (parallel projection, so flat pictures are painted once and only turned), `way.js` the spiral road and the layout kit, `vinyl.js` the deck, `room.js` and `backdrops.js` the wall, `objects.js` the desk, `words.js` the code panel, captions and signs, `camera.js` the shots.
-- `S` is one frame. It is built from the time alone in `sceneOf`. Things that stand on the record are pushed with their depth and painted back to front.
-- A project stores `studio.record`, only what differs from the defaults. Projects without it open as before. `kept` holds the Auto Director's picks with a signature of the lyrics, song type, shuffle number and locked world. When those change, it picks again.
+There are two looks. A project with `studio.record.v` of 2 is drawn by `live.js` and directed by `read.js`. Anything older is drawn by `still` in `stage.js` and directed by `director.js`, exactly as it was, and must stay that way. `triggers.js`, `effects.js`, `way.js` and the first 18 files in `sets/` serve both.
+
+- `song.js` listens once: kicks, snares, hats, parts of the song, how far the traveller has come. Without audio the parts are laid out to the lyrics, and version 2 never leaves a song in one long part.
+- `worlds.js` says what stands and moves in all 34 worlds, `world.js` lays it out and draws it, `cast.js` draws models and people, `traveller.js` the traveller. `sets/more.js` paints the ground and landmarks of the newer worlds. `mesh.js` turns a model into a picture once per angle and keeps it.
+- `lexicon.js` is the word library, `spell.js` finds words, phrases and denials in the lyrics and times them, `shows.js` draws scene changes, `fx.js` lists the effects and decides what Mixed plays in each part.
+- `read.js` scores energy, positivity and themes. `ear.js` listens to a recording and `../preview.js` to a song's iTunes preview. Only the numbers are kept, as `ear`.
+- `play.js` handles gestures and the tray, `pads.js` Perform, `timeline.js` Moments, `wordlist.js` the words, `panel.js` the rest. Everything a person places is a moment: `{ t, k, n }` for time, kind and name in `studio.record`, checked by `settings.js`.
+- Full-screen tints, mist and glow are only noted by effects (`S.tints`, `S.veil`, `S.mist`) and laid on together at the end of the frame. Paint them that way. One extra full-screen pass costs more than all the houses.
+- `S` is one frame, built from the time alone. Pinned moods live in this browser under `nullverse-moods`, preview quality under `nullverse-quality`.
 - `pace.js` lowers the preview's resolution when frames run late. Exports never use it.
-- `test-record.mjs` runs the renderer against a canvas that only writes down its orders. It draws every entry, checks that a moment is always the same picture, and feeds the settings broken files.
+- `test-record.mjs` draws every entry against a canvas that only writes down its orders. `test-live.mjs` does the same for version 2: every world is full at 5 seconds, every word and effect draws, nothing flashes more than three times a second, the same moment is always the same picture, and `fixtures-record.mjs` holds 23 made-up songs the Auto Director must read correctly.
+- `record/art/` is baked by hand with `tools/`. The packs and tools are not dependencies. Sources are in CREDITS.md.
 
 ## Free on-device alignment
 

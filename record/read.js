@@ -477,7 +477,10 @@ export function worldScore(name, R) {
   // A song that names the day wants the day itself, not only its weather.
   const day =
     name === "Christmas Wonderland" ? 0.6 * Math.min(1, T.christmas ?? 0) : 0;
-  return Math.min(1.9, about) + near + day - clash - cost * (1 - has);
+  // Soft rock is no basement show.
+  const soft =
+    name === "Emo Basement Show" ? 2.5 * Math.max(0, 0.35 - R.energy) : 0;
+  return Math.min(1.9, about) + near + day - soft - clash - cost * (1 - has);
 }
 export const signature2 = (want, state) =>
   textSeed(

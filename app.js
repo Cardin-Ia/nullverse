@@ -920,7 +920,12 @@ async function load(file, project) {
       project?.art === "" ? "none" : project?.artBy,
     );
     currentBlob = blob;
-    restoreStudio(project);
+    const name =
+      project?.title ||
+      (file && linked?.name) ||
+      file?.name ||
+      "After You’ve Gone";
+    restoreStudio(project, name);
     projectID = project?.id;
     projectName = project?.name;
     hosted = project?.hosted ?? null;
@@ -938,8 +943,7 @@ async function load(file, project) {
     history = [];
     ui.undo.disabled = true;
     audio.src = trackURL = URL.createObjectURL(blob);
-    ui.title.textContent =
-      project?.title || trackLink?.name || file?.name || "After You’ve Gone";
+    ui.title.textContent = project?.title || trackLink?.name || name;
     ui.title.title = trackLink?.href || ui.title.textContent;
     ui.meta.textContent =
       (isDemo ? "Marion Harris · 1918" : trackLink?.href || "Local audio") +
@@ -1377,7 +1381,7 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     localAudio.pause();
     clearTimeout(saveTimer);
     currentBlob = null;
-    restoreStudio(project);
+    restoreStudio(project, info.name);
     projectID = project?.id;
     projectName = project?.name;
     hosted = project?.hosted ?? null;
@@ -3286,7 +3290,7 @@ for (const name of [
         b.classList.toggle("on", ui[name].value === b.value);
   };
 }
-function restoreStudio(project) {
+function restoreStudio(project, name) {
   const cfg = project?.direction || {};
   for (const k of [
     "format",
@@ -3311,7 +3315,7 @@ function restoreStudio(project) {
   playing.fresh();
   // Projects that have been in Record mode keep the look they had.
   rec = cleanRecord(
-    cfg.record ?? { ...freshRecord, mood: moodOfSong(project) },
+    cfg.record ?? { ...freshRecord, mood: moodOfSong(project, name) },
   );
   pace.reset();
   showMode();
@@ -3544,9 +3548,10 @@ const moodKey = "nullverse-moods",
       return new Map();
     }
   },
-  songKey = () => ui.title.textContent.trim().toLowerCase().slice(0, 120);
-function moodOfSong(project) {
-  const mood = project ? null : moodBook().get(songKey());
+  songKey = (name = ui.title.textContent) =>
+    name.trim().toLowerCase().slice(0, 120);
+function moodOfSong(project, name) {
+  const mood = project ? null : moodBook().get(songKey(name));
   return moodNames.includes(mood) ? mood : null;
 }
 function keepMood(mood) {
