@@ -2151,7 +2151,38 @@ button.on,
 #entries .thumb canvas {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+}
+/* Every action stays in sight, Delete included. */
+#entries article section div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow: visible;
+}
+#entries article section div button {
+  flex: none;
+  margin: 0;
+}
+#entries article button.delete {
+  border-color: #ff6b6b66;
+  color: #ff8a8a;
+}
+#entries article.gone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+#entries .gone p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#entries .gone button {
+  flex: none;
+  margin: 0;
 }
 #framing {
   max-height: 20dvh;

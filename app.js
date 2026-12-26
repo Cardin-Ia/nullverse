@@ -2139,12 +2139,13 @@ async function listAlbum() {
       }
       if (trash) {
         action("Restore", () => change({ deleted: false }));
-        action("Delete forever", async () => {
+        const forever = action("Delete forever", async () => {
           if (confirm("Permanently delete “" + item.name + "”?")) {
             await album("delete", item.id);
             await listAlbum();
           }
         });
+        forever.className = "delete";
       } else {
         const open = action(video ? "Play" : "Open", async () => {
           ui.album.close();
@@ -2206,13 +2207,35 @@ async function listAlbum() {
             setTimeout(() => URL.revokeObjectURL(a.href), 30000);
           });
         }
-        action("Trash", async () => {
+        action("Delete", async () => {
+          const open = item.id === projectID && projectName;
+          await album("put", { ...item, deleted: true });
           if (item.id === projectID) {
             projectID = projectName = null;
             ui.saved.textContent = "Unsaved";
           }
-          await change({ deleted: true });
-        });
+          // It waits in Trash. The gap it leaves offers a way back.
+          const note = document.createElement("p"),
+            undo = document.createElement("button");
+          note.textContent = "Moved “" + item.name + "” to Trash.";
+          undo.textContent = "Undo";
+          undo.onclick = async () => {
+            try {
+              if (open && !projectID) {
+                projectID = item.id;
+                projectName = open;
+                ui.saved.textContent = "Saved";
+              }
+              await change({ deleted: false });
+            } catch (e) {
+              ui.albumMessage.textContent = readable(e);
+            }
+          };
+          row.className = "gone";
+          row.onpointerenter = row.onpointerleave = null;
+          row.replaceChildren(note, undo);
+          undo.focus({ preventScroll: true });
+        }).className = "delete";
       }
       ui.entries.append(row);
     }
