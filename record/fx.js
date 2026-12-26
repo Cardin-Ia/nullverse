@@ -66,7 +66,7 @@ for (const row of rows.trim().split("\n")) {
   // Two moods in one effect: softer under the voice, full on the drop.
   const a = (S) =>
     S.fxAt(name) *
-    (e.calm ? 0.62 + 0.2 * S.level : 0.55 + 0.45 * S.level) *
+    (e.calm ? 0.8 + 0.2 * S.level : 0.68 + 0.32 * S.level) *
     clamp(0.4 + 0.6 * S.strength);
   for (const k of ["behind", "base", "front", "over"])
     if (s[k]) e[k] = (S) => a(S) > 0.02 && s[k](S, a(S), o(S));

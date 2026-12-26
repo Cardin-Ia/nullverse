@@ -320,7 +320,8 @@ export const effects = {
           Math.cos(a) * r,
           Math.sin(a) * r,
           0.07,
-          0.35 * (0.5 + 0.6 * S.kick),
+          // Newer scenes are fuller, so the spots have to be brighter.
+          (S.kept ? 0.75 : 0.35) * (0.5 + 0.6 * S.kick),
         );
       }
     },

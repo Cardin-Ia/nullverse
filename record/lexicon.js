@@ -267,7 +267,8 @@ Wolf | wolf wolves howl howling pack-of-wolves | 🐺 !moon | forest dark | 1.2
 Lion | lion lions tiger tigers jaguar roar | 🦁 !shout | power | 1
 Snake | snake snakes serpent venom viper | 🐍 | dark | .9
 Horse | horse horses stallion unicorn unicorns pony | 🐎 | country fantasy | 1
-Deer | deer fox foxes rabbit rabbits bunny | 🦊 | forest | 1
+Fox | fox foxes | 🦊 | forest | 1
+Deer | deer doe stag antlers | #stag | forest | 1
 Spider | spider spiders web webs spiderweb | 🕷️ | dark halloween | 1
 Bear | bear bears | 🐻 | forest | .5
 Firefly | firefly fireflies lightning-bug | !fireflies ✨ | summer forest | 1.3
@@ -286,7 +287,7 @@ High | high higher highest sky-high cloud-nine | 🎈 !rise | dream | .3
 Free | free freedom liberty escape escaped escaping | 🕊️ !birds | hope sky | .6
 Hope | hope hopes hopeful believe believing faith wish wishes wishing | 🌠 !stars | hope | .5
 Lucky | lucky luck clover fortune seven | 🍀 !glitter | happy | .8
-Peace | peace peaceful calm serenity gentle still | ☮️ !hush | quiet hope | .8
+Peace | peace peaceful calm serenity gentle | ☮️ !hush | quiet hope | .8
 Young | young youth teenage teenager teenagers kids kid children childhood seventeen sixteen | 🧒 !photos | youth nostalgia | .8
 Old | old older elderly grandma grandpa ancient | 🧓 | nostalgia | .3
 Death | die dies dying died dead death kill killing killed killer murder | ☠️ !drain | dark sad | .8

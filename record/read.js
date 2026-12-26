@@ -601,7 +601,8 @@ function choose(want, state, song) {
         Midnight: (night ? 0.4 : -0.1) + (dull ? 0.3 : 0),
         Walnut: (warm ? 0.45 : 0) + (night ? 0.1 : 0) - 0.4 * grey,
         Aluminum: 0.35 * grey + (night ? -0.1 : 0.15),
-        White: (night ? -0.9 : warm ? -0.35 : 0.1) - (dull ? 0.7 : 0) + 0.2 * grey,
+        White:
+          (night ? -0.9 : warm ? -0.35 : 0.1) - (dull ? 0.7 : 0) + 0.2 * grey,
         Neon: (night ? 0.1 : -0.5) + 0.5 * R.energy,
         Pink: (R.bright < 0.2 ? -0.9 : 0) - (night ? 0.3 : 0) - 2 * grey,
       }[b];

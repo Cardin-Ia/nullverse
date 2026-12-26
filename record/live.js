@@ -222,6 +222,13 @@ export function liveScene(t, state, W, H) {
   S.traveller = S.world.spec.walk ?? { name: "ella-a", size: 0.2 };
   S.moments = moments;
   S.look = lookOf(S);
+  S.wordLook = {
+    ...S.look,
+    id: S.look.id + "|word",
+    key: S.look.key.map((x) => Math.min(0.95, x * 1.25 + 0.12)),
+    fill: S.look.fill.map((x) => Math.min(0.72, x * 1.1 + 0.12)),
+  };
+  S.kept = [];
   S.soft = true;
   if (state.hurry) S.budget = { left: state.hurry };
   return S;
@@ -656,6 +663,7 @@ function frame(g, W, H, t, state) {
   effectsOver(S);
   weatherOver(S, true);
   tone(S);
+  for (const f of S.kept) f();
   each(S, "over");
   g.restore();
   if (!S.lean) bloom(S);

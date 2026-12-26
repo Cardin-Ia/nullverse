@@ -211,7 +211,7 @@ function drawThing(S, e, spell) {
       u < 0.09
         ? 0.25 * (u / 0.09)
         : mix(0.25, 1, settle(clamp((u - 0.09) / 0.5))),
-    size = 0.4 * how.big * grow * pop * (1 - 0.72 * leave),
+    size = 0.5 * how.big * grow * pop * (1 - 0.72 * leave),
     drop = 0.36 * (1 - ease(clamp(u / 0.2))),
     squash = Math.exp(-((u - 0.24) ** 2) * 160) * 0.2;
   const poke = S.tapped(x, z, e.name, 0.4),
@@ -282,56 +282,82 @@ function drawThing(S, e, spell) {
       );
     }
     g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
   }
   const tilt =
       0.07 * Math.sin(t * 1.5 + e.id * 2) +
       (e.neg ? 0.2 * ease(clamp((u - 0.7) / 0.6)) : 0),
     shape = { wide: 1 + squash - beat * 0.5, high: 1 - squash + beat },
     first = e.entry.models[0];
-  // Repeats bring friends.
-  const friends = Math.min(3, e.n);
-  for (let j = 0; j <= friends; j++) {
-    const s = j ? 0.46 : 1,
-      side = j ? (j % 2 ? -1 : 1) * (0.55 + 0.14 * j) : 0;
-    const late = j ? settle(clamp((u - 0.18 - j * 0.09) / 0.4)) : 1;
-    if (first && modelOf(first)) {
-      const m = modelOf(first),
-        p = {
-          x: x + side * size,
-          z: z + (j ? 0.03 : 0),
-          y: Math.max(0, y - (j ? lift * 0.4 : 0)),
-          turn: 1.15 + 0.5 * Math.sin(t * 0.8 + e.id) + j,
-        },
-        o = {
-          size: size * 1.08 * s * late,
-          alpha: a,
-          dye: e.neg ? "#878f98" : undefined,
-          tint: e.neg ? [0.52, 0.55, 0.59, 0.8] : undefined,
-          lit: e.neg ? 0 : 1,
-          high: shape.high,
-          wide: shape.wide,
-        };
-      const hit = m.acts
-        ? actor(S, first, p, { ...o, act: "walk", u: t * 1.1 })
-        : model(S, first, p, o);
-      if (hit && !j) S.touch?.(hit, e.name, p, { spell: e });
-    } else {
-      const pic =
-        e.entry.pictures[j % Math.max(1, e.entry.pictures.length)] ??
-        e.entry.pictures[0];
-      drawPicture(
-        S,
-        pic,
-        X + side * px,
-        Y - (px * s) / 2 + (j ? px * 0.06 : 0),
-        px * s * late,
-        { tilt: tilt * (j ? -1 : 1), alpha: a, grey: e.neg, ...shape },
-      );
-      if (!j)
-        S.touch?.({ X, Y, top: Y - px, px }, e.name, { x, z, y }, { spell: e });
+  const figure = (thick) => {
+    // A little more light than the town has, so it stands out at night.
+    const dim = S.look;
+    S.look = S.wordLook;
+    // Repeats bring friends.
+    const friends = Math.min(3, e.n);
+    for (let j = 0; j <= friends; j++) {
+      const s = j ? 0.46 : 1,
+        side = j ? (j % 2 ? -1 : 1) * (0.55 + 0.14 * j) : 0;
+      const late = j ? settle(clamp((u - 0.18 - j * 0.09) / 0.4)) : 1;
+      if (first && modelOf(first)) {
+        const m = modelOf(first),
+          p = {
+            x: x + side * size,
+            z: z + (j ? 0.03 : 0),
+            y: Math.max(0, y - (j ? lift * 0.4 : 0)),
+            turn: 1.15 + 0.5 * Math.sin(t * 0.8 + e.id) + j,
+          },
+          o = {
+            size: size * 1.08 * s * late,
+            alpha: a * thick,
+            dye: e.neg ? "#878f98" : undefined,
+            tint: e.neg ? [0.52, 0.55, 0.59, 0.8] : undefined,
+            lit: e.neg ? 0 : 1,
+            high: shape.high,
+            wide: shape.wide,
+          };
+        const hit = m.acts
+          ? actor(S, first, p, { ...o, act: "walk", u: t * 1.1 })
+          : model(S, first, p, o);
+        if (hit && !j && thick === 1) S.touch?.(hit, e.name, p, { spell: e });
+      } else {
+        const pic =
+          e.entry.pictures[j % Math.max(1, e.entry.pictures.length)] ??
+          e.entry.pictures[0];
+        drawPicture(
+          S,
+          pic,
+          X + side * px,
+          Y - (px * s) / 2 + (j ? px * 0.06 : 0),
+          px * s * late,
+          {
+            tilt: tilt * (j ? -1 : 1),
+            alpha: a * thick,
+            grey: e.neg,
+            ...shape,
+          },
+        );
+        if (!j && thick === 1)
+          S.touch?.(
+            { X, Y, top: Y - px, px },
+            e.name,
+            { x, z, y },
+            { spell: e },
+          );
+      }
     }
-  }
+    S.look = dim;
+  };
+  figure(1);
   g.restore();
+  // Grey scenes take the color out of everything but the word.
+  const keep = 0.75 * (S.pick.grey ?? 0);
+  if (keep > 0.05 && !e.neg && a > 0.05)
+    S.kept.push(() => {
+      g.save();
+      figure(keep);
+      g.restore();
+    });
 }
 export function spellAmong(S, push, spell) {
   for (const e of thingsNow(S, spell))

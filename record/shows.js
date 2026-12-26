@@ -804,14 +804,14 @@ export const shows = {
     front(S, a) {
       const { g, v, t, c } = S;
       add(g, () => {
-        for (let j = 0; j < 30; j++) {
-          const y = v.Y(0, -1 + (2 * j) / 30),
+        for (let j = 0; j < 44; j++) {
+          const y = v.Y(0, -1 + (2 * j) / 44),
             w = v.k * (0.25 + 0.4 * hash(j)),
             x =
               v.X(-0.9 + 1.8 * hash(j * 7)) + 0.1 * v.k * Math.sin(t * 0.8 + j);
-          g.globalAlpha = a * 0.3 * (0.5 + 0.5 * Math.sin(t * 2.2 + j * 1.7));
+          g.globalAlpha = a * 0.5 * (0.5 + 0.5 * Math.sin(t * 2.2 + j * 1.7));
           g.strokeStyle = light(c.b, 0.55);
-          g.lineWidth = v.k * 0.008;
+          g.lineWidth = v.k * 0.013;
           g.beginPath();
           for (let i = 0; i <= 8; i++)
             g.lineTo(
@@ -1157,13 +1157,13 @@ export const shows = {
     over(S, a) {
       const { g } = S;
       add(g, () =>
-        riseOf(S, a, 70, 0.26, (x, y, j, u, b) => {
+        riseOf(S, a, 90, 0.26, (x, y, j, u, b) => {
           speck(
             S,
             j % 3 ? "#ff8a3a" : "#ffd27a",
             x + S.v.k * 0.06 * Math.sin(u * 9 + j),
             y,
-            S.v.k * (0.012 + 0.016 * hash(j)),
+            S.v.k * (0.026 + 0.03 * hash(j)),
             b,
           );
         }),
@@ -1902,7 +1902,7 @@ export const shows = {
     front(S, a) {
       const { v, t } = S;
       add(S.g, () => {
-        for (let j = 0; j < 46; j++) {
+        for (let j = 0; j < 60; j++) {
           const b = hash(j * 3) * TAU + 0.3 * Math.sin(t * 0.3 + j),
             r = 0.95 * Math.sqrt(hash(j * 7)),
             q = a * Math.max(0, Math.sin(t * (0.8 + hash(j)) + j * 3));
@@ -1914,7 +1914,7 @@ export const shows = {
               0.08 + 0.35 * hash(j * 11) + 0.03 * Math.sin(t * 1.3 + j),
               Math.sin(b) * r,
             ),
-            v.k * 0.036,
+            v.k * 0.075,
             q,
           );
         }
@@ -2295,8 +2295,8 @@ export const shows = {
   dark: {
     over(S, a) {
       const { v, hero } = S;
-      wash(S, "#07060f", 0.42 * a, "source-over");
-      edge(S, "#020106", 0.72 * a, v.X(hero.x), v.Y(0.05, hero.z), 0.16, 0.95);
+      wash(S, "#07060f", 0.3 * a, "source-over");
+      edge(S, "#020106", 0.58 * a, v.X(hero.x), v.Y(0.05, hero.z), 0.16, 0.95);
     },
   },
   spot: {
@@ -2305,7 +2305,7 @@ export const shows = {
       const { g, v, hero } = S,
         X = v.X(hero.x),
         Y = v.Y(0, hero.z);
-      edge(S, "#04030c", 0.8 * a, X, Y - v.k * 0.05, 0.2, 0.85);
+      edge(S, "#04030c", 0.68 * a, X, Y - v.k * 0.05, 0.2, 0.85);
       add(g, () => {
         const m = g.createLinearGradient(X, Y - 1.7 * v.k, X, Y);
         m.addColorStop(0, fade("#fff2d4", 0.05 * a));
@@ -2768,7 +2768,7 @@ export const shows = {
 };
 function ribbons(S, a) {
   const { g, v, t, c, W } = S,
-    y0 = v.Y(1.25, -1.1);
+    y0 = Math.max(v.Y(0.62, -1.1), v.k * 0.42);
   add(g, () => {
     for (let q = 0; q < 3; q++) {
       const color = [c.b, "#6affb0", c.a][q],
@@ -2786,7 +2786,7 @@ function ribbons(S, a) {
           h = v.k * (0.5 + 0.22 * Math.sin(u * 9 + t * 0.9 + q)),
           al =
             a *
-            0.3 *
+            0.42 *
             (0.5 + 0.5 * Math.sin(u * 17 + t * 1.3 + q * 3)) *
             Math.sin(Math.PI * u);
         g.globalAlpha = clamp(al * (0.8 + 0.4 * S.voice));
