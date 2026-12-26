@@ -46,25 +46,21 @@ export const spark = (S, some = 0.5, seed = 0) => {
 };
 const grey = "#9aa3ad";
 const tone = (S, color, o) => (o?.neg ? blend(color, grey, 0.8) : color);
+// What covers the whole picture is only noted here. live.js lays all of it down
+// together, because every full pass costs as much as a small town.
 // A wash of color over everything.
-function wash(S, color, a, mode = "soft-light") {
-  const { g, W, H } = S;
-  g.save();
-  g.globalCompositeOperation = mode;
-  g.globalAlpha = clamp(a);
-  g.fillStyle = color;
-  g.fillRect(-W * 0.1, -H * 0.1, W * 1.2, H * 1.2);
-  g.restore();
+function wash(S, color, a, mode = "tint") {
+  a = clamp(a);
+  if (mode === "saturation") S.drained = 1 - (1 - S.drained) * (1 - a);
+  else if (mode === "dark") S.veil.push({ color, a });
+  else S.tints.push([color, a * 0.6]);
 }
 // Darkens or colors everything but one round place.
 function edge(S, color, a, x = S.v.X(0), y = S.v.Y(0, 0), r0 = 0.5, r1 = 1.7) {
-  const { g, W, H, v } = S,
-    m = g.createRadialGradient(x, y, r0 * v.k, x, y, r1 * v.k);
-  m.addColorStop(0, fade(color, 0));
-  m.addColorStop(1, fade(color, clamp(a)));
-  g.fillStyle = m;
-  g.fillRect(-W * 0.1, -H * 0.1, W * 1.2, H * 1.2);
+  S.veil.push({ color, a: clamp(a), x, y, r0: r0 * S.v.k, r1: r1 * S.v.k });
 }
+// Light without edges is drawn small and comes with the glow.
+const mist = (S, f) => S.mist.push(f);
 const speck = (S, color, x, y, r, a) => glow(S.g, color, x, y, r, r, a);
 const paper = (S, x, y, s, turn, color, k = 0.7) => {
   const { g } = S;
@@ -531,20 +527,23 @@ export const shows = {
     },
     over(S, a) {
       // Fogged glass, wiped by nothing but time.
-      const { g, W, H, t } = S,
+      const { W, H, t } = S,
         q = a * (0.5 + 0.5 * Math.sin(t * 1.1));
-      for (let j = 0; j < 8; j++) {
-        const r = Math.max(W, H) * 0.2;
-        g.globalAlpha = 0.13 * q;
-        g.drawImage(
-          soft("#dfeaf5"),
-          W * (j / 7) - r,
-          H * (0.86 + 0.08 * hash(j)) - r,
-          r * 2,
-          r * 1.6,
-        );
-      }
-      g.globalAlpha = 1;
+      mist(S, () => {
+        const { g } = S;
+        for (let j = 0; j < 8; j++) {
+          const r = Math.max(W, H) * 0.2;
+          g.globalAlpha = 0.13 * q;
+          g.drawImage(
+            soft("#dfeaf5"),
+            W * (j / 7) - r,
+            H * (0.86 + 0.08 * hash(j)) - r,
+            r * 2,
+            r * 1.6,
+          );
+        }
+        g.globalAlpha = 1;
+      });
     },
   },
   eyes: {
@@ -931,7 +930,7 @@ export const shows = {
           );
         });
     },
-    over: (S, a) => wash(S, "#1c2440", 0.45 * a, "multiply"),
+    over: (S, a) => wash(S, "#0a0e1e", 0.36 * a, "dark"),
   },
   bolt: {
     front(S, a, o) {
@@ -1082,35 +1081,39 @@ export const shows = {
   fog: {
     front(S, a) {
       const { v, t } = S;
-      for (let j = 0; j < 9; j++) {
-        const x =
-          wrap(t * 0.03 * (j % 2 ? 1 : -1) + hash(j * 3), 1) * 3.2 - 1.6;
-        bank(
-          S,
-          v.X(x),
-          v.Y(0.06, -0.9 + 0.22 * j),
-          v.k * 1.25,
-          blend(S.c.air ?? "#ccd4e0", "#dfe6ee", 0.6),
-          0.42 * a * Math.min(1, (1.6 - Math.abs(x)) * 2),
-          j * 3,
-        );
-      }
+      mist(S, () => {
+        for (let j = 0; j < 9; j++) {
+          const x =
+            wrap(t * 0.03 * (j % 2 ? 1 : -1) + hash(j * 3), 1) * 3.2 - 1.6;
+          bank(
+            S,
+            v.X(x),
+            v.Y(0.06, -0.9 + 0.22 * j),
+            v.k * 1.25,
+            blend(S.c.air ?? "#ccd4e0", "#dfe6ee", 0.6),
+            0.42 * a * Math.min(1, (1.6 - Math.abs(x)) * 2),
+            j * 3,
+          );
+        }
+      });
     },
   },
   smoke: {
     front(S, a) {
-      riseOf(S, a, 40, 0.12, (x, y, j, u, b) => {
-        const r = S.v.k * (0.08 + 0.2 * u);
-        S.g.globalAlpha = 0.3 * b;
-        S.g.drawImage(
-          soft(j % 3 ? "#8d8a99" : blend(S.c.a, "#8d8a99", 0.5)),
-          x - r,
-          y - r,
-          r * 2,
-          r * 2,
-        );
+      mist(S, () => {
+        riseOf(S, a, 40, 0.12, (x, y, j, u, b) => {
+          const r = S.v.k * (0.08 + 0.2 * u);
+          S.g.globalAlpha = 0.3 * b;
+          S.g.drawImage(
+            soft(j % 3 ? "#8d8a99" : blend(S.c.a, "#8d8a99", 0.5)),
+            x - r,
+            y - r,
+            r * 2,
+            r * 2,
+          );
+        });
+        S.g.globalAlpha = 1;
       });
-      S.g.globalAlpha = 1;
     },
   },
   steam: {
@@ -1595,8 +1598,9 @@ export const shows = {
   },
   leaks: {
     over(S, a) {
-      const { g, W, H, t, c } = S;
-      add(g, () => {
+      const { W, H, t, c } = S;
+      mist(S, () => {
+        const { g } = S;
         for (let j = 0; j < 3; j++) {
           const x = W * (j === 1 ? 1.02 : -0.02),
             y = H * (0.2 + 0.3 * j + 0.1 * Math.sin(t * 0.4 + j * 2)),
@@ -1608,7 +1612,7 @@ export const shows = {
             y,
             r,
             r * 1.3,
-            0.5 * a * (0.7 + 0.3 * Math.sin(t * 0.9 + j * 3)),
+            0.75 * a * (0.7 + 0.3 * Math.sin(t * 0.9 + j * 3)),
             0,
           );
         }
@@ -1727,7 +1731,7 @@ export const shows = {
   },
   aurora: {
     behind(S, a) {
-      ribbons(S, a);
+      mist(S, () => ribbons(S, a));
     },
     over(S, a) {
       ribbons(S, a * 0.35);
@@ -2309,7 +2313,7 @@ export const shows = {
   dark: {
     over(S, a) {
       const { v, hero } = S;
-      wash(S, "#07060f", 0.3 * a, "source-over");
+      wash(S, "#07060f", 0.3 * a, "dark");
       edge(S, "#020106", 0.58 * a, v.X(hero.x), v.Y(0.05, hero.z), 0.16, 0.95);
     },
   },
@@ -2336,7 +2340,7 @@ export const shows = {
   },
   hush: {
     over: (S, a) => (
-      wash(S, "#0a0a18", 0.34 * a, "source-over"),
+      wash(S, "#0a0a18", 0.34 * a, "dark"),
       edge(S, "#04030a", 0.5 * a)
     ),
   },
@@ -2363,7 +2367,8 @@ export const shows = {
   },
   redden: {
     over(S, a, o) {
-      wash(S, tone(S, "#ff5a5a", o), 0.3 * a, "multiply");
+      wash(S, tone(S, "#ff3a3a", o), 0.7 * a);
+      wash(S, "#160206", 0.14 * a, "dark");
       edge(
         S,
         tone(S, "#a00a1a", o),
@@ -2391,7 +2396,7 @@ export const shows = {
     over(S, a, o) {
       const { c } = S;
       wash(S, tone(S, "#c79aff", o), 0.4 * a);
-      add(S.g, () =>
+      mist(S, () =>
         riseOf(S, a, 26, 0.06, (x, y, j, u, b) =>
           glow(
             S.g,
@@ -2786,7 +2791,7 @@ function ribbons(S, a) {
   add(g, () => {
     for (let q = 0; q < 3; q++) {
       const color = [c.b, "#6affb0", c.a][q],
-        n = S.lean ? 40 : 70;
+        n = 42;
       for (let j = 0; j < n; j++) {
         const u = j / (n - 1),
           x = W * (u * 1.2 - 0.1),
@@ -2804,7 +2809,7 @@ function ribbons(S, a) {
             (0.5 + 0.5 * Math.sin(u * 17 + t * 1.3 + q * 3)) *
             Math.sin(Math.PI * u);
         g.globalAlpha = clamp(al * (0.8 + 0.4 * S.voice));
-        g.drawImage(soft(color), x - W * 0.022, y - h, W * 0.044, h * 1.5);
+        g.drawImage(soft(color), x - W * 0.036, y - h, W * 0.072, h * 1.5);
       }
     }
   });

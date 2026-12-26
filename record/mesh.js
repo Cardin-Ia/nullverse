@@ -274,6 +274,9 @@ export function raster(m, o) {
       zt = z2 - z0,
       zx = s1 * zs + t1 * zt,
       u1 = s1 + t1;
+    let level0 = NaN,
+      col0 = NaN,
+      pane = 0;
     for (let y = top; y <= foot2; y++) {
       const dy = y + 0.5 - y0,
         sa = (left + 0.5 - x0) * s1 + dy * s2,
@@ -312,21 +315,18 @@ export function raster(m, o) {
               s * (pts[j] + pts[j + 2] - pts[i] - pts[i + 2]) +
               t * (pts[k] + pts[k + 2] - pts[i] - pts[i + 2]),
             row = y1 * m.floors,
-            col = w1 * 13 + 40,
-            here =
-              row % 1 > 0.22 &&
-              hash(
-                Math.floor(row) * 71 +
-                  Math.floor(col) * 13 +
-                  side * 7 +
-                  seed * 17,
-              ) < look.lit;
-          lamp[q] = here
-            ? bulb(
-                0.62 +
-                  0.38 * hash(Math.floor(row) * 5 + Math.floor(col) * 3 + seed),
-              )
-            : 0;
+            level = Math.floor(row),
+            col = Math.floor(w1 * 13 + 40);
+          // The same window answers for many dots in a row.
+          if (level !== level0 || col !== col0) {
+            level0 = level;
+            col0 = col;
+            pane =
+              hash(level * 71 + col * 13 + side * 7 + seed * 17) < look.lit
+                ? bulb(0.62 + 0.38 * hash(level * 5 + col * 3 + seed))
+                : 0;
+          }
+          lamp[q] = row % 1 > 0.22 ? pane : 0;
         } else lamp[q] = glows;
       }
     }

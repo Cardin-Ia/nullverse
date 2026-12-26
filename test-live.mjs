@@ -45,7 +45,18 @@ const draw = (t, record = {}, song = plain, w = 90, h = 160, extra = {}) => {
     ...extra,
     record: { ...fresh, on: true, ...record },
   });
-  return { S, log: c.log, sum: ink().update(c.log.join("\n")).digest("hex") };
+  // Soft light goes to the small canvas of the glow, so it is read on its own.
+  const m = new Canvas(w, h);
+  if (S.mist?.length) {
+    const g = S.g;
+    S.g = m.getContext("2d");
+    S.g.globalAlpha = 1;
+    S.g.globalCompositeOperation = "source-over";
+    for (const f of S.mist) f();
+    S.g = g;
+  }
+  const sum = ink().update([...c.log, "mist", ...m.log].join("\n"));
+  return { S, log: c.log, sum: sum.digest("hex") };
 };
 
 // ---- What the lists promise.

@@ -231,6 +231,10 @@ export function liveScene(t, state, W, H) {
     fill: S.look.fill.map((x) => Math.min(0.72, x * 1.1 + 0.12)),
   };
   S.kept = [];
+  S.tints = [];
+  S.veil = [];
+  S.mist = [];
+  S.drained = 0;
   S.soft = true;
   if (state.hurry) S.budget = { left: state.hurry };
   return S;
@@ -453,12 +457,15 @@ function frame(g, W, H, t, state) {
     cam.roll +
     0.05 * S.wow("fall") * Math.sin(t * 1.4) +
     0.03 * S.wow("whirl") * Math.sin(t * 2);
-  if (roll) {
+  const lean = (g) => {
+    if (!roll) return;
     g.translate(layout.mx, layout.my);
     g.rotate(roll);
     g.scale(1 + Math.abs(roll) * 1.6, 1 + Math.abs(roll) * 1.6);
     g.translate(-layout.mx, -layout.my);
-  }
+  };
+  lean(g);
+  S.tilt = lean;
   const v = (S.v = view(g, {
     cx,
     cy,
@@ -660,11 +667,19 @@ function frame(g, W, H, t, state) {
   for (const m of S.taps) spray(S, m);
   effectsOver(S);
   weatherOver(S, true);
+  each(S, "over");
   tone(S);
   for (const f of S.kept) f();
-  each(S, "over");
   g.restore();
+  veil(S);
   if (!S.lean) bloom(S);
+  else if (S.mist.length) {
+    g.save();
+    S.tilt(g);
+    g.globalCompositeOperation = "screen";
+    for (const f of S.mist) f();
+    g.restore();
+  }
   if (S.swapAge < 0.5) {
     g.globalAlpha = 0.85 * (1 - ease(S.swapAge / 0.5));
     g.fillStyle = light(c.warm, 0.4);
@@ -813,31 +828,20 @@ function spray(S, m) {
   }
   g.restore();
 }
-// The mood has a color, and every part of the song shifts it.
+// The mood has a color, and every part of the song shifts it. Words add their own.
 function tone(S) {
-  const { g, W, H, c, pick, layout, part } = S,
+  const { g, W, H, c, pick, part } = S,
     grey = pick.grey ?? 0,
-    full = () => g.fillRect(-W * 0.1, -H * 0.1, W * 1.2, H * 1.2);
-  if (c.night < 0.9) {
-    g.globalCompositeOperation = "soft-light";
-    const m = g.createLinearGradient(0, 0, W * 0.6, H);
-    m.addColorStop(0, c.air);
-    m.addColorStop(1, fade(c.air, 0));
-    g.globalAlpha = 0.26 * (1 - c.night) * (1 - grey);
-    g.fillStyle = m;
-    full();
-  }
-  if (grey > 0.02) {
-    g.globalCompositeOperation = "saturation";
+    full = () => g.fillRect(-W * 0.1, -H * 0.1, W * 1.2, H * 1.2),
     // The chorus gives some of the color back.
-    g.globalAlpha =
-      clamp(
-        grey *
-          (part.type === "drop" ? 0.6 : part.type === "breakdown" ? 1.4 : 1.05),
-      ) *
-      // Words and effects that drain the color add to this.
-      (1 -
-        0.8 * Math.max(S.wow("drain"), S.wow("fade"), S.fxAt("Color Drain")));
+    mood = clamp(
+      grey *
+        (part.type === "drop" ? 0.6 : part.type === "breakdown" ? 1.4 : 1.05),
+    ),
+    dull = 1 - (1 - mood * (1 - 0.8 * S.drained)) * (1 - S.drained);
+  if (dull > 0.02) {
+    g.globalCompositeOperation = "saturation";
+    g.globalAlpha = dull;
     g.fillStyle = "#808080";
     full();
   }
@@ -849,33 +853,85 @@ function tone(S) {
     breakdown: ["#5a5aa8", 0.16],
     outro: ["#ffb070", 0.12],
   }[part.type];
-  g.globalCompositeOperation = "overlay";
-  // The cold of a grey day and the color of this part of the song, in one go.
-  const cold = grey > 0.02 ? 0.5 * grey : 0,
-    tint = warm[1] * (1 - grey * 0.6);
-  g.globalAlpha = 1 - (1 - cold) * (1 - tint);
-  g.fillStyle = blend("#6f8ea8", warm[0], tint / (cold + tint));
+  // All tints in one go: the cold of a grey day, the light of the hour, the
+  // color of this part of the song, and what the words bring.
+  const tints = [
+    ["#6f8ea8", 0.5 * grey],
+    [warm[0], warm[1] * (1 - grey * 0.6)],
+    [c.air ?? c.wall, c.night < 0.9 ? 0.1 * (1 - c.night) * (1 - grey) : 0],
+    ...S.tints,
+  ].filter((x) => x[1] > 0.01);
+  let color = null,
+    much = 0;
+  for (const [x, a] of tints) {
+    const all = much + a;
+    color = color ? blend(color, x, a / all) : x;
+    much = 1 - (1 - much) * (1 - a);
+  }
   // Under grey light a faint tint cannot be seen.
-  if (g.globalAlpha > 0.05) full();
+  if (much > 0.05) {
+    g.globalCompositeOperation = "overlay";
+    g.globalAlpha = much;
+    g.fillStyle = color;
+    full();
+  }
   g.globalCompositeOperation = "source-over";
   g.globalAlpha = 1;
-  const x = layout.cx,
-    y = layout.cy,
-    m = g.createRadialGradient(
-      x,
-      y,
-      layout.k * 0.95,
-      x,
-      y,
-      Math.max(Math.hypot(W, H) * 0.62, layout.k * 1.6),
-    );
-  m.addColorStop(0, "#04030a00");
-  m.addColorStop(
-    1,
-    fade("#04030a", clamp(0.5 * (0.35 + 0.65 * c.night) + 0.25 * S.hush)),
-  );
-  g.fillStyle = m;
-  full();
+}
+// Everything that darkens the edges or dims the room, worked out small and laid
+// over the picture once.
+let gauze, half;
+// Soft pictures grow in two steps: smoothly to half the size, then doubled. That
+// takes half the time, and in something this soft nobody can see it.
+function spread(g, picture, W, H, mode) {
+  const w = Math.ceil(W / 2),
+    h = Math.ceil(H / 2);
+  half ??= surface(w, h);
+  if (half.width !== w || half.height !== h)
+    ((half.width = w), (half.height = h));
+  const q = half.getContext("2d");
+  q.globalCompositeOperation = "copy";
+  q.imageSmoothingEnabled = true;
+  q.imageSmoothingQuality = "low";
+  q.drawImage(picture, 0, 0, w, h);
+  g.save();
+  g.globalCompositeOperation = mode;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(half, 0, 0, w * 2, h * 2);
+  g.restore();
+}
+function veil(S) {
+  const { g, W, H, c, layout } = S,
+    w = Math.max(8, Math.round(W / 6)),
+    h = Math.max(8, Math.round(H / 6));
+  const corner = {
+    color: "#04030a",
+    a: clamp(0.5 * (0.35 + 0.65 * c.night) + 0.25 * S.hush),
+    x: layout.cx,
+    y: layout.cy,
+    r0: layout.k * 0.95,
+    r1: Math.max(Math.hypot(W, H) * 0.62, layout.k * 1.6),
+  };
+  gauze ??= surface(w, h);
+  if (gauze.width !== w || gauze.height !== h)
+    ((gauze.width = w), (gauze.height = h));
+  const q = gauze.getContext("2d");
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  q.clearRect(0, 0, w, h);
+  q.setTransform(w / W, 0, 0, h / H, 0, 0);
+  const paint = (q, o) => {
+    if (o.a < 0.01) return;
+    if (o.r1) {
+      const m = q.createRadialGradient(o.x, o.y, o.r0, o.x, o.y, o.r1);
+      m.addColorStop(0, fade(o.color, 0));
+      m.addColorStop(1, fade(o.color, o.a));
+      q.fillStyle = m;
+    } else q.fillStyle = fade(o.color, o.a);
+    q.fillRect(0, 0, W, H);
+  };
+  if (!S.veil.length) return paint(g, corner);
+  for (const o of [corner, ...S.veil]) paint(q, o);
+  spread(g, gauze, W, H, "source-over");
 }
 let small, smaller;
 function bloom(S) {
@@ -922,11 +978,16 @@ function bloom(S) {
   // Mist is as soft as the glow, so it comes along with it.
   a.imageSmoothingQuality = "low";
   fogLight(S, a, w, h);
-  g.save();
-  g.globalCompositeOperation = "screen";
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = "low";
-  g.drawImage(small, 0, 0, W, H);
-  g.restore();
+  if (S.mist.length) {
+    a.save();
+    a.setTransform(w / W, 0, 0, h / H, 0, 0);
+    S.tilt(a);
+    a.globalCompositeOperation = "screen";
+    S.g = a;
+    for (const f of S.mist) f();
+    S.g = g;
+    a.restore();
+  }
+  spread(g, small, W, H, "screen");
 }
 void dark;
