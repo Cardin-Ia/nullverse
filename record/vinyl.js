@@ -544,7 +544,11 @@ export function platter(S) {
   });
   flat(v, 0, v.yaw, () => {
     g.globalCompositeOperation = "color-dodge";
-    g.globalAlpha = clamp(shine * 0.66);
+    g.globalAlpha = clamp(shine * (S.live ? 0.66 : 0.55));
+    lay(g, sheen);
+    if (S.live) return;
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = clamp(shine * 0.13);
     lay(g, sheen);
   });
 }

@@ -1232,12 +1232,14 @@ export const shows = {
   },
   rings: {
     base(S, a, o) {
-      const { g, v, c } = S;
+      const { g, v, c } = S,
+        // Fast songs get a ring on every other beat, to stay easy on the eyes.
+        beat = S.beat / (S.song.beat < 0.35 ? 2 : 1);
       flat(v, 0.004, 0, () => {
         g.globalCompositeOperation = "screen";
-        const now = Math.floor(S.beat);
+        const now = Math.floor(beat);
         for (let j = 0; j < 4; j++) {
-          const u = (S.beat - now + j) / 4;
+          const u = (beat - now + j) / 4;
           g.globalAlpha = a * (1 - u) ** 1.4;
           g.strokeStyle = tone(S, [c.a, c.b, c.warm][(now - j + 99) % 3], o);
           ringAt(g, 0.12 + 0.88 * u ** 0.8, 0.045 * (1 - u) + 0.006);

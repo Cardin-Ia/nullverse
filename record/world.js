@@ -16,7 +16,7 @@ import {
   textSeed,
   wrap,
 } from "./space.js";
-import { modelOf } from "./mesh.js";
+import { modelOf, modelsReady } from "./mesh.js";
 import { actor, model, people, shadow } from "./cast.js";
 import { puff } from "./pieces.js";
 import { flame } from "./effects.js";
@@ -64,7 +64,8 @@ export function parse(list) {
 const layers = { tall: [0.3, 0.88], mid: [0.2, 0.92], small: [0.15, 0.95] };
 const made = new Map();
 export function worldOf(set, way, seed, old = []) {
-  const key = set.name + "|" + seed;
+  // Room for a model is measured, so a town laid out before they arrive is not kept.
+  const key = set.name + "|" + seed + "|" + modelsReady();
   let w = made.get(key);
   if (w) return w;
   const spec = worlds[set.name] ?? {},
