@@ -136,3 +136,10 @@ recordings, credentials, temporary browser scripts or test uploads.
 There are 50. `catalog.js` holds the names, menu groups and meanings (also sent to the AI check). The first 13 are drawn in `emotions.js`, the other 37 in `moments.js`, one self-contained entry each: timing, word color, camera and grade, letter motion, surroundings. To add one, add it to both files and give it trigger words in `feelings.js`; `npm test` checks the rest. A new effect works at once for the word list and the menu. The AI check can choose it only after `nullverse-vocals.bundle.js` is pasted into the Worker again.
 
 - `finishes.js` holds the moving screen finishes and the newer impact frames, `worlds.js` the newer scene themes and the Custom theme with its validator `cleanTheme`, `states.js` the code blocks of Emotional writing.
+
+## Views, weather, cursor effects and templates
+
+- `editor.js` draws the 3D Editor view. It projects each letter itself. `scene.js` still draws Close-up.
+- `weather.js` and `cursor.js` hold the particle and light menus. Everything is a function of time, so seeking and export repeat exactly. New entries appear in the menus by themselves.
+- `templates.js` lists the looks. A template may only set the keys in `base`.
+- New state fields `view`, `weather`, `trail` and `light` default to the old look. `looks.js` pins the palettes that Mixed uses, so adding palettes does not recolor old songs.

@@ -1,6 +1,9 @@
 import { accents, accentFor, feelings } from "./emotions.js";
 import { groups, catalog } from "./catalog.js";
 import { styles } from "./syntax.js";
+import { templates, groups as lookGroups } from "./templates.js";
+import { weathers } from "./weather.js";
+import { trailNames, lightNames } from "./cursor.js";
 import { cleanTheme, frames, patterns } from "./worlds.js";
 import { webPlayer, silentPlayer } from "./webplayer.js";
 import { importTiming } from "./sync";
@@ -59,6 +62,7 @@ function remember() {
 import "@fontsource/space-grotesk/latin-400.css";
 import "@fontsource/space-grotesk/latin-700.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
 import {
   createIcons,
   createElement,
@@ -204,6 +208,14 @@ ui.seek.oninput = () => {
   seek(+ui.seek.value);
 };
 audio.onseeked = paint;
+for (const [el, names] of [
+  [ui.weather, weathers],
+  [ui.trail, trailNames],
+  [ui.light, lightNames],
+])
+  el.replaceChildren(
+    ...["None", ...names, "Mixed"].map((v) => new Option(v, v)),
+  );
 ui.syntax.replaceChildren(
   ...["Mixed", ...styles].map((style) => new Option(style, style)),
 );
@@ -1051,7 +1063,9 @@ async function render(trial) {
   }
 }
 ui.result.onclose = () => $("#done video").pause();
-await document.fonts.load('500 48px "IBM Plex Mono"');
+await Promise.all(
+  [500, 600].map((w) => document.fonts.load(w + ' 48px "IBM Plex Mono"')),
+);
 let remote = null;
 function exitWeb() {
   connecting(false);
@@ -2913,6 +2927,10 @@ function config() {
     custom,
     screen: ui.screen.value,
     impact: ui.impact.value,
+    view: ui.view.value,
+    weather: ui.weather.value,
+    trail: ui.trail.value,
+    light: ui.light.value,
     format: ui.format.value,
     writing: ui.writing.value,
     intensity: +ui.intensity.value / 100,
@@ -2946,7 +2964,15 @@ ui.ratio.onchange = () => {
   dirty();
 };
 ui.editAccents.onclick = () => ui.wordSync.click();
-for (const name of ["world", "screen", "impact"]) {
+for (const name of [
+  "world",
+  "screen",
+  "impact",
+  "view",
+  "weather",
+  "trail",
+  "light",
+]) {
   ui[name].onchange = () => {
     showTheme();
     sample();
@@ -2959,7 +2985,17 @@ for (const name of ["world", "screen", "impact"]) {
 }
 function restoreStudio(project) {
   const cfg = project?.direction || {};
-  for (const k of ["format", "world", "screen", "impact", "writing"]) {
+  for (const k of [
+    "format",
+    "world",
+    "screen",
+    "impact",
+    "writing",
+    "view",
+    "weather",
+    "trail",
+    "light",
+  ]) {
     const el = ui[k];
     el.value = Array.from(el.options).some((o) => o.value === cfg[k])
       ? cfg[k]
@@ -3013,6 +3049,7 @@ function tab(id) {
   }
   if (id === "stylePane") {
     sample();
+    templateGallery();
     gallery();
   }
   if (matchMedia("(max-width:850px)").matches) window.scrollTo({ top: 0 });
@@ -3176,6 +3213,105 @@ for (const el of [
     paint();
     dirty();
   };
+// Templates change the whole look at once. The look before stays one tap away.
+const lookKeys = Object.keys(templates[0].set);
+let before = null,
+  templateJob = 0;
+const lookNow = () => Object.fromEntries(lookKeys.map((k) => [k, ui[k].value]));
+function wear(set) {
+  for (const k of lookKeys) ui[k].value = set[k];
+  showTheme();
+  crashable();
+  highlight();
+  sample();
+  paint();
+  dirty();
+  markTemplate();
+  gallery();
+}
+function markTemplate() {
+  const now = lookNow();
+  for (const b of ui.templates.children)
+    b.classList.toggle(
+      "on",
+      lookKeys.every((k) => b.look[k] === now[k]),
+    );
+}
+ui.lookBack.onclick = () => {
+  if (before) wear(before);
+  before = null;
+  ui.lookBack.hidden = true;
+};
+ui.templateKind.replaceChildren(...lookGroups.map((n) => new Option(n, n)));
+function templateGallery() {
+  const run = ++templateJob,
+    kind = ui.templateKind.value,
+    small = document.createElement("canvas");
+  small.width = 200;
+  small.height = 250;
+  const auto = palette();
+  const cues = demoCues();
+  const show = (canvas, look, t) => {
+    draw(small, t, {
+      ...state(),
+      ...look,
+      theme: look.theme,
+      palette: palettes[look.theme] || auto,
+      cues: cues.map((q) => ({ ...q, voice: "Creative" })),
+      duration: 19,
+      intro: "None",
+      ending: "None",
+      keys: [],
+      crash: 5,
+      intensity: 0.85,
+      title: "Night Signal",
+    });
+    canvas.getContext("2d").drawImage(small, 0, 0);
+  };
+  const waiting = [];
+  ui.templates.replaceChildren(
+    ...templates
+      .filter((v) => kind === "All" || v.tags.includes(kind))
+      .map(({ name, set }) => {
+        const b = document.createElement("button"),
+          c = document.createElement("canvas");
+        c.width = 200;
+        c.height = 250;
+        b.look = set;
+        b.append(c, document.createTextNode(name));
+        waiting.push(() => show(c, set, 5.05));
+        let live = 0;
+        b.onpointerenter = (e) => {
+          if (e.pointerType === "touch") return;
+          const from = performance.now(),
+            mine = ++live;
+          const loop = (now) => {
+            if (mine !== live || !b.isConnected || activeTab !== "stylePane")
+              return;
+            show(c, set, 3.9 + (((now - from) / 1000) % 6));
+            requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        };
+        b.onpointerleave = () => live++;
+        b.onclick = () => {
+          before ??= lookNow();
+          ui.lookBack.hidden = false;
+          wear(set);
+        };
+        return b;
+      }),
+  );
+  markTemplate();
+  // One picture at a time, so the page stays responsive.
+  const next = () => {
+    if (run !== templateJob || activeTab !== "stylePane") return;
+    waiting.shift()?.();
+    if (waiting.length) setTimeout(() => requestAnimationFrame(next), 16);
+  };
+  requestAnimationFrame(next);
+}
+ui.templateKind.onchange = templateGallery;
 let galleryFrame = 0;
 function gallery() {
   cancelAnimationFrame(galleryFrame);

@@ -95,7 +95,16 @@ export function unfold(o, options) {
       const d = o.direction;
       out.direction = {
         ...Object.fromEntries(
-          ["world", "screen", "impact", "format"]
+          [
+            "world",
+            "screen",
+            "impact",
+            "format",
+            "view",
+            "weather",
+            "trail",
+            "light",
+          ]
             .filter((k) => d[k])
             .map((k) => [k, text(d[k], 32)]),
         ),

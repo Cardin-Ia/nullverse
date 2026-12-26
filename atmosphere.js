@@ -451,7 +451,7 @@ function distantStorm(g, t) {
 
 // Behind the lyric.
 export function atmosphere(g, t, fx, palette, hush = 0) {
-  if (fx === "Off") return;
+  if (fx === "Off" || fx === "Clear") return;
   const cool = tint("#a8c7e6", palette[2], 0.45);
   const rest = 1 - 0.75 * hush;
   if (fx === "Rain") {

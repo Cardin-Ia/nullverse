@@ -53,7 +53,15 @@ export const scenes = [
   "Contours",
   "Shutters",
 ];
-export const themes = Object.keys(palettes);
+// Mixed keeps its first six, so songs that already use it look the same.
+export const themes = [
+  "Rose",
+  "Glacier",
+  "Amber",
+  "Orchid",
+  "Terminal",
+  "Paper",
+];
 
 function shuffled(list, pass, seed) {
   const out = [...list];

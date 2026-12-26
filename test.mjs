@@ -1,3 +1,4 @@
+import { palettes } from "./colors.js";
 import assert from "node:assert/strict";
 import { current } from "./scene.js";
 import { shift, beat, rhythm, demoCues, estimate } from "./timing.js";
@@ -971,9 +972,12 @@ import { pose } from "./motion.js";
         .split("</select")[0]
         .matchAll(/<option>([^<]+)/g),
     ].map((m) => m[1]);
-  const extra = { motion: ["Editor Crash", "Restrained"], effects: ["Off"] };
+  const extra = {
+    motion: ["Editor Crash", "Restrained"],
+    effects: ["Off", "Clear"],
+  };
   for (const [id, list, first] of [
-    ["theme", look.themes, "Auto"],
+    ["theme", Object.keys(palettes), "Auto"],
     ["lang", look.languages, "JavaScript"],
     ["motion", look.motions, "Macro Track"],
     ["effects", look.scenes, "Cinema"],
@@ -1754,4 +1758,90 @@ console.log("All checks passed");
   assert.deepEqual(back.direction.custom, custom);
   assert.equal(back.direction.screen, "8mm Film");
   assert.equal(back.syntax, "Templates");
+}
+
+// Every template names real options, and the new looks travel with a link.
+{
+  const { templates, groups } = await import("./templates.js");
+  const { weathers } = await import("./weather.js");
+  const { trailNames, lightNames } = await import("./cursor.js");
+  const { palettes, inksOf } = await import("./colors.js");
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync("index.html", "utf8");
+  const lists = {
+    weather: ["None", ...weathers, "Mixed"],
+    trail: ["None", ...trailNames, "Mixed"],
+    light: ["None", ...lightNames, "Mixed"],
+  };
+  for (const id of [
+    "view",
+    "world",
+    "theme",
+    "motion",
+    "effects",
+    "screen",
+    "impact",
+  ])
+    lists[id] = [
+      ...page
+        .slice(page.indexOf('id="' + id + '"'))
+        .split("</select")[0]
+        .matchAll(/<option[^>]*>([^<]+)/g),
+    ].map((m) => m[1].trim());
+  assert.equal(new Set(templates.map((v) => v.name)).size, templates.length);
+  for (const { name, set, tags } of templates) {
+    for (const [id, value] of Object.entries(set))
+      assert.ok(lists[id].includes(value), name + " " + id + " " + value);
+    assert.ok(
+      tags.every((v) => groups.includes(v)),
+      name,
+    );
+  }
+  for (const v of groups)
+    assert.ok(v === "All" || templates.some((x) => x.tags.includes(v)), v);
+  for (const v of Object.values(palettes))
+    assert.ok(
+      inksOf(v).length === 6 &&
+        inksOf(v).every((c) => /^#[0-9a-f]{6}$/.test(c)),
+    );
+  const direction = {
+    view: "3D Editor",
+    weather: "Snow",
+    trail: "Fire",
+    light: "Halo",
+  };
+  const back = await fromHash(
+    await toHash({
+      title: "A",
+      duration: 9,
+      bpm: 90,
+      origin: 0,
+      lang: "Python",
+      syntax: "Calls",
+      motion: "Macro Track",
+      effects: "Clear",
+      theme: "Winter",
+      crash: "0",
+      cues: [{ t: 1, text: "Hold me" }],
+      direction: {
+        ...direction,
+        writing: "Creative",
+        intensity: 1,
+        ending: "Fade",
+        intro: "None",
+        keys: [],
+      },
+    }),
+    {
+      lang: ["Python"],
+      syntax: ["Calls"],
+      motion: ["Macro Track"],
+      effects: ["Clear"],
+      theme: ["Winter"],
+      syntaxes: styles,
+      accents,
+    },
+  );
+  for (const [k, v] of Object.entries(direction))
+    assert.equal(back.direction[k], v);
 }

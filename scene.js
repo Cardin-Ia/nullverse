@@ -1,4 +1,4 @@
-import { tokens as format, keyAt, consoleFX } from "./direction.js";
+import { tokens as compose, keyAt, consoleFX } from "./direction.js";
 export { expression } from "./syntax.js";
 import { setting, air, finish, impactAt, impactFrame } from "./scenography.js";
 import { events, emotionLayer, mood, grade, inkWord } from "./emotions.js";
@@ -7,7 +7,31 @@ import { atmosphere, foreground } from "./atmosphere.js";
 import { clamp, ease, mix, hash, tint, faded } from "./glyphs.js";
 import { pose } from "./motion.js";
 import { interlude, interludeAt } from "./interlude.js";
+import { editorView } from "./editor.js";
+import { weather } from "./weather.js";
+import { trail, light } from "./cursor.js";
 import { languageAt, motionAt, sceneAt, paletteAt } from "./looks.js";
+// The same lines are asked for many times a frame, so remember them.
+const composed = new Map();
+function format(q, lang, syntax, i) {
+  const key = [
+    lang,
+    syntax,
+    i,
+    q.voice,
+    q.syntax,
+    q.code,
+    q.accents && JSON.stringify(q.accents),
+    q.felt && JSON.stringify(q.felt),
+    q.text,
+  ].join("\u0001");
+  let out = composed.get(key);
+  if (!out) {
+    if (composed.size > 4000) composed.clear();
+    composed.set(key, (out = compose(q, lang, syntax, i)));
+  }
+  return out;
+}
 export function current(cues, t) {
   return cues.findLastIndex((q) => q.t <= t);
 }
@@ -78,9 +102,9 @@ export function typed(q, t, end, lang, syntax = "Calls", index = 0) {
     .map((v) => v[1])
     .join("")
     .replace(/\n[^\n]*$/, (s) => (parts.at(-1)?.[1]?.endsWith(s) ? "" : s));
-  if (joined.includes("\n"))
-    position = Array.from(joined.split("\n").at(-1)).length;
-  return { parts, position, wi, elapsed };
+  const rows = joined.split("\n");
+  if (rows.length > 1) position = Array.from(rows.at(-1)).length;
+  return { parts, position, wi, elapsed, row: rows.length - 1 };
 }
 // When the shared plane starts traveling to the next baseline.
 function travel(cues, i, end, beat) {
@@ -155,6 +179,10 @@ function portrait(
     effects: scenery = "Cinema",
     world = "Studio",
     custom,
+    view = "Close-up",
+    weather: sky = "None",
+    trail: tail = "None",
+    light: lamp = "None",
     screen = "Clean",
     impact = "Off",
     viewHeight = 1920,
@@ -314,6 +342,65 @@ function portrait(
   const py =
     960 +
     Math.max(-viewHeight * 0.18, Math.min(viewHeight * 0.18, desiredY - 960));
+  const tiltOf = motion === "Macro Track" || quiet ? 0 : here.tilt;
+  const ed =
+    view === "3D Editor"
+      ? editorView({
+          cues,
+          i,
+          t,
+          end,
+          slide,
+          frame,
+          viewHeight,
+          title,
+          motion,
+          intensity,
+          tokensOf: (k) => format(cues[k], lang(k), syntax, k),
+          langOf: lang,
+          paletteOf: (k) => paletteAt(theme, k, fixed),
+          tilt:
+            intensity * tiltOf * 0.6 +
+            tension * 0.13 +
+            feel.shake * 0.021 * Math.sin(t * 47),
+          zoom:
+            key.zoom *
+            (tiltOf || motion !== "Macro Track"
+              ? 1 + (at("zoom") - 1) * 0.55 * intensity
+              : 1) *
+            (1 + 0.045 * hit + 0.052 * feel.kick) *
+            (1 - 0.15 * feel.pull),
+          x:
+            key.x +
+            intensity * at("x") * 0.5 +
+            Math.sin(t * 139) * tension * 11 +
+            (vcr?.jitter ?? 0) * wear +
+            feel.shake * 26 * Math.sin(t * 61 + 1),
+          y:
+            key.y +
+            intensity * at("y") * 0.5 +
+            feel.shake * 20 * Math.sin(t * 53),
+        })
+      : null;
+  // Where a place in line k is on screen, for whatever follows the cursor.
+  const locate = ed
+    ? ed.locate
+    : (k, row, col) => {
+        const u = scale * (x + 78 * col),
+          v = -scale * (i - k + slide) * step;
+        return {
+          x: px + Math.cos(angle) * u - Math.sin(angle) * v,
+          y: py + Math.sin(angle) * u + Math.cos(angle) * v,
+          s: scale,
+        };
+      };
+  const tip = ed
+    ? ed.tip
+    : {
+        x: px + Math.cos(angle) * scale * caret,
+        y: py + Math.sin(angle) * scale * caret,
+        s: scale,
+      };
   const bg = g.createLinearGradient(0, 0, 800, 1920);
   // The room takes on the feeling too, far below the brightness of the type.
   const room = (c) => {
@@ -342,6 +429,20 @@ function portrait(
     }
   }
   g.restore();
+  // Snow, rain, fire and the like fall behind the words, a little in front.
+  const beatHit = Math.max(hit, 0.5 * Math.exp((-phase / beat) * 5));
+  const air2 = {
+    t,
+    top: 960 - viewHeight / 2,
+    h: viewHeight,
+    dense: Math.max(0.4, viewHeight / 1920),
+    level: Math.min(1, intensity * 1.2),
+    palette,
+    hit: quiet ? 0 : beatHit,
+    beat: (t - grid.origin) / beat,
+    beatLength: beat,
+  };
+  weather(g, sky, { ...air2, front: false }, i, settle);
   for (const pulse of pulses) {
     // Matter leaves from where the word was sung. Once the line moves on, the
     // anchor stays in the room instead of racing off with the text plane.
@@ -373,20 +474,23 @@ function portrait(
     const rise = (i - k + slide) * step * 0.55;
     const place = (x) => px + x * scale * Math.cos(angle);
     const mid = at0 + span / 2;
+    const spot = ed && k <= i ? ed.word(k, pulse.word) : null;
     emotionLayer(
       g,
       pulse,
-      {
-        x: place(mid),
-        y: py + mid * scale * Math.sin(angle) - rise,
-        left: place(at0),
-        right: place(at0 + span),
-        text: line.text.match(/\S+/gu)?.[pulse.word] ?? "",
-      },
+      spot
+        ? { ...spot, text: line.text.match(/\S+/gu)?.[pulse.word] ?? "" }
+        : {
+            x: place(mid),
+            y: py + mid * scale * Math.sin(angle) - rise,
+            left: place(at0),
+            right: place(at0 + span),
+            text: line.text.match(/\S+/gu)?.[pulse.word] ?? "",
+          },
       paletteAt(theme, k, fixed),
     );
   }
-  if (pulses.length) {
+  if (pulses.length && !ed) {
     const shield = Math.max(...pulses.map((e) => e.env * e.strength));
     const mask = g.createLinearGradient(0, 750, 0, 1130);
     mask.addColorStop(0, "#09081000");
@@ -408,158 +512,226 @@ function portrait(
     kind,
     amount: Math.min(1, intensity * 1.2),
   });
-  g.save();
-  g.translate(px, py);
-  g.rotate(angle);
-  g.scale(scale, scale);
-  const glow = g.createLinearGradient(-900, 0, 900, 0);
-  glow.addColorStop(0, "#ff431900");
-  glow.addColorStop(
-    0.55,
-    "rgba(255,67,22," +
-      (0.1 + flare * 0.45) * (1 - 0.8 * Math.max(feel.hush, feel.cold)) +
-      ")",
-  );
-  glow.addColorStop(1, "#ff990000");
-  g.fillStyle = glow;
-  g.globalAlpha = rest0;
-  g.fillRect(-1000, -88, 2000, 176);
-  g.globalAlpha = 1;
-  g.font = '500 130px "IBM Plex Mono"';
-  g.textBaseline = "middle";
-  for (let k = Math.max(0, i - 4); k <= i; k++) {
-    const depth = i - k + slide,
-      y = -depth * step;
-    const parts =
-      k === i
-        ? frame.parts
-        : format(cues[k], lang(k), syntax, k).flatMap((p) => [
-            [3, p.lead],
-            [p.role, p.value],
-            [3, p.tail],
-          ]);
-    let cursor;
-    const kept =
-      !gap || k > gap.after ? 1 : q.stop && t >= q.stop ? 0 : gap.kept;
-    if (depth > 0 && kept > 0.004) {
-      // Sample the text plane at lower resolution for optical falloff.
-      if (!softLayer) {
-        softLayer = document.createElement("canvas");
-        softLayer.width = 400;
-        softLayer.height = 44;
-      }
-      const b = softLayer.getContext("2d");
-      b.clearRect(0, 0, 400, 44);
-      b.save();
-      b.scale(0.2, 0.2);
-      b.font = g.font;
-      b.textBaseline = "middle";
-      ink(
-        b,
-        rowsOf(parts).findLast((line) =>
-          line.some(([, str]) => /[\p{L}\p{N}]/u.test(str)),
-        ) || parts,
-        x + 1000,
-        110,
-        colors,
-        0,
-      );
-      b.restore();
-      g.save();
-      g.globalAlpha = (kept * ease(depth)) / (1 + 1.8 * depth);
-      g.drawImage(softLayer, -1000, y - 110, 2000, 220);
-      g.restore();
-    }
-    if (k === i) {
-      g.save();
-      g.globalAlpha = kept * (1 - ease(depth));
-      // A frightened line loses signal for a few frames at a time.
-      if (feel.flicker > 0.02) {
-        const f = Math.floor(t * 12);
-        g.globalAlpha *=
-          1 - feel.flicker * (hash(f * 97 + 5) < 0.16 ? 0.5 : 0.14 * hash(f));
-      }
-      if (feel.hush) g.globalAlpha *= 1 - 0.28 * feel.hush;
-      cursor = x;
-      const lines = rowsOf(parts);
-      if (lines.length > 1) {
-        const tail = parts.at(-1)[1].includes("\n") ? lines.pop() : null;
-        for (let h = Math.max(0, lines.length - 3); h < lines.length - 1; h++) {
-          const text = lines[h].map((v) => v[1]).join("");
-          g.save();
-          const titleOverlap =
-            intro === "Title" && viewHeight < 850 && t - rangeStart < 1.25;
-          g.globalAlpha *=
-            0.75 * (titleOverlap ? ease((t - rangeStart - 0.6) / 0.65) : 1);
-          g.fillStyle = colors[2];
-          g.font = '500 70px "IBM Plex Mono"';
-          g.fillText(text, -372, y - (lines.length - h - 1) * 149, 764);
-          g.restore();
-        }
-        // Preserve word highlights inside a block or custom template.
-        let remaining = lines
-          .at(-1)
-          .map((v) => v[1])
-          .join("").length;
-        const row = [];
-        for (
-          let j = parts.length - 1 - (tail ? 1 : 0);
-          j >= 0 && remaining > 0;
-          j--
-        ) {
-          const [role, s] = parts[j],
-            piece = s.slice(-remaining);
-          row.unshift([role, piece, Math.floor(j / 3)]);
-          remaining -= piece.length;
-        }
-        for (const [role, piece, index] of row) {
-          const e = pulses.find((e) => e.line === i && e.word === index);
-          cursor = e
-            ? inkWord(g, [[role, piece]], cursor, y, colors, e, split, kept)
-            : ink(g, [[role, piece]], cursor, y, colors, split);
-        }
-        if (tail) ink(g, tail, -372, y + 166, colors, 0);
-      } else
-        for (let j = 0; j < parts.length; j += 3) {
-          const word = parts.slice(j, j + 3),
-            e = pulses.find((e) => e.line === i && e.word === j / 3);
-          cursor = e
-            ? inkWord(g, word, cursor, y, colors, e, split, kept)
-            : ink(g, word, cursor, y, colors, split);
-        }
-      if (
-        hints &&
-        age >= 0 &&
-        frame.elapsed < 0.35 &&
-        frame.parts.length &&
-        q.words[frame.wi]?.end - q.words[frame.wi]?.start > 0.5
-      ) {
-        const token = format(q, lang(i), syntax, i)[frame.wi]?.value || "";
-        const shown = frame.parts.at(-2)?.[1] || "";
-        if (token.length > shown.length) {
-          g.globalAlpha = 0.28;
-          g.fillStyle = colors[1];
-          g.fillText(token.slice(shown.length), cursor + 54, y);
-        }
-      }
-      g.restore();
-    }
-    if (k === i) {
-      g.save();
-      const cx = mix(cursor + 6 - (x - frame.x), -350, slide);
-      g.shadowColor = "#ff3616";
-      g.shadowBlur = fx ? (48 + flare * 54) * (1 - 0.6 * feel.hush) : 0;
-      g.fillStyle = "#ff352b";
-      g.globalAlpha = rest0 * (0.9 + 0.1 * Math.cos(t * 11));
-      g.fillRect(cx, -74, 43, 148);
-      if (flare > 0.08) {
-        g.globalAlpha = rest0 * flare;
-        g.fillRect(cx - 430, -2, 860, 4);
-      }
-      g.restore();
-    }
+  // Particles and light around the cursor. A song's own past places them.
+  const follow = {
+    ...air2,
+    ...tip,
+    i,
+    a: rest0 * Math.min(1, intensity * 1.15) * (gap ? 1 - gap.level : 1),
+    ink: ed ? ed.color : colors[(frame.wi + 2) % 3],
+    hit: quiet ? 0 : Math.max(beatHit, Math.exp(-frame.elapsed * 7)),
+  };
+  if (lamp !== "Spotlight") light(g, lamp, follow);
+  let wake;
+  if (tail !== "None" && intensity) {
+    // Where the cursor was at an earlier moment.
+    const seen = new Map();
+    const find = (te) => {
+      const k = Math.max(0, current(cues, te)),
+        c = cues[k];
+      if (te < c.t || k < i - 3) return null;
+      const id = Math.round(te * 1000);
+      if (seen.has(id)) return seen.get(id);
+      const stop = cues[k + 1]?.t ?? duration,
+        f = typed(c, te, stop, lang(k), syntax, k),
+        w = c.words?.[f.wi];
+      const last = Math.min(w?.end ?? stop, c.words?.[f.wi + 1]?.start ?? stop);
+      const spot = {
+        ...locate(k, f.row, f.position),
+        ink: ed ? ed.inkAt(k, f.wi) : colors[(f.wi + 2) % 3],
+        still: !f.parts.length || te > last + 0.05,
+      };
+      seen.set(id, spot);
+      return spot;
+    };
+    const landed = [];
+    for (let k = i; k >= Math.max(0, i - 2); k--)
+      for (const w of cues[k].words ?? [])
+        if (w.start <= t && t - w.start < 2.4) landed.push(w.start);
+    wake = (front) =>
+      trail(g, tail, {
+        front,
+        t,
+        i,
+        tip,
+        ink: follow.ink,
+        find,
+        landed: landed.slice(-9),
+        hit: follow.hit,
+        level: follow.a,
+      });
   }
-  g.restore();
+  wake?.(false);
+  if (ed) {
+    ed.paint(g, {
+      alpha: rest0 * (q.stop && t >= q.stop ? 0 : 1),
+      flare,
+      pulses,
+      split,
+      glow: fx ? Math.min(1.2, intensity) : 0,
+    });
+    ed.caret(g, rest0, flare);
+  } else {
+    g.save();
+    g.translate(px, py);
+    g.rotate(angle);
+    g.scale(scale, scale);
+    const glow = g.createLinearGradient(-900, 0, 900, 0);
+    glow.addColorStop(0, "#ff431900");
+    glow.addColorStop(
+      0.55,
+      "rgba(255,67,22," +
+        (0.1 + flare * 0.45) * (1 - 0.8 * Math.max(feel.hush, feel.cold)) +
+        ")",
+    );
+    glow.addColorStop(1, "#ff990000");
+    g.fillStyle = glow;
+    g.globalAlpha = rest0;
+    g.fillRect(-1000, -88, 2000, 176);
+    g.globalAlpha = 1;
+    g.font = '500 130px "IBM Plex Mono"';
+    g.textBaseline = "middle";
+    for (let k = Math.max(0, i - 4); k <= i; k++) {
+      const depth = i - k + slide,
+        y = -depth * step;
+      const parts =
+        k === i
+          ? frame.parts
+          : format(cues[k], lang(k), syntax, k).flatMap((p) => [
+              [3, p.lead],
+              [p.role, p.value],
+              [3, p.tail],
+            ]);
+      let cursor;
+      const kept =
+        !gap || k > gap.after ? 1 : q.stop && t >= q.stop ? 0 : gap.kept;
+      if (depth > 0 && kept > 0.004) {
+        // Sample the text plane at lower resolution for optical falloff.
+        if (!softLayer) {
+          softLayer = document.createElement("canvas");
+          softLayer.width = 400;
+          softLayer.height = 44;
+        }
+        const b = softLayer.getContext("2d");
+        b.clearRect(0, 0, 400, 44);
+        b.save();
+        b.scale(0.2, 0.2);
+        b.font = g.font;
+        b.textBaseline = "middle";
+        ink(
+          b,
+          rowsOf(parts).findLast((line) =>
+            line.some(([, str]) => /[\p{L}\p{N}]/u.test(str)),
+          ) || parts,
+          x + 1000,
+          110,
+          colors,
+          0,
+        );
+        b.restore();
+        g.save();
+        g.globalAlpha = (kept * ease(depth)) / (1 + 1.8 * depth);
+        g.drawImage(softLayer, -1000, y - 110, 2000, 220);
+        g.restore();
+      }
+      if (k === i) {
+        g.save();
+        g.globalAlpha = kept * (1 - ease(depth));
+        // A frightened line loses signal for a few frames at a time.
+        if (feel.flicker > 0.02) {
+          const f = Math.floor(t * 12);
+          g.globalAlpha *=
+            1 - feel.flicker * (hash(f * 97 + 5) < 0.16 ? 0.5 : 0.14 * hash(f));
+        }
+        if (feel.hush) g.globalAlpha *= 1 - 0.28 * feel.hush;
+        cursor = x;
+        const lines = rowsOf(parts);
+        if (lines.length > 1) {
+          const tail = parts.at(-1)[1].includes("\n") ? lines.pop() : null;
+          for (
+            let h = Math.max(0, lines.length - 3);
+            h < lines.length - 1;
+            h++
+          ) {
+            const text = lines[h].map((v) => v[1]).join("");
+            g.save();
+            const titleOverlap =
+              intro === "Title" && viewHeight < 850 && t - rangeStart < 1.25;
+            g.globalAlpha *=
+              0.75 * (titleOverlap ? ease((t - rangeStart - 0.6) / 0.65) : 1);
+            g.fillStyle = colors[2];
+            g.font = '500 70px "IBM Plex Mono"';
+            g.fillText(text, -372, y - (lines.length - h - 1) * 149, 764);
+            g.restore();
+          }
+          // Preserve word highlights inside a block or custom template.
+          let remaining = lines
+            .at(-1)
+            .map((v) => v[1])
+            .join("").length;
+          const row = [];
+          for (
+            let j = parts.length - 1 - (tail ? 1 : 0);
+            j >= 0 && remaining > 0;
+            j--
+          ) {
+            const [role, s] = parts[j],
+              piece = s.slice(-remaining);
+            row.unshift([role, piece, Math.floor(j / 3)]);
+            remaining -= piece.length;
+          }
+          for (const [role, piece, index] of row) {
+            const e = pulses.find((e) => e.line === i && e.word === index);
+            cursor = e
+              ? inkWord(g, [[role, piece]], cursor, y, colors, e, split, kept)
+              : ink(g, [[role, piece]], cursor, y, colors, split);
+          }
+          if (tail) ink(g, tail, -372, y + 166, colors, 0);
+        } else
+          for (let j = 0; j < parts.length; j += 3) {
+            const word = parts.slice(j, j + 3),
+              e = pulses.find((e) => e.line === i && e.word === j / 3);
+            cursor = e
+              ? inkWord(g, word, cursor, y, colors, e, split, kept)
+              : ink(g, word, cursor, y, colors, split);
+          }
+        if (
+          hints &&
+          age >= 0 &&
+          frame.elapsed < 0.35 &&
+          frame.parts.length &&
+          q.words[frame.wi]?.end - q.words[frame.wi]?.start > 0.5
+        ) {
+          const token = format(q, lang(i), syntax, i)[frame.wi]?.value || "";
+          const shown = frame.parts.at(-2)?.[1] || "";
+          if (token.length > shown.length) {
+            g.globalAlpha = 0.28;
+            g.fillStyle = colors[1];
+            g.fillText(token.slice(shown.length), cursor + 54, y);
+          }
+        }
+        g.restore();
+      }
+      if (k === i) {
+        g.save();
+        const cx = mix(cursor + 6 - (x - frame.x), -350, slide);
+        g.shadowColor = "#ff3616";
+        g.shadowBlur = fx ? (48 + flare * 54) * (1 - 0.6 * feel.hush) : 0;
+        g.fillStyle = "#ff352b";
+        g.globalAlpha = rest0 * (0.9 + 0.1 * Math.cos(t * 11));
+        g.fillRect(cx, -74, 43, 148);
+        if (flare > 0.08) {
+          g.globalAlpha = rest0 * flare;
+          g.fillRect(cx - 430, -2, 860, 4);
+        }
+        g.restore();
+      }
+    }
+    g.restore();
+  }
+  wake?.(true);
+  if (lamp === "Spotlight") light(g, lamp, follow);
+  weather(g, sky, { ...air2, front: true }, i, settle);
   scenes((name, colors) => foreground(g, t, name, colors, feel.hush));
   if (feel.flicker > 0.02) {
     // Displaced scan strips. Narrow, brief and never across the whole frame.
@@ -613,10 +785,7 @@ function portrait(
     );
   // Finishes react to the caret, the beat and the words that land.
   finish(g, screen, t, viewHeight, intensity, {
-    at: {
-      x: px + Math.cos(angle) * scale * caret,
-      y: py + Math.sin(angle) * scale * caret,
-    },
+    at: tip,
     hit: quiet
       ? 0
       : clamp(Math.max(hit, power, 0.5 * Math.exp((-phase / beat) * 5))),

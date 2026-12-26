@@ -27,7 +27,151 @@ function light(g, x, y, r, color, a) {
   g.fillStyle = m;
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
+function ridge(g, y, tall, color, seed, bottom, pines) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(0, bottom);
+  for (let j = 0; j <= 54; j++) {
+    const x = j * 20.4;
+    const v =
+      0.5 +
+      0.3 * Math.sin(j * 0.17 + seed) +
+      0.2 * Math.sin(j * 0.41 + seed * 3);
+    g.lineTo(x, y - v * tall);
+    if (pines && j < 54) {
+      const size = pines * (0.5 + hash(j * 7 + seed * 11));
+      g.lineTo(x + 3, y - v * tall);
+      g.lineTo(x + 10, y - v * tall - size);
+      g.lineTo(x + 17, y - v * tall);
+    }
+  }
+  g.lineTo(1080, bottom);
+  g.fill();
+}
+function stars(g, t, top, h, count, seed = 0) {
+  for (let j = 0; j < count; j++) {
+    const z = hash(j * 3 + seed);
+    g.fillStyle = alpha(
+      "#eaf1ff",
+      (0.2 + 0.7 * z) * (0.55 + 0.45 * Math.sin(t * (0.6 + z) + j)),
+    );
+    const s = 1.2 + 2.6 * z * z;
+    g.fillRect(hash(j * 7 + seed) * 1080, top + hash(j * 11 + seed) * h, s, s);
+  }
+}
 export const worlds = {
+  // Deep blue with slow violet clouds and lights far out of focus.
+  "Night Sky"(g, { t, top, h, c }) {
+    shade(g, top, h, "#0a0920", "#070816", "#04050d");
+    light(
+      g,
+      240 + 160 * Math.sin(t * 0.13),
+      top + h * (0.3 + 0.1 * Math.sin(t * 0.17)),
+      760,
+      "#4c2a9c",
+      0.34,
+    );
+    light(
+      g,
+      860 + 140 * Math.cos(t * 0.11),
+      top + h * (0.62 + 0.12 * Math.cos(t * 0.15)),
+      820,
+      "#1a4396",
+      0.36,
+    );
+    light(g, 540, top + h * 0.5, 520, c[0], 0.07);
+    stars(g, t, top, h, 90);
+    for (let j = 0; j < 15; j++) {
+      const x = wrap(hash(j * 5) * 1180 + t * 9 * (hash(j) - 0.4), 1180) - 50,
+        y = top + wrap(hash(j * 9) * h - t * 12 * hash(j * 2), h);
+      light(
+        g,
+        x,
+        y,
+        22 + 34 * hash(j * 4),
+        c[j % 3],
+        0.16 + 0.14 * Math.sin(t * 0.6 + j),
+      );
+    }
+  },
+  "Winter Forest"(g, { t, top, h, c }) {
+    shade(g, top, h, "#07112a", "#12284a", "#1c3556");
+    stars(g, t, top, h * 0.5, 70, 40);
+    light(g, 800, top + h * 0.17, 330, "#dbe8ff", 0.34);
+    g.fillStyle = "#eef3ffd0";
+    g.beginPath();
+    g.arc(800, top + h * 0.17, Math.min(56, h * 0.045), 0, TAU);
+    g.fill();
+    light(g, 300, top + h * 0.26, 700, c[2], 0.13);
+    const b = top + h;
+    ridge(g, top + h * 0.7, h * 0.12, "#16304f", 1, b, h * 0.035);
+    ridge(g, top + h * 0.79, h * 0.1, "#0f2440", 4, b, h * 0.06);
+    ridge(g, top + h * 0.93, h * 0.07, "#0a182d", 8, b, h * 0.1);
+    ridge(g, top + h * 0.985, h * 0.05, "#223a5c", 2, b);
+  },
+  "Ember Valley"(g, { t, top, h, c }) {
+    shade(g, top, h, "#0b0610", "#260d14", "#5a1f12");
+    stars(g, t, top, h * 0.45, 50, 90);
+    light(
+      g,
+      540 + 60 * Math.sin(t * 0.2),
+      top + h * 0.86,
+      820,
+      "#ff6a21",
+      0.36 + 0.05 * Math.sin(t * 1.7),
+    );
+    light(g, 300, top + h * 0.5, 600, c[0], 0.07);
+    const b = top + h;
+    ridge(g, top + h * 0.77, h * 0.17, "#2c0f13", 3, b);
+    ridge(g, top + h * 0.87, h * 0.13, "#1b090d", 6, b);
+    ridge(g, top + h * 0.98, h * 0.08, "#0c0407", 1, b, h * 0.025);
+  },
+  // City lights out of focus behind wet glass.
+  "Rainy Window"(g, { t, top, h, c }) {
+    shade(g, top, h, "#070b16", "#0b1424", "#0a101c");
+    for (let j = 0; j < 32; j++) {
+      const r = 46 + 88 * hash(j * 3),
+        x = hash(j * 7) * 1080,
+        y = top + h * (0.4 + 0.6 * hash(j * 11));
+      g.fillStyle = alpha(
+        ["#ffb25c", "#6db4ff", c[0], "#ff6b6b"][j % 4],
+        0.09 + 0.05 * Math.sin(t * 0.7 + j),
+      );
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    g.lineCap = "round";
+    for (let j = 0; j < 80; j++) {
+      const r = 2 + 5 * hash(j * 5);
+      g.fillStyle = "#cfe2ff36";
+      g.beginPath();
+      g.arc(hash(j * 13) * 1080, top + hash(j * 17) * h, r, 0, TAU);
+      g.fill();
+    }
+    for (let j = 0; j < 17; j++) {
+      // Drops wait, then run down the pane and leave a trace.
+      const clock = t * (0.1 + 0.09 * hash(j)) + hash(j * 3),
+        n = Math.floor(clock) * 19 + j,
+        p = wrap(clock, 1),
+        q = Math.max(0, (p - 0.25) / 0.75) ** 2,
+        x = hash(n * 7) * 1080,
+        y = top + h * (hash(n * 5) * 0.4 + q);
+      const wave = (v) => x + Math.sin(v * 0.021 + n) * 9;
+      g.strokeStyle = "#b9d3ff26";
+      g.lineWidth = 6;
+      g.beginPath();
+      for (let k = 0; k <= 9; k++) {
+        const v = y - (k * Math.min(260, q * h)) / 9;
+        g.lineTo(wave(v), v);
+      }
+      g.stroke();
+      g.fillStyle = "#e3eeff90";
+      g.beginPath();
+      g.ellipse(wave(y), y, 7, 10, 0, 0, TAU);
+      g.fill();
+    }
+  },
   Synthwave(g, { t, top, h, c }) {
     const y = top + h * 0.62;
     shade(g, top, h * 0.62, "#0c0420", "#2b0a45", "#5c1450");

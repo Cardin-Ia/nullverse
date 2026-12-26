@@ -2423,3 +2423,48 @@ body:not(.karaoke) .stage[data-format="4:5"] canvas {
     padding-top: 10px;
   }
 }
+
+/* Templates */
+#templateBar strong {
+  margin-right: auto;
+}
+#templateKind {
+  width: auto;
+}
+#templates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 372px;
+  margin: 10px 0 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#templates button {
+  display: block;
+  min-width: 0;
+  padding: 4px 4px 9px;
+  font-size: 12px;
+}
+#templates canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 7px;
+  border-radius: 6px;
+  background: #0b0a12;
+  box-shadow: none;
+}
+#templates button:hover {
+  border-color: var(--hot);
+  color: var(--hot);
+}
+@media (max-width: 540px) {
+  #templates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 340px;
+  }
+  #templates button {
+    font-size: 11px;
+  }
+}
