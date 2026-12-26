@@ -84,8 +84,10 @@ const text = (v, max) => {
 // Links come from strangers. Rebuild every field instead of trusting it.
 export function unfold(o, options) {
   try {
-    if (o?.v !== 1 || !Array.isArray(o.c) || !o.c.length || o.c.length > 1500)
+    if (o?.v !== 1 || !Array.isArray(o.c) || o.c.length > 1500)
       throw Error("shape");
+    // Only a record can play without words.
+    if (!o.c.length && o.direction?.record?.on !== true) throw Error("empty");
     const duration = number(o.d / 100, 0.1, 36000);
     const out = {
       title: text(o.n, 200),
