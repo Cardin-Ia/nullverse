@@ -1,4 +1,17 @@
+import { sets } from "./sets/index.js";
 export const resolve = (want) => ({
-  set: "Night Drive", backdrop: "Record Shelf", theme: "Set", hour: "Night", record: "Classic Black",
-  arm: "S-Curve", body: "Midnight", weather: "None", effects: [], objects: [], camera: "Steady", finish: "Clean", ...want.fixed, ...{},
+  set: "Night Drive",
+  backdrop: sets[want.fixed?.set ?? "Night Drive"].backdrops[0],
+  theme: "Set",
+  hour: sets[want.fixed?.set ?? "Night Drive"].hour,
+  record: "Classic Black",
+  arm: "S-Curve",
+  body: "Midnight",
+  weather: sets[want.fixed?.set ?? "Night Drive"].weather ?? "None",
+  effects: sets[want.fixed?.set ?? "Night Drive"].effects ?? [],
+  objects: [],
+  camera: "Steady",
+  finish: "Clean",
+  ...want.fixed,
+  ...{},
 });

@@ -30,7 +30,11 @@ import {
 const letters = "0123456789abcdefghkmnprstvxz=+*/<>(){}[]:.;_-";
 // Text written round in rings, the way a groove runs. ink(r, a, n) gives a
 // color and strength for each letter or nothing.
-export function ringText(g, R, { from, to, step, size, words = [], seed = 1, ink }) {
+export function ringText(
+  g,
+  R,
+  { from, to, step, size, words = [], seed = 1, ink },
+) {
   g.font = "500 " + size.toFixed(1) + 'px "IBM Plex Mono"';
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -121,7 +125,12 @@ function label(q, R, c, picture, r = 0.31) {
       q.rotate((j * TAU) / 3);
       q.beginPath();
       q.moveTo(0, 0);
-      q.quadraticCurveTo(r * R * 0.75, -r * R * 0.75, r * R * 1.05, r * R * 0.1);
+      q.quadraticCurveTo(
+        r * R * 0.75,
+        -r * R * 0.75,
+        r * R * 1.05,
+        r * R * 0.1,
+      );
       q.quadraticCurveTo(r * R * 0.5, r * R * 0.28, 0, 0);
       q.fill();
       q.restore();
@@ -230,7 +239,10 @@ export const records = {
         q.beginPath();
         for (let i = 0; i < 26; i++) {
           const b = a + i * 0.08,
-            d = r + 0.07 * Math.sin(i * 0.5 + j) + 0.03 * Math.sin(i * 1.3 + j * 2);
+            d =
+              r +
+              0.07 * Math.sin(i * 0.5 + j) +
+              0.03 * Math.sin(i * 1.3 + j * 2);
           q.lineTo(R + Math.cos(b) * d * R, R + Math.sin(b) * d * R);
         }
         q.stroke();
@@ -445,7 +457,9 @@ export function platter(S) {
       for (let j = 0; j < 9; j++) {
         const r = 0.36 + j * 0.073,
           band = S.bands[Math.floor(j * 2.6)] ?? 0;
-        g.globalAlpha = clamp((0.12 + 0.8 * band * (0.4 + 0.6 * S.kick)) * S.open);
+        g.globalAlpha = clamp(
+          (0.12 + 0.8 * band * (0.4 + 0.6 * S.kick)) * S.open,
+        );
         g.strokeStyle = j % 2 ? c.a : c.b;
         g.lineWidth = 0.0035 + 0.006 * band;
         g.beginPath();
@@ -484,7 +498,8 @@ export function platter(S) {
           [0.011, 0.95],
         ]) {
           g.globalAlpha = al * (1 - ease((S.open - 0.82) / 0.18));
-          g.strokeStyle = w < 0.02 ? light(c.trim, 0.45) : blend(c.trim, c.a, 0.35);
+          g.strokeStyle =
+            w < 0.02 ? light(c.trim, 0.45) : blend(c.trim, c.a, 0.35);
           g.lineWidth = w;
           g.lineJoin = "round";
           hole(g, S.open, seed);
@@ -537,8 +552,16 @@ export function shine(S) {
       r = 0.36 - 0.02 * j,
       x = p.x * 0.74,
       z = p.z * 0.74 + 0.05;
-    g.globalAlpha = clamp((j % 3 === 2 ? 0.26 : 0.34) * on * (0.8 + 0.5 * S.kick));
-    g.drawImage(soft([c.b, c.warm, c.a][j % 3]), v.X(x) - r * v.k, v.Y(0, z) - r * v.k * v.sp, 2 * r * v.k, 2 * r * v.k * v.sp);
+    g.globalAlpha = clamp(
+      (j % 3 === 2 ? 0.26 : 0.34) * on * (0.8 + 0.5 * S.kick),
+    );
+    g.drawImage(
+      soft([c.b, c.warm, c.a][j % 3]),
+      v.X(x) - r * v.k,
+      v.Y(0, z) - r * v.k * v.sp,
+      2 * r * v.k,
+      2 * r * v.k * v.sp,
+    );
   }
   g.globalCompositeOperation = "source-over";
   g.globalAlpha = 1;
@@ -576,14 +599,32 @@ export function road(S) {
 
 // ---- The body of the turntable
 export const bodies = {
-  Midnight: { note: "dark lacquer", color: (c) => blend(c.wall, "#07060d", 0.34) },
-  Walnut: { note: "warm wood", wood: true, color: (c) => c.see("#6b3f24", 0.12) },
-  Aluminum: { note: "brushed metal", brushed: true, color: (c) => c.see("#a7abb8", 0.05) },
+  Midnight: {
+    note: "dark lacquer",
+    color: (c) => blend(c.wall, "#07060d", 0.34),
+  },
+  Walnut: {
+    note: "warm wood",
+    wood: true,
+    color: (c) => c.see("#6b3f24", 0.12),
+  },
+  Aluminum: {
+    note: "brushed metal",
+    brushed: true,
+    color: (c) => c.see("#a7abb8", 0.05),
+  },
   White: { note: "gloss white", color: (c) => c.see("#e9e6ec", 0.1) },
   Neon: { note: "edge lit", color: () => "#0a0912", neon: true },
   Pink: { note: "bubblegum", color: (c) => c.see("#ff8fc0", 0.1) },
 };
-export const reach = { l: -1.2, r: 1.36, b: -1.12, f: 1.17, h: 0.17, y: -0.055 };
+export const reach = {
+  l: -1.2,
+  r: 1.36,
+  b: -1.12,
+  f: 1.17,
+  h: 0.17,
+  y: -0.055,
+};
 export function deck(S) {
   const { g, v, c } = S,
     body = bodies[S.body] ?? bodies.Midnight,
@@ -604,12 +645,22 @@ export function deck(S) {
     const n = stream(77);
     if (body.wood || body.brushed)
       for (let i = 0; i < 160; i++) {
-        p.strokeStyle = fade(i % 2 ? "#000000" : "#ffffff", body.wood ? 0.07 : 0.05);
+        p.strokeStyle = fade(
+          i % 2 ? "#000000" : "#ffffff",
+          body.wood ? 0.07 : 0.05,
+        );
         p.lineWidth = 1 + n() * (body.wood ? 4 : 1);
         const Y = n() * d;
         p.beginPath();
         p.moveTo(0, Y);
-        p.bezierCurveTo(w * 0.3, Y + n() * 14 - 7, w * 0.6, Y + n() * 14 - 7, w, Y + n() * 8 - 4);
+        p.bezierCurveTo(
+          w * 0.3,
+          Y + n() * 14 - 7,
+          w * 0.6,
+          Y + n() * 14 - 7,
+          w,
+          Y + n() * 8 - 4,
+        );
         p.stroke();
       }
     page(p, w, d, Math.max(5, R * 0.03), light(base, 0.45), 0.34, S.words, 5);
@@ -685,7 +736,16 @@ export function deck(S) {
     g.globalAlpha = 0.5 + 0.5 * S.kick;
     rod(v, [ax, y - h * 0.5, az], [bx, y - h * 0.5, bz], 0.01, c.a);
     g.restore();
-    glow(g, c.a, v.X((ax + bx) / 2), v.Y(y - h, az), 1.7 * v.k, 0.2 * v.k, 0.4 + 0.3 * S.kick, 0);
+    glow(
+      g,
+      c.a,
+      v.X((ax + bx) / 2),
+      v.Y(y - h, az),
+      1.7 * v.k,
+      0.2 * v.k,
+      0.4 + 0.3 * S.kick,
+      0,
+    );
   }
   // The power lamp, breathing with the kick.
   const [px, pz] = at(-1.1, 0.82),
@@ -699,7 +759,18 @@ export function deck(S) {
   glow(g, c.a, PX, PY, v.k * 0.15, v.k * 0.12, 0.6 + 0.4 * S.kick, 0);
 }
 // Lines of small type over any surface, a few words brighter than the rest.
-export function page(p, w, h, size, color, strength, words, seed, often = 0.014, loud = 1.8) {
+export function page(
+  p,
+  w,
+  h,
+  size,
+  color,
+  strength,
+  words,
+  seed,
+  often = 0.014,
+  loud = 1.8,
+) {
   p.font = "500 " + size.toFixed(1) + 'px "IBM Plex Mono"';
   p.textBaseline = "middle";
   p.textAlign = "left";
@@ -720,7 +791,8 @@ export function page(p, w, h, size, color, strength, words, seed, often = 0.014,
     p.globalAlpha = strength * (0.4 + 0.35 * hash(y * 31 + seed));
     p.fillText(line, 0, (y + 0.5) * size * 1.32);
     p.globalAlpha = Math.min(1, strength * loud);
-    for (const [x, word] of marks) p.fillText(word, x * adv, (y + 0.5) * size * 1.32);
+    for (const [x, word] of marks)
+      p.fillText(word, x * adv, (y + 0.5) * size * 1.32);
   }
   p.globalAlpha = 1;
 }
@@ -820,33 +892,81 @@ export function arm(S, push) {
       );
       g.globalAlpha = 1;
     }
-    box(v, { x: tip[0], y: tip[1] - 0.018, z: tip[2], turn }, 0.115, 0.066, 0.032, {
-      color: dark(color, 0.12),
-      light: 0.2,
-      top: light(color, 0.05),
-      edge: fade(light(color, 0.5), 0.7),
-    });
+    box(
+      v,
+      { x: tip[0], y: tip[1] - 0.018, z: tip[2], turn },
+      0.115,
+      0.066,
+      0.032,
+      {
+        color: dark(color, 0.12),
+        light: 0.2,
+        top: light(color, 0.05),
+        edge: fade(light(color, 0.5), 0.7),
+      },
+    );
     const q = [
       tip[0] + Math.cos(turn) * 0.045 - Math.sin(turn) * -0.034,
       tip[1] + 0.012,
       tip[2] + Math.sin(turn) * 0.045 + Math.cos(turn) * -0.034,
     ];
-    rod(v, q, [q[0] + 0.055 * Math.cos(turn - 0.9), q[1] + 0.012, q[2] + 0.055 * Math.sin(turn - 0.9)], 0.006, light(color, 0.3));
+    rod(
+      v,
+      q,
+      [
+        q[0] + 0.055 * Math.cos(turn - 0.9),
+        q[1] + 0.012,
+        q[2] + 0.055 * Math.sin(turn - 0.9),
+      ],
+      0.006,
+      light(color, 0.3),
+    );
     if (S.down >= 1)
-      glow(g, c.a, v.X(tip[0]), v.Y(0, tip[2]), v.k * 0.09, v.k * 0.05, 0.25 + 0.45 * S.kick, 0);
+      glow(
+        g,
+        c.a,
+        v.X(tip[0]),
+        v.Y(0, tip[2]),
+        v.k * 0.09,
+        v.k * 0.05,
+        0.25 + 0.45 * S.kick,
+        0,
+      );
   });
   // The post it hangs from, with its glass foot.
   push(az - 0.02, () => {
     const metal = kind.neon ? dark(c.trim, 0.3) : color;
-    tube(v, ax, az, reach.y, 0.15, 0.03, dark(metal, 0.45), { shine: 0.35, top: dark(metal, 0.35) });
-    tube(v, ax, az, reach.y + 0.03, 0.1, 0.05, dark(metal, 0.3), { shine: 0.5, r1: 0.075 });
-    tube(v, ax, az, reach.y + 0.08, 0.036, post.h - reach.y - 0.1, dark(metal, 0.12), { shine: 0.4 });
+    tube(v, ax, az, reach.y, 0.15, 0.03, dark(metal, 0.45), {
+      shine: 0.35,
+      top: dark(metal, 0.35),
+    });
+    tube(v, ax, az, reach.y + 0.03, 0.1, 0.05, dark(metal, 0.3), {
+      shine: 0.5,
+      r1: 0.075,
+    });
+    tube(
+      v,
+      ax,
+      az,
+      reach.y + 0.08,
+      0.036,
+      post.h - reach.y - 0.1,
+      dark(metal, 0.12),
+      { shine: 0.4 },
+    );
   });
   push(az + 0.03, () => {
     const metal = kind.neon ? dark(c.trim, 0.3) : color;
-    tube(v, ax, az, post.h - 0.03, 0.052, 0.075, metal, { shine: 0.5, top: light(metal, 0.3) });
-    tube(v, ax, az, post.h + 0.045, 0.034, 0.05, dark(metal, 0.1), { shine: 0.5 });
-    tube(v, ax, az, post.h + 0.095, 0.05, 0.02, light(metal, 0.1), { shine: 0.5 });
+    tube(v, ax, az, post.h - 0.03, 0.052, 0.075, metal, {
+      shine: 0.5,
+      top: light(metal, 0.3),
+    });
+    tube(v, ax, az, post.h + 0.045, 0.034, 0.05, dark(metal, 0.1), {
+      shine: 0.5,
+    });
+    tube(v, ax, az, post.h + 0.095, 0.05, 0.02, light(metal, 0.1), {
+      shine: 0.5,
+    });
   });
   // What sits on top belongs to the set.
   push(az + 0.04, () => S.set.sky.draw(S, ax, az, post.h + 0.115));

@@ -1,7 +1,24 @@
 // Light and air over the diorama. Each entry can draw on the ground before the
 // town (base), between the houses (among) or over everything (over). Picked ones
 // follow the music. Some words call one up for a moment on their own.
-import { TAU, ball, blend, clamp, ease, fade, flat, glow, hash, keep, light, mix, pool, soft, surface, wrap } from "./space.js";
+import {
+  TAU,
+  ball,
+  blend,
+  clamp,
+  ease,
+  fade,
+  flat,
+  glow,
+  hash,
+  keep,
+  light,
+  mix,
+  pool,
+  soft,
+  surface,
+  wrap,
+} from "./space.js";
 import { dancer } from "./pieces.js";
 import { burst, fireworks } from "./weathering.js";
 import { reach } from "./vinyl.js";
@@ -35,7 +52,8 @@ export const effects = {
             const a = (j / n) * TAU + v.turn,
               z = Math.sin(a) * 0.972;
             if (z >= 0 !== !!half) continue;
-            const b = S.bands[Math.floor(Math.abs(((j / n) * 2) % 2 - 1) * 31)],
+            const b =
+                S.bands[Math.floor(Math.abs((((j / n) * 2) % 2) - 1) * 31)],
               h = (0.015 + 0.2 * b * mix(1, 0.4, half)) * v.k * v.cp,
               X = v.X(Math.cos(a) * 0.972),
               Y = v.Y(0, z),
@@ -96,14 +114,25 @@ export const effects = {
       for (let j = 0; j < n; j++) {
         const step = Math.floor(S.beat / 2),
           fan = (j / (n - 1) - 0.5) * (1.6 + 0.8 * hash(step)),
-          b = -Math.PI / 2 + fan + 0.3 * Math.sin(S.beat * Math.PI * 0.25 + j * 0.4) * (step % 2 ? 1 : -1),
+          b =
+            -Math.PI / 2 +
+            fan +
+            0.3 *
+              Math.sin(S.beat * Math.PI * 0.25 + j * 0.4) *
+              (step % 2 ? 1 : -1),
           l = 2.6 * v.k,
           tone = [c.a, c.b, c.warm][(j + step) % 3];
-        const m = g.createLinearGradient(X, Y, X + Math.cos(b) * l, Y + Math.sin(b) * l);
+        const m = g.createLinearGradient(
+          X,
+          Y,
+          X + Math.cos(b) * l,
+          Y + Math.sin(b) * l,
+        );
         m.addColorStop(0, fade(light(tone, 0.5), 0.9));
         m.addColorStop(1, fade(tone, 0));
         g.strokeStyle = m;
-        g.globalAlpha = a * (0.3 + 0.7 * S.kick) * ((j + Math.floor(S.beat)) % 3 ? 0.75 : 1);
+        g.globalAlpha =
+          a * (0.3 + 0.7 * S.kick) * ((j + Math.floor(S.beat)) % 3 ? 0.75 : 1);
         for (const w of [0.016, 0.005]) {
           g.lineWidth = w * v.k;
           g.beginPath();
@@ -163,7 +192,10 @@ export const effects = {
       S.g.globalAlpha = 1;
     },
   },
-  Fireworks: { note: "bursts over the skyline", behind: (S) => fireworks(S, 0.5 + 0.5 * S.drop) },
+  Fireworks: {
+    note: "bursts over the skyline",
+    behind: (S) => fireworks(S, 0.5 + 0.5 * S.drop),
+  },
   Sparkles: {
     note: "hi-hats scatter glitter",
     over(S) {
@@ -177,11 +209,21 @@ export const effects = {
           x = Math.cos(a) * r,
           z = Math.sin(a) * r,
           s = Math.sin(Math.PI * u) * (0.35 + 0.65 * S.hat);
-        star(g, v.X(x), v.Y(0.04 + 0.2 * u * hash(j), z), v.k * 0.03 * s, [c.a, c.b, "#ffffff"][j % 3], s);
+        star(
+          g,
+          v.X(x),
+          v.Y(0.04 + 0.2 * u * hash(j), z),
+          v.k * 0.03 * s,
+          [c.a, c.b, "#ffffff"][j % 3],
+          s,
+        );
       }
     },
   },
-  "Hearts": { note: "they rise from the grooves", over: (S) => hearts(S, 0.55 + 0.3 * S.level) },
+  Hearts: {
+    note: "they rise from the grooves",
+    over: (S) => hearts(S, 0.55 + 0.3 * S.level),
+  },
   "Music Notes": {
     note: "notes float off the needle",
     over(S) {
@@ -195,7 +237,13 @@ export const effects = {
           y = 0.1 + 0.85 * u;
         g.globalAlpha = Math.sin(Math.PI * u) * 0.9;
         g.fillStyle = [c.a, c.b, c.warm][j % 3];
-        note(g, v.X(x) + v.k * 0.03 * Math.sin(t * 2 + j), v.Y(y, 0.05), v.k * (0.055 + 0.02 * S.kick), j % 2);
+        note(
+          g,
+          v.X(x) + v.k * 0.03 * Math.sin(t * 2 + j),
+          v.Y(y, 0.05),
+          v.k * (0.055 + 0.02 * S.kick),
+          j % 2,
+        );
       }
       g.globalAlpha = 1;
     },
@@ -207,10 +255,16 @@ export const effects = {
         n = 40;
       for (let row = 0; row < 2; row++)
         for (let j = 0; j < n; j++) {
-          const x = mix(reach.l + 0.05, reach.r - 0.05, (j + 0.5 * row + 0.3 * hash(j)) / n),
+          const x = mix(
+              reach.l + 0.05,
+              reach.r - 0.05,
+              (j + 0.5 * row + 0.3 * hash(j)) / n,
+            ),
             z = 1.1 + row * 0.055 - 0.02 * hash(j * 3),
             // Everyone has their own idea of the beat, though not by much.
-            up = Math.abs(Math.sin(Math.PI * (S.beat + 0.1 * hash(j * 7 + row)))) * (0.015 + 0.05 * big(S));
+            up =
+              Math.abs(Math.sin(Math.PI * (S.beat + 0.1 * hash(j * 7 + row)))) *
+              (0.015 + 0.05 * big(S));
           if (Math.hypot(x, z) < 1.09) continue;
           dancer(S, x, z, 0.075, reach.y + up, j * 7 + row * 3);
         }
@@ -226,7 +280,13 @@ export const effects = {
           z = -0.7 + 1.8 * hash(j * 7),
           s = (0.4 + 0.3 * hash(j * 5)) * v.k;
         g.globalAlpha = 0.13 * clamp(1.7 - Math.abs(x)) * (0.7 + 0.5 * S.bass);
-        g.drawImage(soft(blend("#d9d6ea", [c.a, c.b][j & 1], 0.45)), v.X(x) - s, v.Y(0.05, z) - s * 0.36, 2 * s, 0.72 * s);
+        g.drawImage(
+          soft(blend("#d9d6ea", [c.a, c.b][j & 1], 0.45)),
+          v.X(x) - s,
+          v.Y(0.05, z) - s * 0.36,
+          2 * s,
+          0.72 * s,
+        );
       }
       g.globalAlpha = 1;
     },
@@ -238,7 +298,14 @@ export const effects = {
       for (let j = 0; j < 40; j++) {
         const a = j * 2.399 + t * 0.35,
           r = 0.15 + 1.1 * ((j * 0.618) % 1);
-        pool(v, [c.a, c.b, c.warm, "#ffffff"][j % 4], Math.cos(a) * r, Math.sin(a) * r, 0.07, 0.35 * (0.5 + 0.6 * S.kick));
+        pool(
+          v,
+          [c.a, c.b, c.warm, "#ffffff"][j % 4],
+          Math.cos(a) * r,
+          Math.sin(a) * r,
+          0.07,
+          0.35 * (0.5 + 0.6 * S.kick),
+        );
       }
     },
   },
@@ -309,8 +376,22 @@ function note(g, x, y, s, pair) {
 export function heart(g, x, y, s) {
   g.beginPath();
   g.moveTo(x, y + s * 0.9);
-  g.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.75, y - s * 1.1, x, y - s * 0.35);
-  g.bezierCurveTo(x + s * 0.75, y - s * 1.1, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+  g.bezierCurveTo(
+    x - s * 1.5,
+    y - s * 0.1,
+    x - s * 0.75,
+    y - s * 1.1,
+    x,
+    y - s * 0.35,
+  );
+  g.bezierCurveTo(
+    x + s * 0.75,
+    y - s * 1.1,
+    x + s * 1.5,
+    y - s * 0.1,
+    x,
+    y + s * 0.9,
+  );
   g.fill();
 }
 function hearts(S, a) {
@@ -318,7 +399,9 @@ function hearts(S, a) {
   for (let j = 0; j < 20; j++) {
     const u = wrap(t * (0.2 + 0.08 * hash(j)) + hash(j * 3), 1),
       home = j % 2,
-      x = (home ? 0 : hero.x) + (hash(j * 7) - 0.5) * (home ? 0.5 : 0.3) * (0.4 + u),
+      x =
+        (home ? 0 : hero.x) +
+        (hash(j * 7) - 0.5) * (home ? 0.5 : 0.3) * (0.4 + u),
       y = 0.08 + 0.75 * u;
     const X = v.X(x) + v.k * 0.03 * Math.sin(t * 2.4 + j),
       Y = v.Y(y, home ? 0 : hero.z),
@@ -346,10 +429,12 @@ export function effectsBase(S) {
   const sea = S.act("ocean");
   if (sea > 0.02)
     flat(v, 0.002, 0, () => {
-      for (let j = 0; j < 5; j++) ring(g, c.b, wrap(t * 0.35 + j / 5, 1), sea * 0.35);
+      for (let j = 0; j < 5; j++)
+        ring(g, c.b, wrap(t * 0.35 + j / 5, 1), sea * 0.35);
     });
 }
-export const effectsAmong = (S, push) => picked(S).forEach((e) => e.among?.(S, push));
+export const effectsAmong = (S, push) =>
+  picked(S).forEach((e) => e.among?.(S, push));
 export const effectsFront = (S) => picked(S).forEach((e) => e.front?.(S));
 export function effectsOver(S) {
   picked(S).forEach((e) => e.over?.(S));
@@ -373,11 +458,28 @@ export function effectsOver(S) {
     });
   for (const a of song.acts.recent("glow", t, 1.6)) {
     const u = (t - a.t) / 1.6;
-    glow(g, light(c.a, 0.3), v.X(S.hero.x), v.Y(0.05, S.hero.z), v.k * (0.15 + 0.5 * u), v.k * (0.15 + 0.4 * u), 0.7 * (1 - u) ** 2, 0);
+    glow(
+      g,
+      light(c.a, 0.3),
+      v.X(S.hero.x),
+      v.Y(0.05, S.hero.z),
+      v.k * (0.15 + 0.5 * u),
+      v.k * (0.15 + 0.4 * u),
+      0.7 * (1 - u) ** 2,
+      0,
+    );
   }
   for (const a of song.acts.recent("party", t, 1.5)) {
     const seed = Math.floor(a.t * 100);
-    burst(S, v.X(-0.3 + 0.6 * hash(seed)), v.Y(0.75, -0.5), v.k * 0.5, (t - a.t) / 1.5, [c.warm, c.a, c.b], seed);
+    burst(
+      S,
+      v.X(-0.3 + 0.6 * hash(seed)),
+      v.Y(0.75, -0.5),
+      v.k * 0.5,
+      (t - a.t) / 1.5,
+      [c.warm, c.a, c.b],
+      seed,
+    );
   }
   // Fires catch along the road.
   const fire = S.act("fire");
@@ -392,10 +494,23 @@ export function flame(S, x, z, y, size, a, seed = 0) {
   const { g, v, t } = S;
   for (let j = 0; j < 7; j++) {
     const u = wrap(t * (1.1 + 0.5 * hash(j + seed)) + hash(j * 3 + seed), 1),
-      X = v.X(x + size * 0.3 * Math.sin(t * 7 + j * 2 + seed) * u + (hash(j * 5 + seed) - 0.5) * size * 0.5),
+      X = v.X(
+        x +
+          size * 0.3 * Math.sin(t * 7 + j * 2 + seed) * u +
+          (hash(j * 5 + seed) - 0.5) * size * 0.5,
+      ),
       Y = v.Y(y + size * 1.5 * u, z),
       r = v.k * size * (0.75 - 0.55 * u);
-    glow(g, u < 0.35 ? "#ffd98a" : u < 0.7 ? "#ff8a2e" : "#e2431e", X, Y, r, r * 1.25, a * (1 - u) * 0.95, 0);
+    glow(
+      g,
+      u < 0.35 ? "#ffd98a" : u < 0.7 ? "#ff8a2e" : "#e2431e",
+      X,
+      Y,
+      r,
+      r * 1.25,
+      a * (1 - u) * 0.95,
+      0,
+    );
   }
 }
 export { ball, ease };

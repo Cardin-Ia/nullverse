@@ -117,7 +117,11 @@ const plain = (s) =>
     .trim();
 const isSung = (q) => /[\p{L}\p{N}]/u.test(q.text);
 const lineEnd = (q, next, duration) =>
-  Math.min(q.stop ?? Infinity, q.words?.at(-1)?.end ?? Infinity, next ?? duration);
+  Math.min(
+    q.stop ?? Infinity,
+    q.words?.at(-1)?.end ?? Infinity,
+    next ?? duration,
+  );
 
 // ---- The parts of a song
 function partsFromSound(c, bars, bar, cues, duration, repeated) {
@@ -348,9 +352,10 @@ export function study({ sound, cues, duration, grid, kind }) {
 }
 function prepare(sound) {
   const c = curves(sound);
-  const soft = smooth(c.all.map((v) => 10 ** v), 55).map((v) =>
-    Math.log10(v + 1e-7),
-  );
+  const soft = smooth(
+    c.all.map((v) => 10 ** v),
+    55,
+  ).map((v) => Math.log10(v + 1e-7));
   const s = sorted(soft),
     hi = at(s, 0.95),
     lo = Math.min(at(s, 0.1), hi - 1);
@@ -400,7 +405,14 @@ function build(c, { cues, duration, grid, kind, key }) {
         : a,
     );
   const partAt = (t) => parts.findLast((p) => p.from <= t) ?? parts[0];
-  const feel = { intro: 0.18, verse: 0.5, build: 0.62, drop: 1, breakdown: 0.32, outro: 0.16 };
+  const feel = {
+    intro: 0.18,
+    verse: 0.5,
+    build: 0.62,
+    drop: 1,
+    breakdown: 0.32,
+    outro: 0.16,
+  };
   // The level of a part, easing over its edge.
   const partLevel = (t) => {
     const i = parts.indexOf(partAt(t)),
@@ -451,7 +463,10 @@ function build(c, { cues, duration, grid, kind, key }) {
       const w = words[k],
         age = t - w.start,
         past = t - w.end;
-      v = Math.max(v, Math.min(1, age / 0.06) * (past > 0 ? Math.exp(-past * 4) : 1));
+      v = Math.max(
+        v,
+        Math.min(1, age / 0.06) * (past > 0 ? Math.exp(-past * 4) : 1),
+      );
     }
     return v;
   };
@@ -468,7 +483,8 @@ function build(c, { cues, duration, grid, kind, key }) {
   const open = 1.2 * short,
     opened = 3.3 * short,
     depart = 3.6 * short;
-  const arrive = duration - Math.max(2.4 * short, Math.min(9, duration * 0.045));
+  const arrive =
+    duration - Math.max(2.4 * short, Math.min(9, duration * 0.045));
   const steps = Math.max(40, Math.ceil((arrive - depart) * 10)),
     way = new Float32Array(steps + 1);
   let sum = 0;

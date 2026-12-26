@@ -1,21 +1,39 @@
 // Paints a room once, tells it again in small type, and lays it behind the record.
-import { blend, clamp, dark, fade, glow, light, shelf, surface } from "./space.js";
+import {
+  blend,
+  clamp,
+  dark,
+  fade,
+  glow,
+  light,
+  shelf,
+  surface,
+} from "./space.js";
 import { page } from "./vinyl.js";
 import { backdrops, wash } from "./backdrops.js";
 
 // ---- Painting a room once
 const cell = 0.0245;
 function type(w, h, size, words, seed) {
-  return shelf("type" + [w, h, size.toFixed(2), words.join(), seed].join("|"), () => {
-    const q = surface(w, h);
-    const p = q.getContext("2d");
-    page(p, w, h, size, "#ffffff", 0.78, words, seed, 0.009, 1.25);
-    return q;
-  });
+  return shelf(
+    "type" + [w, h, size.toFixed(2), words.join(), seed].join("|"),
+    () => {
+      const q = surface(w, h);
+      const p = q.getContext("2d");
+      page(p, w, h, size, "#ffffff", 0.78, words, seed, 0.009, 1.25);
+      return q;
+    },
+  );
 }
 // The picture told again in small type: every letter takes the light of the
 // place it covers.
-export function told(picture, size, words, seed, { base = 0.72, gain = 1.9 } = {}) {
+export function told(
+  picture,
+  size,
+  words,
+  seed,
+  { base = 0.72, gain = 1.9 } = {},
+) {
   const w = picture.width,
     h = picture.height,
     cols = Math.ceil(w / (size * 0.6)),
@@ -63,7 +81,18 @@ function room(S) {
   const q = Math.min(1, 1500 / ((r - l) * k)) * S.detail,
     s = k * q;
   return shelf(
-    "room" + [S.backdrop, c.key, S.wordKey, s.toFixed(1), l.toFixed(2), r.toFixed(2), u.toFixed(2), d.toFixed(2), S.type].join("|"),
+    "room" +
+      [
+        S.backdrop,
+        c.key,
+        S.wordKey,
+        s.toFixed(1),
+        l.toFixed(2),
+        r.toFixed(2),
+        u.toFixed(2),
+        d.toFixed(2),
+        S.type,
+      ].join("|"),
     () => {
       const w = Math.ceil((r - l) * s),
         area = { l, r, u, d, c };
@@ -95,7 +124,10 @@ function room(S) {
         sg.fillRect(0, 0, shade.width, shade.height);
         lg.drawImage(shade, 0, 0);
       }
-      const haze = surface(Math.max(8, lit0.width / 26), Math.max(8, lit0.height / 26)),
+      const haze = surface(
+          Math.max(8, lit0.width / 26),
+          Math.max(8, lit0.height / 26),
+        ),
         hg = haze.getContext("2d");
       hg.imageSmoothingQuality = "high";
       hg.drawImage(lit0, 0, 0, haze.width, haze.height);
@@ -146,7 +178,11 @@ export function backdrop(S) {
   S.wallAt = (a, h) => [x + a * v.k, y + h * v.k * tall];
   b.behind?.(S, S.wallAt, p);
   if (p.lit) {
-    const on = clamp((0.5 + 0.24 * S.level + 0.14 * S.voice + 0.2 * S.kick) * S.roomLights) * (0.35 + 0.65 * S.c.night);
+    const on =
+      clamp(
+        (0.5 + 0.24 * S.level + 0.14 * S.voice + 0.2 * S.kick) * S.roomLights,
+      ) *
+      (0.35 + 0.65 * S.c.night);
     g.globalAlpha = on;
     g.drawImage(p.lit, X, y - p.u * v.k * tall, W, p.u * v.k * tall);
     g.globalCompositeOperation = "lighter";
@@ -156,7 +192,16 @@ export function backdrop(S) {
     g.globalAlpha = 1;
     for (const [sx, sy, rx, ry, tone] of b.spill ?? []) {
       const [gx, gy] = S.wallAt(sx, sy);
-      glow(g, tone ? S.c[tone] : S.c.a, gx, gy, rx * v.k, ry * v.k * tall, on * 0.4, 0);
+      glow(
+        g,
+        tone ? S.c[tone] : S.c.a,
+        gx,
+        gy,
+        rx * v.k,
+        ry * v.k * tall,
+        on * 0.4,
+        0,
+      );
     }
   }
   b.live?.(S, S.wallAt);

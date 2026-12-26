@@ -44,7 +44,8 @@ export const part = (p, along, across, y = 0, turn = 0) => {
 // ---- Walls full of windows, painted once per look
 export function facade(c, look) {
   const { cols, rows, seed = 1, kind = "city", warm = 0.6, sign = 0 } = look;
-  const key = "facade" + c.key + kind + cols + "x" + rows + ":" + seed + sign + warm;
+  const key =
+    "facade" + c.key + kind + cols + "x" + rows + ":" + seed + sign + warm;
   return keep(key, () => {
     const cw = 13,
       ch = kind === "low" ? 15 : 16,
@@ -130,31 +131,53 @@ export function tower(S, o, p) {
     warm: o.r4 < 0.5 ? 0.75 : 0.45,
   });
   const floor = 0.0265,
-    rows = clamp((p.h / floor) / 16) * 16;
+    rows = clamp(p.h / floor / 16) * 16;
   // Few sizes, so towers share pictures. The top of the wall is always whole.
-  const size = rows <= 2 ? 2 : rows <= 4 ? 4 : rows <= 7 ? 7 : rows <= 11 ? 11 : 16;
+  const size =
+    rows <= 2 ? 2 : rows <= 4 ? 4 : rows <= 7 ? 7 : rows <= 11 ? 11 : 16;
   const f = facade(c, { ...look, rows: size, sign: size > 4 ? look.sign : 0 });
   const crop = clamp(h / (size * floor + 0.012));
-  const own = clamp(S.lamps * (0.75 + 0.5 * o.r5) + S.flash * (o.r2 > 0.4 ? 0.7 : 0.2));
+  const own = clamp(
+    S.lamps * (0.75 + 0.5 * o.r5) + S.flash * (o.r2 > 0.4 ? 0.7 : 0.2),
+  );
   box(v, p, o.w, o.d, h, {
     tex: f.base,
     crop,
     solid: false,
-    top: blend(c.body, c.wall, 0.12),
+    top: blend(blend(c.body, c.wall, 0.12), "#dfe8fa", 0.85 * S.cover),
     edge: fade(c.line, 0.2 * clamp(S.lamps + 0.25)),
     over: null,
   });
   if (own > 0.02)
-    box(v, p, o.w, o.d, h, { tex: f.lit, texAlpha: own, crop, solid: false, top: null });
+    box(v, p, o.w, o.d, h, {
+      tex: f.lit,
+      texAlpha: own,
+      crop,
+      solid: false,
+      top: null,
+    });
   const extra = clamp(S.busy * 1.15 - 0.15 * o.r1 + S.voice * 0.3 * o.r4) * own;
   if (extra > 0.05)
-    box(v, p, o.w, o.d, h, { tex: f.more, texAlpha: extra, crop, solid: false, top: null });
+    box(v, p, o.w, o.d, h, {
+      tex: f.more,
+      texAlpha: extra,
+      crop,
+      solid: false,
+      top: null,
+    });
   if (size > 7 && o.r5 > 0.62 && p.rise > 0.6) {
     const X = v.X(p.x),
       Y = v.Y(h + 0.012, p.z);
     rod(v, [p.x, h, p.z], [p.x, h + 0.035, p.z], 0.003, fade(c.line, 0.4));
-    glow(v.g, "#ff3b30", X, Y - v.k * 0.02, v.k * 0.045, v.k * 0.045,
-      own * (0.35 + 0.65 * Math.max(S.kick, S.blink(o.r3))));
+    glow(
+      v.g,
+      "#ff3b30",
+      X,
+      Y - v.k * 0.02,
+      v.k * 0.045,
+      v.k * 0.045,
+      own * (0.35 + 0.65 * Math.max(S.kick, S.blink(o.r3))),
+    );
   }
 }
 // The lights of a building smeared down the shiny vinyl toward us.
@@ -237,21 +260,34 @@ export function house(S, o, p) {
       color: c.see("#7b4a42"),
       top: S.cover > 0.4 ? c.see("#ffffff") : undefined,
     });
-    if (o.smoke !== false && on > 0.2) puff(S, q.x, q.z, h + 0.05 * size, 0.9 * on, o.r1 ?? 0.3);
+    if (o.smoke !== false && on > 0.2)
+      puff(S, q.x, q.z, h + 0.05 * size, 0.9 * on, o.r1 ?? 0.3);
   }
 }
 // Slow round clouds from a chimney, a stall or an engine.
-export function puff(S, x, z, y, amount, seed = 0, color = "#cfc8e6", rise = 0.17) {
+export function puff(
+  S,
+  x,
+  z,
+  y,
+  amount,
+  seed = 0,
+  color = "#cfc8e6",
+  rise = 0.17,
+) {
   const { v, t } = S,
     g = v.g;
   const s = soft(color);
   for (let j = 0; j < 6; j++) {
     const u = wrap(t * 0.24 + j / 6 + seed, 1),
       r = (0.012 + 0.034 * u) * v.k;
-    g.globalAlpha = clamp(amount * 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.1)));
+    g.globalAlpha = clamp(
+      amount * 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.1)),
+    );
     g.drawImage(
       s,
-      v.X(x + 0.03 * u * Math.sin(t * 0.7 + seed * 9 + j) + S.gust * u * 0.12) - r,
+      v.X(x + 0.03 * u * Math.sin(t * 0.7 + seed * 9 + j) + S.gust * u * 0.12) -
+        r,
       v.Y(y + rise * u, z) - r,
       r * 2,
       r * 2,
@@ -283,7 +319,16 @@ export function sign(S, o, p) {
     color = o.color === "a" ? c.a : o.color === "b" ? c.b : (o.color ?? c.a);
   if (p.rise < 0.1) return;
   rod(v, [p.x, 0, p.z], [p.x, h, p.z], 0.006, c.see("#5a5568"));
-  board(S, p.x, p.z, h, o.text ?? "OPEN", color, o.size ?? 0.03, S.lamps * (0.75 + 0.4 * S.kick));
+  board(
+    S,
+    p.x,
+    p.z,
+    h,
+    o.text ?? "OPEN",
+    color,
+    o.size ?? 0.03,
+    S.lamps * (0.75 + 0.4 * S.kick),
+  );
 }
 // Bent glass letters, always turned to the viewer.
 export function board(S, x, z, y, text, color, size, on, frame = true) {
@@ -325,7 +370,16 @@ export function board(S, x, z, y, text, color, size, on, frame = true) {
   g.globalAlpha *= 0.25 + 0.75 * clamp(on);
   g.drawImage(s, v.X(x) - W / 2, v.Y(y, z) - H, W, H);
   g.restore();
-  glow(g, color, v.X(x), v.Y(y, z) - H / 2, W * 0.9, H * 1.5, 0.3 * clamp(on) * S.c.night, 0);
+  glow(
+    g,
+    color,
+    v.X(x),
+    v.Y(y, z) - H / 2,
+    W * 0.9,
+    H * 1.5,
+    0.3 * clamp(on) * S.c.night,
+    0,
+  );
 }
 
 // ---- Things that grow
@@ -340,10 +394,19 @@ export function pine(S, o, p) {
   const r = h * 0.36,
     snow = Math.max(o.snow ?? 0, S.cover);
   for (let n = 0; n < 3; n++)
-    cone(v, p.x + lean * n, p.z, h * (0.16 + n * 0.23), r * (1 - n * 0.24), h * 0.42, blend(color, "#000000", 0.18 - n * 0.08), {
-      snow,
-      lean,
-    });
+    cone(
+      v,
+      p.x + lean * n,
+      p.z,
+      h * (0.16 + n * 0.23),
+      r * (1 - n * 0.24),
+      h * 0.42,
+      blend(color, "#000000", 0.18 - n * 0.08),
+      {
+        snow,
+        lean,
+      },
+    );
   if (o.lights && S.lamps > 0.1) {
     for (let j = 0; j < 9; j++) {
       const a = hash(j * 7 + Math.floor((o.r2 ?? 0) * 999)),
@@ -371,7 +434,13 @@ export function tree(S, o, p) {
     sway = (S.gust * 0.02 + S.sway * 0.006) * h * 6;
   const top = [p.x + sway * 0.6, h * 0.62, p.z];
   rod(v, [p.x, 0, p.z], top, 0.011 * (h / 0.11), c.see("#5b4030"));
-  rod(v, [p.x, h * 0.35, p.z], [p.x + r * 0.6, h * 0.62, p.z], 0.006 * (h / 0.11), c.see("#5b4030"));
+  rod(
+    v,
+    [p.x, h * 0.35, p.z],
+    [p.x + r * 0.6, h * 0.62, p.z],
+    0.006 * (h / 0.11),
+    c.see("#5b4030"),
+  );
   for (let j = 0; j < 6; j++) {
     const a = j * 2.4 + (o.r1 ?? 0) * 6,
       q = j ? r * 0.62 : 0;
@@ -387,7 +456,10 @@ export function tree(S, o, p) {
   }
   if (S.cover > 0.05) {
     v.g.globalAlpha = S.cover;
-    ball(v, top[0], p.z, h * 0.98, r * 0.6, "#eef4ff", { squash: 0.6, shade: 0.2 });
+    ball(v, top[0], p.z, h * 0.98, r * 0.6, "#eef4ff", {
+      squash: 0.6,
+      shade: 0.2,
+    });
     v.g.globalAlpha = 1;
   }
 }
@@ -405,7 +477,14 @@ export function bare(S, o, p) {
     if (!n) return;
     const m = n > 1 ? 3 : 2;
     for (let j = 0; j < m; j++)
-      grow(X, Y, a + (j - (m - 1) / 2) * 0.75 + (r() - 0.5) * 0.5, l * (0.55 + r() * 0.25), w * 0.6, n - 1);
+      grow(
+        X,
+        Y,
+        a + (j - (m - 1) / 2) * 0.75 + (r() - 0.5) * 0.5,
+        l * (0.55 + r() * 0.25),
+        w * 0.6,
+        n - 1,
+      );
   };
   grow(p.x, 0, 0.05 * (r() - 0.5), h * 0.42, 0.01 * (h / 0.13), 3);
 }
@@ -436,7 +515,12 @@ export function palm(S, o, p) {
     g.lineWidth = Math.max(1, v.k * 0.0075);
     g.beginPath();
     g.moveTo(X1, Y1);
-    g.quadraticCurveTo(X1 + dx * 0.6, Y1 + dy * 0.1 - l * 0.4, X1 + dx, Y1 + dy);
+    g.quadraticCurveTo(
+      X1 + dx * 0.6,
+      Y1 + dy * 0.1 - l * 0.4,
+      X1 + dx,
+      Y1 + dy,
+    );
     g.stroke();
   }
 }
@@ -494,9 +578,21 @@ export function rock(S, o, p) {
     const j = (i + 1) % n,
       mid = Math.sin(((i + 0.5) / n) * TAU);
     if (mid < -0.35) continue;
-    poly(v, [rim[i], rim[j], top[j], top[i]], blend(dark(color, 0.5), light(color, 0.1), clamp(0.5 + 0.5 * Math.cos(((i + 0.5) / n) * TAU))));
+    poly(
+      v,
+      [rim[i], rim[j], top[j], top[i]],
+      blend(
+        dark(color, 0.5),
+        light(color, 0.1),
+        clamp(0.5 + 0.5 * Math.cos(((i + 0.5) / n) * TAU)),
+      ),
+    );
   }
-  poly(v, top, S.cover > 0.3 ? blend(color, "#eef4ff", S.cover) : light(color, 0.18));
+  poly(
+    v,
+    top,
+    S.cover > 0.3 ? blend(color, "#eef4ff", S.cover) : light(color, 0.18),
+  );
 }
 
 // ---- People and animals, a few strokes each
@@ -541,9 +637,15 @@ export function person(S, x, z, o = {}) {
   const up = Math.max(o.wave ?? 0, dance);
   g.beginPath();
   g.moveTo(h * 0.1, -h * 0.7 + base);
-  g.lineTo(h * (0.24 + 0.05 * up), -h * mix(0.46, 1.02, up) + base + h * 0.05 * Math.sin(t * 9) * up);
+  g.lineTo(
+    h * (0.24 + 0.05 * up),
+    -h * mix(0.46, 1.02, up) + base + h * 0.05 * Math.sin(t * 9) * up,
+  );
   g.moveTo(-h * 0.1, -h * 0.7 + base);
-  g.lineTo(-h * (0.2 + 0.06 * dance), -h * mix(0.46 + 0.04 * walk, 1.02, dance) + base);
+  g.lineTo(
+    -h * (0.2 + 0.06 * dance),
+    -h * mix(0.46 + 0.04 * walk, 1.02, dance) + base,
+  );
   g.stroke();
   g.fillStyle = see(o.skin ?? "#e9b98f");
   g.beginPath();
@@ -591,7 +693,14 @@ export function dancer(S, x, z, h, up, look) {
       person(fake, 0, 0, {
         h: 1,
         dance: n % 3 ? 1 : 0.35,
-        coat: ["#ff5d8f", "#4bd0e0", "#f3c14b", "#8e6bff", "#e9e6f2", "#57c98a"][n],
+        coat: [
+          "#ff5d8f",
+          "#4bd0e0",
+          "#f3c14b",
+          "#8e6bff",
+          "#e9e6f2",
+          "#57c98a",
+        ][n],
         legs: ["#232743", "#33264a", "#1f2b33"][n % 3],
         hair: ["#1c1216", "#6b3f24", "#d9b06a"][(n * 2) % 3],
         lit: 0.45,
@@ -620,7 +729,11 @@ export function car(S, p, o = {}) {
   contact(v, p.x, p.z, l * 0.75, 0.75 * clamp(1 - y * 5));
   if (!y) wheels(S, p, l, w, u * 0.62);
   const lift = u * 0.55;
-  box(v, { ...p, y: y + lift }, l, w, u, { color: paint, light: 0.25, top: light(paint, 0.35) });
+  box(v, { ...p, y: y + lift }, l, w, u, {
+    color: paint,
+    light: 0.25,
+    top: light(paint, 0.35),
+  });
   const cab = part({ ...p, y }, -l * 0.06, 0, lift + u);
   box(v, cab, l * 0.56, w * 0.86, u * 0.86, {
     color: "#1a1524",

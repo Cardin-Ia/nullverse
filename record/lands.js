@@ -66,7 +66,12 @@ export function flecks(g, R, tones, count, seed, size = 0.004, alpha = 0.6) {
     g.globalAlpha = alpha * (0.3 + 0.7 * r());
     g.fillStyle = tones[Math.floor(r() * tones.length)];
     const s = R * size * (0.5 + r());
-    g.fillRect(R + Math.cos(a) * d - s / 2, R + Math.sin(a) * d - s / 2, s * 1.5, s);
+    g.fillRect(
+      R + Math.cos(a) * d - s / 2,
+      R + Math.sin(a) * d - s / 2,
+      s * 1.5,
+      s,
+    );
   }
   g.globalAlpha = 1;
 }
@@ -81,7 +86,10 @@ const tracer = (R, way) => {
   const { points } = way;
   const spot = (i, off) => {
     const p = points[i];
-    return [R + Math.cos(p.a) * (p.r + off) * R, R + Math.sin(p.a) * (p.r + off) * R];
+    return [
+      R + Math.cos(p.a) * (p.r + off) * R,
+      R + Math.sin(p.a) * (p.r + off) * R,
+    ];
   };
   return {
     n: points.length - 1,
@@ -137,7 +145,10 @@ export function strew(g, R, way, count, seed, paint) {
   const p = tracer(R, way),
     r = stream(seed);
   for (let j = 0; j < count; j++) {
-    const [x, y] = p.spot(Math.floor(r() * p.n), (r() - 0.5) * way.width * 0.92);
+    const [x, y] = p.spot(
+      Math.floor(r() * p.n),
+      (r() - 0.5) * way.width * 0.92,
+    );
     paint(g, x, y, r, j);
   }
   g.globalAlpha = 1;
@@ -162,8 +173,16 @@ export function tarmac(g, R, c, way, o = {}) {
     for (let i = 0; i < n; i += step) {
       const k = hash(l * 991 + i * 7),
         lampNear = 0.55 + 0.45 * Math.cos((i / n) * way.length * 24);
-      g.strokeStyle = blend(warm, k > 0.86 ? "#ffffff" : (o.low ?? "#a8541c"), 0.2 + 0.4 * k);
-      g.globalAlpha = (0.3 + 0.7 * k) * (0.5 + 0.5 * lampNear) * (1 - middle * 0.75) * (o.alpha ?? 1);
+      g.strokeStyle = blend(
+        warm,
+        k > 0.86 ? "#ffffff" : (o.low ?? "#a8541c"),
+        0.2 + 0.4 * k,
+      );
+      g.globalAlpha =
+        (0.3 + 0.7 * k) *
+        (0.5 + 0.5 * lampNear) *
+        (1 - middle * 0.75) *
+        (o.alpha ?? 1);
       const d = R * (0.0075 + 0.004 * k);
       g.setLineDash([d, d * 0.55]);
       p.trace(g, off, i, Math.min(n, i + step));

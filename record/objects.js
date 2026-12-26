@@ -30,7 +30,13 @@ const table = -0.225;
 const shade = (S, p, r, a = 0.6) => {
   const { g, v } = S;
   g.globalAlpha = a;
-  g.drawImage(soft("#000000"), v.X(p.x) - r * v.k, v.Y(table, p.z) - r * v.k * v.sp, 2 * r * v.k, 2 * r * v.k * v.sp);
+  g.drawImage(
+    soft("#000000"),
+    v.X(p.x) - r * v.k,
+    v.Y(table, p.z) - r * v.k * v.sp,
+    2 * r * v.k,
+    2 * r * v.k * v.sp,
+  );
   g.globalAlpha = 1;
   void contact;
 };
@@ -63,10 +69,23 @@ export const things = {
       tube(v, p.x, p.z, table, 0.105, 0.19, tone, { top: light(tone, 0.1) });
       g.fillStyle = "#2a1610";
       g.beginPath();
-      g.ellipse(v.X(p.x), v.Y(table + 0.185, p.z), v.k * 0.09, v.k * 0.09 * v.sp, 0, 0, TAU);
+      g.ellipse(
+        v.X(p.x),
+        v.Y(table + 0.185, p.z),
+        v.k * 0.09,
+        v.k * 0.09 * v.sp,
+        0,
+        0,
+        TAU,
+      );
       g.fill();
       g.fillStyle = c.a;
-      g.fillRect(v.X(p.x) - v.k * 0.022, v.Y(table + 0.115, p.z) + v.k * 0.06, v.k * 0.044, v.k * 0.044);
+      g.fillRect(
+        v.X(p.x) - v.k * 0.022,
+        v.Y(table + 0.115, p.z) + v.k * 0.06,
+        v.k * 0.044,
+        v.k * 0.044,
+      );
       puff(S, p.x, p.z, table + 0.22, 1.1, 0.2, "#e9e4f2", 0.32);
     },
   },
@@ -80,7 +99,10 @@ export const things = {
       shade(S, p, 0.26);
       tube(v, p.x, p.z, table, 0.1, 0.17, pot, { r1: 0.13, top: "#1d1412" });
       for (let j = 0; j < 17; j++) {
-        const a = -Math.PI / 2 + (hash(j * 3) - 0.5) * 2.5 + 0.05 * Math.sin(t * 1.1 + j) * (1 + S.bass),
+        const a =
+            -Math.PI / 2 +
+            (hash(j * 3) - 0.5) * 2.5 +
+            0.05 * Math.sin(t * 1.1 + j) * (1 + S.bass),
           l = (0.2 + 0.26 * hash(j * 7)) * v.k,
           X = v.X(p.x),
           Y = v.Y(table + 0.17, p.z),
@@ -125,8 +147,18 @@ export const things = {
       });
       for (const s of [-1, 1]) {
         const q = part({ ...p, turn: 0.35 }, s * 0.2, 0.08);
-        tube(v, q.x, q.z, table, 0.085, 0.055, c.see("#2b2836"), { top: c.see("#46415a") });
-        glow(S.g, c.a, v.X(q.x), v.Y(table + 0.055, q.z), v.k * 0.09, v.k * 0.06, 0.25 + 0.5 * S.kick);
+        tube(v, q.x, q.z, table, 0.085, 0.055, c.see("#2b2836"), {
+          top: c.see("#46415a"),
+        });
+        glow(
+          S.g,
+          c.a,
+          v.X(q.x),
+          v.Y(table + 0.055, q.z),
+          v.k * 0.09,
+          v.k * 0.06,
+          0.25 + 0.5 * S.kick,
+        );
       }
     },
   },
@@ -141,7 +173,12 @@ export const things = {
         [0.02, 0.05, -0.32, c.b],
         [-0.2, 0.16, 0.6, c.warm],
       ].forEach(([dx, dz, turn, tone], j) => {
-        const q = { x: p.x + dx, z: p.z + dz, y: table + (j < 2 ? j * 0.034 : 0), turn };
+        const q = {
+          x: p.x + dx,
+          z: p.z + dz,
+          y: table + (j < 2 ? j * 0.034 : 0),
+          turn,
+        };
         const top = keep("tape" + tone + c.key, () => {
           const s = surface(200, 126),
             g = s.getContext("2d");
@@ -184,8 +221,11 @@ export const things = {
       const { g, v, c, t } = S;
       shade(S, p, 0.2);
       tube(v, p.x, p.z, table, 0.13, 0.02, c.see("#b9964e", 0.2));
-      tube(v, p.x, p.z, table + 0.02, 0.065, 0.2, c.see("#efe3cb", 0.3), { top: light(c.warm, 0.5) });
-      const flick = 0.85 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3) + 0.2 * S.voice,
+      tube(v, p.x, p.z, table + 0.02, 0.065, 0.2, c.see("#efe3cb", 0.3), {
+        top: light(c.warm, 0.5),
+      });
+      const flick =
+          0.85 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3) + 0.2 * S.voice,
         X = v.X(p.x),
         Y = v.Y(table + 0.235, p.z),
         h = v.k * 0.1 * flick,
@@ -197,11 +237,25 @@ export const things = {
         g.fillStyle = tone;
         g.beginPath();
         g.moveTo(X, Y);
-        g.quadraticCurveTo(X - v.k * 0.028 * s, Y - h * 0.35 * s, X + lean, Y - h * s);
+        g.quadraticCurveTo(
+          X - v.k * 0.028 * s,
+          Y - h * 0.35 * s,
+          X + lean,
+          Y - h * s,
+        );
         g.quadraticCurveTo(X + v.k * 0.028 * s, Y - h * 0.35 * s, X, Y);
         g.fill();
       }
-      glow(g, c.warm, X, Y - h * 0.4, v.k * 0.55, v.k * 0.55, 0.55 * flick * (0.4 + 0.6 * c.night), 0);
+      glow(
+        g,
+        c.warm,
+        X,
+        Y - h * 0.4,
+        v.k * 0.55,
+        v.k * 0.55,
+        0.55 * flick * (0.4 + 0.6 * c.night),
+        0,
+      );
     },
   },
   "Lava Lamp": {
@@ -234,12 +288,31 @@ export const things = {
           r = v.k * (0.022 + 0.028 * hash(j * 3)) * (1 + 0.25 * S.bass);
         g.fillStyle = j % 2 ? light(c.a, 0.3) : light(c.warm, 0.2);
         g.beginPath();
-        g.ellipse(X + v.k * 0.03 * Math.sin(t * 0.4 + j * 2), mix(y0, y1, 0.08 + 0.84 * u), r, r * (1.1 + 0.3 * Math.sin(t + j)), 0, 0, TAU);
+        g.ellipse(
+          X + v.k * 0.03 * Math.sin(t * 0.4 + j * 2),
+          mix(y0, y1, 0.08 + 0.84 * u),
+          r,
+          r * (1.1 + 0.3 * Math.sin(t + j)),
+          0,
+          0,
+          TAU,
+        );
         g.fill();
       }
       g.restore();
-      cone(v, p.x, p.z, table + 0.11 + H - 0.01, 0.05, 0.09, metal, { shine: 0.5 });
-      glow(g, c.a, X, mix(y0, y1, 0.5), v.k * 0.42, v.k * 0.5, 0.35 + 0.2 * S.bass, 0);
+      cone(v, p.x, p.z, table + 0.11 + H - 0.01, 0.05, 0.09, metal, {
+        shine: 0.5,
+      });
+      glow(
+        g,
+        c.a,
+        X,
+        mix(y0, y1, 0.5),
+        v.k * 0.42,
+        v.k * 0.5,
+        0.35 + 0.2 * S.bass,
+        0,
+      );
     },
   },
   Cat: {
@@ -262,7 +335,14 @@ export const things = {
       const sw = Math.sin(t * 1.25);
       g.beginPath();
       g.moveTo(-k * 0.24, -k * 0.08);
-      g.bezierCurveTo(-k * 0.62, -k * 0.02, -k * 0.7, -k * (0.4 + 0.1 * sw), -k * (0.5 + 0.1 * sw), -k * (0.62 + 0.06 * sw));
+      g.bezierCurveTo(
+        -k * 0.62,
+        -k * 0.02,
+        -k * 0.7,
+        -k * (0.4 + 0.1 * sw),
+        -k * (0.5 + 0.1 * sw),
+        -k * (0.62 + 0.06 * sw),
+      );
       g.stroke();
       g.fillStyle = fur;
       g.beginPath();
@@ -295,11 +375,27 @@ export const things = {
       for (const s of [-1, 1]) {
         g.fillStyle = c.see("#e6d36a", 0.8);
         g.beginPath();
-        g.ellipse(s * k * 0.09, hy - k * 0.005, k * 0.046, k * 0.05 * shut, 0, 0, TAU);
+        g.ellipse(
+          s * k * 0.09,
+          hy - k * 0.005,
+          k * 0.046,
+          k * 0.05 * shut,
+          0,
+          0,
+          TAU,
+        );
         g.fill();
         g.fillStyle = "#0a0810";
         g.beginPath();
-        g.ellipse(s * k * 0.09 + k * look, hy - k * 0.005, k * 0.016, k * 0.044 * shut, 0, 0, TAU);
+        g.ellipse(
+          s * k * 0.09 + k * look,
+          hy - k * 0.005,
+          k * 0.016,
+          k * 0.044 * shut,
+          0,
+          0,
+          TAU,
+        );
         g.fill();
       }
       g.fillStyle = blend(c.a, "#ffffff", 0.3);
@@ -336,7 +432,11 @@ export const things = {
         q.strokeRect(3, 3, 114, 200);
         return s;
       });
-      box(v, { x: p.x, z: p.z, y: table, turn: 0 }, w, 0.3, h, { tex: face, color: c.see("#2a2538"), top: c.see("#3d3650") });
+      box(v, { x: p.x, z: p.z, y: table, turn: 0 }, w, 0.3, h, {
+        tex: face,
+        color: c.see("#2a2538"),
+        top: c.see("#3d3650"),
+      });
       const X = v.X(p.x),
         front = p.z + 0.15;
       for (const [y, r, push] of [
@@ -362,7 +462,16 @@ export const things = {
         g.ellipse(X, Y, R * s * 0.36, R * s * 0.36 * v.cp, 0, 0, TAU);
         g.fill();
       }
-      glow(g, c.a, X, v.Y(table + 0.25, front), v.k * 0.34, v.k * 0.3, 0.3 * S.kick, 0);
+      glow(
+        g,
+        c.a,
+        X,
+        v.Y(table + 0.25, front),
+        v.k * 0.34,
+        v.k * 0.3,
+        0.3 * S.kick,
+        0,
+      );
     },
   },
   "Album Sleeve": {
@@ -377,7 +486,17 @@ export const things = {
           h = q.getContext("2d");
         if (picture) {
           const n = Math.min(picture.width, picture.height);
-          h.drawImage(picture, (picture.width - n) / 2, (picture.height - n) / 2, n, n, 0, 0, 300, 300);
+          h.drawImage(
+            picture,
+            (picture.width - n) / 2,
+            (picture.height - n) / 2,
+            n,
+            n,
+            0,
+            0,
+            300,
+            300,
+          );
         } else {
           const m = h.createLinearGradient(0, 0, 0, 300);
           m.addColorStop(0, c.shelf);
@@ -390,7 +509,8 @@ export const things = {
           h.arc(150, 130, 62, 0, TAU);
           h.fill();
           h.fillStyle = "#0a0812";
-          for (let j = 0; j < 15; j++) h.fillRect(j * 20, 300 - 40 - 70 * hash(j * 3), 19, 120);
+          for (let j = 0; j < 15; j++)
+            h.fillRect(j * 20, 300 - 40 - 70 * hash(j * 3), 19, 120);
         }
         h.strokeStyle = "#ffffff30";
         h.lineWidth = 4;
@@ -420,7 +540,13 @@ export const things = {
     draw(S) {
       const { g, v, c } = S,
         n = 34;
-      const spot = (u) => S.wallAt(-2.5 + 5 * u, -0.98 - 0.16 * Math.cos(u * Math.PI * 6) + 0.02 * Math.sin(S.t * 0.7 + u * 9));
+      const spot = (u) =>
+        S.wallAt(
+          -2.5 + 5 * u,
+          -0.98 -
+            0.16 * Math.cos(u * Math.PI * 6) +
+            0.02 * Math.sin(S.t * 0.7 + u * 9),
+        );
       g.strokeStyle = "#0a0812";
       g.lineWidth = Math.max(1, v.k * 0.006);
       g.beginPath();
@@ -429,8 +555,11 @@ export const things = {
       for (let j = 0; j < n; j++) {
         const [x, y] = spot((j + 0.5) / n);
         if (x < -20 || x > S.W + 20) continue;
-        const tone = [c.warm, light(c.warm, 0.4), c.a, light(c.warm, 0.4)][j % 4],
-          on = 0.55 + 0.3 * Math.sin(S.beat * Math.PI + j * 1.9) + 0.3 * S.voice;
+        const tone = [c.warm, light(c.warm, 0.4), c.a, light(c.warm, 0.4)][
+            j % 4
+          ],
+          on =
+            0.55 + 0.3 * Math.sin(S.beat * Math.PI + j * 1.9) + 0.3 * S.voice;
         g.fillStyle = light(tone, 0.5);
         g.beginPath();
         g.arc(x, y + v.k * 0.012, v.k * 0.013, 0, TAU);
@@ -445,14 +574,28 @@ export const things = {
     draw(S, p) {
       const { v, c } = S;
       shade(S, p, 0.36);
-      ["#b0553f", "#4e7f86", "#d6a24a", "#6d4a72", "#c9bfae"].forEach((q, j) => {
-        const tone = c.see(q, 0.05);
-        box(v, { x: p.x + 0.02 * Math.sin(j * 3), z: p.z, y: table + j * 0.066, turn: 0.1 * Math.sin(j * 2.3) }, 0.46 - j * 0.035, 0.3, 0.06, {
-          color: tone,
-          top: light(tone, 0.15),
-          edge: fade("#ffffff", 0.18),
-        });
-      });
+      ["#b0553f", "#4e7f86", "#d6a24a", "#6d4a72", "#c9bfae"].forEach(
+        (q, j) => {
+          const tone = c.see(q, 0.05);
+          box(
+            v,
+            {
+              x: p.x + 0.02 * Math.sin(j * 3),
+              z: p.z,
+              y: table + j * 0.066,
+              turn: 0.1 * Math.sin(j * 2.3),
+            },
+            0.46 - j * 0.035,
+            0.3,
+            0.06,
+            {
+              color: tone,
+              top: light(tone, 0.15),
+              edge: fade("#ffffff", 0.18),
+            },
+          );
+        },
+      );
     },
   },
   Polaroids: {
@@ -481,7 +624,13 @@ export const things = {
           g.arc(0.03, -0.04, 0.025, 0, TAU);
           g.fill();
           g.fillStyle = "#0b0914";
-          for (let n = 0; n < 6; n++) g.fillRect(-0.09 + n * 0.03, 0.08 - 0.05 * hash(n + j * 9) - 0.01, 0.028, 0.05 * hash(n + j * 9) + 0.01);
+          for (let n = 0; n < 6; n++)
+            g.fillRect(
+              -0.09 + n * 0.03,
+              0.08 - 0.05 * hash(n + j * 9) - 0.01,
+              0.028,
+              0.05 * hash(n + j * 9) + 0.01,
+            );
         }),
       );
     },
@@ -519,7 +668,16 @@ export const things = {
       g.ellipse(0, k * 0.13, k * 0.145, k * 0.035, 0, 0, TAU);
       g.fill();
       g.restore();
-      glow(g, c.warm, X + k * 0.07, Y + k * 0.14, k * 0.5, k * 0.4, 0.6 * on, 0);
+      glow(
+        g,
+        c.warm,
+        X + k * 0.07,
+        Y + k * 0.14,
+        k * 0.5,
+        k * 0.4,
+        0.6 * on,
+        0,
+      );
       pool(v, c.warm, d[0] + 0.4, d[2] + 0.75, 0.9, 0.2 * on, 0);
     },
   },
@@ -534,7 +692,12 @@ export const things = {
         [0.16, 0.05, 0.21, 0.17, "#2f7a55", "#f4f0ea"],
         [-0.08, 0.02, 0.17, 0.13, "#e9e2d8", "#c03a35", 0.24],
       ].forEach(([dx, dz, s, h, tone, band, y = 0], j) => {
-        const q = { x: p.x + dx, z: p.z + dz, y: table + y, turn: 0.3 - j * 0.35 };
+        const q = {
+          x: p.x + dx,
+          z: p.z + dz,
+          y: table + y,
+          turn: 0.3 - j * 0.35,
+        };
         gift(S, q, s, h, c.see(tone, 0.1), c.see(band, 0.2));
       });
       void v;
@@ -552,10 +715,18 @@ export function gift(S, q, s, h, tone, band) {
     g.fillRect(24, 0, 12, 60);
     return p;
   });
-  box(v, q, s, s, h, { tex, color: tone, top: light(tone, 0.12), edge: fade(band, 0.6) });
+  box(v, q, s, s, h, {
+    tex,
+    color: tone,
+    top: light(tone, 0.12),
+    edge: fade(band, 0.6),
+  });
   const y = (q.y ?? 0) + h,
     r = s * 0.2;
-  for (const d of [-1, 1]) ball(v, q.x + d * r * 0.8, q.z, y + r * 0.45, r * 0.75, band, { squash: 0.7 });
+  for (const d of [-1, 1])
+    ball(v, q.x + d * r * 0.8, q.z, y + r * 0.45, r * 0.75, band, {
+      squash: 0.7,
+    });
 }
 
 // Finds room for what was picked. Portrait has space in front, landscape beside.
@@ -564,11 +735,15 @@ export function objects(S, push) {
     k = layout.k,
     bottom = layout.panel && !layout.panel.float ? layout.panel.y : layout.H;
   const zMax = (bottom - layout.cy) / (k * 0.6) - 0.3,
-    left = -(layout.panel?.float ? layout.cx - layout.panel.x - layout.panel.w : layout.cx) / k,
+    left =
+      -(layout.panel?.float
+        ? layout.cx - layout.panel.x - layout.panel.w
+        : layout.cx) / k,
     right = (layout.W - layout.cx) / k;
   const tall = [
-      [-0.9, -1.36],
-      [0.36, -1.38],
+      [Math.max(-0.9, left + 0.34), -1.34],
+      [Math.max(-0.92, left + 0.24), 1.16],
+      [0.3, -1.38],
       [-0.34, -1.38],
     ],
     low = [];
@@ -582,7 +757,7 @@ export function objects(S, push) {
   }
   if (zMax > 1.3) {
     const z = Math.min(1.68, zMax - 0.1);
-    low.push([-0.62, z], [0.6, z], [0.02, z + 0.08]);
+    low.push([-0.5, z], [0.6, z], [0.08, z + 0.08]);
   } else low.push([-0.75, 1.42], [1.1, 1.4]);
   for (const name of S.objects) {
     const thing = things[name];
@@ -592,13 +767,19 @@ export function objects(S, push) {
       continue;
     }
     if (thing.likes === "pair") {
-      for (const x of [Math.max(-1.62, Math.min(-1.02, left + 0.22)), Math.min(1.72, Math.max(1.42, right - 0.3))]) {
+      for (const x of [
+        Math.max(-1.62, Math.min(-1.02, left + 0.22)),
+        Math.min(1.72, Math.max(1.42, right - 0.3)),
+      ]) {
         const [a, b] = place(v, x, -1.42);
         push(b, () => thing.draw(S, { x: a, z: b }));
       }
       continue;
     }
-    const spot = (thing.likes === "tall" ? tall : low).shift() ?? tall.shift() ?? low.shift();
+    const spot =
+      (thing.likes === "tall" ? tall : low).shift() ??
+      tall.shift() ??
+      low.shift();
     if (!spot) continue;
     const [a, b] = place(v, ...spot);
     push(b, () => thing.draw(S, { x: a, z: b }));

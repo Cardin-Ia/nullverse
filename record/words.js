@@ -54,15 +54,47 @@ export function layoutFor(mode, W, H, want = {}) {
     height = H - ph;
   } else if (mode === "Captions") height = H * (wide ? 0.9 : 0.86);
   if (!code) size = wide ? 1 : 1.05;
-  const k = Math.min(width * 0.405 * size, height * (wide || !code ? 0.45 : 0.475)),
+  const k = Math.min(
+      width * 0.405 * size,
+      height * (wide || !code ? 0.45 : 0.475),
+    ),
     spare = height - 2.06 * k,
     cx = x0 + width * (wide ? 0.47 : 0.445 + (size > 1 ? 0.012 : 0)),
-    cy = 1.17 * k + spare * (mode === "Hidden" || mode === "Scene" ? 0.6 : code && !wide ? 0.7 : 0.56);
-  return { W, H, k, cx, cy, mx: x0 + width / 2, my: height * 0.52, panel, wide, u, mode, want };
+    cy =
+      1.17 * k +
+      spare *
+        (mode === "Hidden" || mode === "Scene"
+          ? 0.6
+          : code && !wide
+            ? 0.7
+            : 0.56);
+  return {
+    W,
+    H,
+    k,
+    cx,
+    cy,
+    mx: x0 + width / 2,
+    my: height * 0.52,
+    panel,
+    wide,
+    u,
+    mode,
+    want,
+  };
 }
 
 // ---- The program the song writes
-const ends = { Python: "py", JavaScript: "js", TypeScript: "ts", Ruby: "rb", Java: "java", C: "c", HTML: "html", Assembly: "asm" };
+const ends = {
+  Python: "py",
+  JavaScript: "js",
+  TypeScript: "ts",
+  Ruby: "rb",
+  Java: "java",
+  C: "c",
+  HTML: "html",
+  Assembly: "asm",
+};
 export function fileName(title, lang) {
   const base = (title || "untitled")
     .normalize("NFKD")
@@ -71,35 +103,103 @@ export function fileName(title, lang) {
     .replace(/['’]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, "_")
     .replace(/^_+|_+$/g, "");
-  return (Array.from(base).slice(0, 26).join("").replace(/_+$/, "") || "untitled") + "." + (ends[lang] ?? "py");
+  return (
+    (Array.from(base).slice(0, 26).join("").replace(/_+$/, "") || "untitled") +
+    "." +
+    (ends[lang] ?? "py")
+  );
 }
 const dash = { Python: "# ", Ruby: "# ", Assembly: "; ", HTML: "<!-- " };
-const remark = (lang, s) => (dash[lang] ?? "// ") + s + (lang === "HTML" ? " -->" : "");
+const remark = (lang, s) =>
+  (dash[lang] ?? "// ") + s + (lang === "HTML" ? " -->" : "");
 // A header for each part of the song.
 function opening(lang, name) {
   const camel = name.replace(/_(\w)/g, (_, a) => a.toUpperCase());
   return {
-    Python: [["key", "def "], ["fn", name], ["op", "(t):"]],
-    Ruby: [["key", "def "], ["fn", name], ["op", "(t)"]],
-    JavaScript: [["key", "function "], ["fn", camel], ["op", "(t) {"]],
-    TypeScript: [["key", "function "], ["fn", camel], ["op", "(t: "], ["num", "Time"], ["op", ") {"]],
-    Java: [["key", "void "], ["fn", camel], ["op", "("], ["key", "float "], ["op", "t) {"]],
-    C: [["key", "void "], ["fn", name], ["op", "("], ["key", "float "], ["op", "t) {"]],
-    HTML: [["key", "<section "], ["op", "id="], ["doc", '"' + name + '"'], ["key", ">"]],
-    Assembly: [["fn", name], ["op", ":"]],
+    Python: [
+      ["key", "def "],
+      ["fn", name],
+      ["op", "(t):"],
+    ],
+    Ruby: [
+      ["key", "def "],
+      ["fn", name],
+      ["op", "(t)"],
+    ],
+    JavaScript: [
+      ["key", "function "],
+      ["fn", camel],
+      ["op", "(t) {"],
+    ],
+    TypeScript: [
+      ["key", "function "],
+      ["fn", camel],
+      ["op", "(t: "],
+      ["num", "Time"],
+      ["op", ") {"],
+    ],
+    Java: [
+      ["key", "void "],
+      ["fn", camel],
+      ["op", "("],
+      ["key", "float "],
+      ["op", "t) {"],
+    ],
+    C: [
+      ["key", "void "],
+      ["fn", name],
+      ["op", "("],
+      ["key", "float "],
+      ["op", "t) {"],
+    ],
+    HTML: [
+      ["key", "<section "],
+      ["op", "id="],
+      ["doc", '"' + name + '"'],
+      ["key", ">"],
+    ],
+    Assembly: [
+      ["fn", name],
+      ["op", ":"],
+    ],
   }[lang];
 }
 const pad = { Assembly: "  " };
 // "rain.start(0.8)" as colored pieces, in the grammar of each language.
 function order(lang, s) {
-  if (lang === "HTML") return [["key", "<!-- "], ["com", s], ["key", " -->"]];
+  if (lang === "HTML")
+    return [
+      ["key", "<!-- "],
+      ["com", s],
+      ["key", " -->"],
+    ];
   if (lang === "Assembly") {
-    const [, a, b, c] = s.match(/^(\w+)\.(\w+)(?: = |\()?([^)]*)/) ?? [, "call", s, ""];
-    return [["key", "call "], ["fn", a + "_" + b], ["op", c ? ", " : ""], ["num", c]];
+    const [, a, b, c] = s.match(/^(\w+)\.(\w+)(?: = |\()?([^)]*)/) ?? [
+      ,
+      "call",
+      s,
+      "",
+    ];
+    return [
+      ["key", "call "],
+      ["fn", a + "_" + b],
+      ["op", c ? ", " : ""],
+      ["num", c],
+    ];
   }
   const out = [];
-  for (const m of s.matchAll(/([a-z_]\w*)(?=\()|(\d+\.?\d*|True|False)|([a-z_]\w*)|(\s+|[^\w\s]+)/gi))
-    out.push(m[1] ? ["fn", m[1]] : m[2] ? ["num", m[2]] : m[3] ? ["txt", m[3]] : ["op", m[4]]);
+  for (const m of s.matchAll(
+    /([a-z_]\w*)(?=\()|(\d+\.?\d*|True|False)|([a-z_]\w*)|(\s+|[^\w\s]+)/gi,
+  ))
+    out.push(
+      m[1]
+        ? ["fn", m[1]]
+        : m[2]
+          ? ["num", m[2]]
+          : m[3]
+            ? ["txt", m[3]]
+            : ["op", m[4]],
+    );
   if (lang !== "Python" && lang !== "Ruby") out.push(["op", ";"]);
   return out;
 }
@@ -119,7 +219,8 @@ function program(S, state, cols) {
   const add = (t, pieces, by, extra = {}) => {
     const line = [];
     let used = 0;
-    const flush = () => rows.push({ t, pieces: line.splice(0), by, ...extra, from: rows.length });
+    const flush = () =>
+      rows.push({ t, pieces: line.splice(0), by, ...extra, from: rows.length });
     for (const [tone, s] of pieces) {
       for (const bit of s.match(/\s+|\S+/gu) ?? []) {
         const n = Array.from(bit).length;
@@ -143,11 +244,26 @@ function program(S, state, cols) {
     said = 0;
   const enter = (p, t) => {
     if (p === part) return;
-    if (part) plain(t - 0.12, [["op", lang === "HTML" ? "</section>" : lang === "Ruby" ? "end" : /Python|Assembly/.test(lang) ? "" : "}"]]);
+    if (part)
+      plain(t - 0.12, [
+        [
+          "op",
+          lang === "HTML"
+            ? "</section>"
+            : lang === "Ruby"
+              ? "end"
+              : /Python|Assembly/.test(lang)
+                ? ""
+                : "}",
+        ],
+      ]);
     part = p;
     names[p.type] = (names[p.type] ?? 0) + 1;
     const n = names[p.type];
-    plain(t - 0.08, opening(lang, p.type + (n > 1 || (p.type === "verse") ? "_" + n : "")));
+    plain(
+      t - 0.08,
+      opening(lang, p.type + (n > 1 || p.type === "verse" ? "_" + n : "")),
+    );
     said = 0;
   };
   const num = (v) => (Math.round(v * 100) / 100).toString();
@@ -155,24 +271,53 @@ function program(S, state, cols) {
   const chores = [
     (t) => hero + ".speed = " + num(0.4 + 1.5 * song.energy(t)),
     (t) => "windows.lit = " + num(0.2 + 0.7 * song.partLevel(t)),
-    () => "groove.turn(beats=" + ({ "16 beats": 16, "64 beats": 64 }[record.spin] ?? 32) + ")",
-    (t) => (set.verbs ?? ["street.wake"])[Math.floor(hash(t * 10) * (set.verbs?.length ?? 1))] + "(" + num(song.trip(t)) + ")",
+    () =>
+      "groove.turn(beats=" +
+      ({ "16 beats": 16, "64 beats": 64 }[record.spin] ?? 32) +
+      ")",
+    (t) =>
+      (set.verbs ?? ["street.wake"])[
+        Math.floor(hash(t * 10) * (set.verbs?.length ?? 1))
+      ] +
+      "(" +
+      num(song.trip(t)) +
+      ")",
     (t) => "kick.push(" + num(0.3 + 0.6 * song.partLevel(t)) + ")",
     () => "arm.track(t)",
     (t) => "sky.glow = " + num(0.5 + 0.5 * song.partLevel(t)),
   ];
   let chore = 0;
   const fill = (a, b) => {
-    const step = song.beat * Math.max(4, 2 ** Math.round(Math.log2(2.6 / song.beat)));
-    for (let t = a + step * 0.5; t < b - step * 0.4 && rows.length < 1200; t += step) {
+    const step =
+      song.beat * Math.max(4, 2 ** Math.round(Math.log2(2.6 / song.beat)));
+    for (
+      let t = a + step * 0.5;
+      t < b - step * 0.4 && rows.length < 1200;
+      t += step
+    ) {
       enter(song.partAt(t), t);
-      plain(t, [["op", tab], ...order(lang, chores[(chore++ * 3 + 1) % chores.length](t))]);
+      plain(t, [
+        ["op", tab],
+        ...order(lang, chores[(chore++ * 3 + 1) % chores.length](t)),
+      ]);
     }
   };
-  if (lang === "Python") plain(0.25 * song.short, [["key", "import "], ["txt", "record"]]);
-  else plain(0.25 * song.short, [["com", remark(lang, "a record that plays itself")]]);
+  if (lang === "Python")
+    plain(0.25 * song.short, [
+      ["key", "import "],
+      ["txt", "record"],
+    ]);
+  else
+    plain(0.25 * song.short, [
+      ["com", remark(lang, "a record that plays itself")],
+    ]);
   if (lang === "Python") {
-    plain(1.3 * song.short, [["key", "from "], ["txt", "record "], ["key", "import "], ["txt", hero + ", home"]]);
+    plain(1.3 * song.short, [
+      ["key", "from "],
+      ["txt", "record "],
+      ["key", "import "],
+      ["txt", hero + ", home"],
+    ]);
     plain(2.1 * song.short, [["op", ""]]);
   }
   const sung = state.cues.filter((q) => q.text.trim() && q.t < song.duration);
@@ -202,7 +347,14 @@ function program(S, state, cols) {
       line = { ...q, code: tab + a + "{words}" + b };
     }
     said++;
-    const whole = typed(line, 1e9, 1e9, lang, style === "Docstrings" ? "Calls" : style, i);
+    const whole = typed(
+      line,
+      1e9,
+      1e9,
+      lang,
+      style === "Docstrings" ? "Calls" : style,
+      i,
+    );
     const parts = whole.parts.filter(([, s]) => s);
     const text = [];
     let row = [];
@@ -212,24 +364,46 @@ function program(S, state, cols) {
         if (v) row.push([tone ?? ["fn", "num", "doc", "op"][role], v]);
       });
     text.push(row);
-    const indent = style === "Docstrings" || text[0]?.[0]?.[1]?.startsWith(tab) ? [] : [["op", tab]];
+    const indent =
+      style === "Docstrings" || text[0]?.[0]?.[1]?.startsWith(tab)
+        ? []
+        : [["op", tab]];
     let offset = 0;
     text.forEach((r) => {
       const n0 = r.reduce((a, [, s]) => a + Array.from(s).length, 0);
-      add(q.t, [...indent, ...r], { q: line, end, lang, style: style === "Docstrings" ? "Calls" : style, i, offset, indent: indent.length ? tab.length : 0 });
+      add(q.t, [...indent, ...r], {
+        q: line,
+        end,
+        lang,
+        style: style === "Docstrings" ? "Calls" : style,
+        i,
+        offset,
+        indent: indent.length ? tab.length : 0,
+      });
       offset += n0;
     });
     const acts = byLine[i]?.filter((a) => triggers[a.name].code) ?? [];
     if (acts[0]) {
-      const at = Math.min(Math.max(acts[0].t + 0.25, (q.words?.at(-1)?.end ?? q.t + 1) - 0.1), end - 0.25);
-      plain(Math.max(q.t + 0.3, at), [["op", tab], ...order(lang, triggers[acts[0].name].code.replaceAll("{hero}", hero))]);
+      const at = Math.min(
+        Math.max(acts[0].t + 0.25, (q.words?.at(-1)?.end ?? q.t + 1) - 0.1),
+        end - 0.25,
+      );
+      plain(Math.max(q.t + 0.3, at), [
+        ["op", tab],
+        ...order(lang, triggers[acts[0].name].code.replaceAll("{hero}", hero)),
+      ]);
     }
     last = q.words?.at(-1)?.end ?? q.t + 2;
   });
   if (song.arrive - last > 6) fill(last, song.arrive - 1);
-  plain(Math.max(last + 0.2, song.arrive), [["op", tab], ["key", "return "], ["txt", "home"]]);
+  plain(Math.max(last + 0.2, song.arrive), [
+    ["op", tab],
+    ["key", "return "],
+    ["txt", "home"],
+  ]);
   // Time never runs backwards down the page.
-  for (let j = 1; j < rows.length; j++) rows[j].t = Math.max(rows[j].t, rows[j - 1].t);
+  for (let j = 1; j < rows.length; j++)
+    rows[j].t = Math.max(rows[j].t, rows[j - 1].t);
   // How far into its line each wrapped row starts.
   let group = null,
     n = 0;
@@ -247,10 +421,18 @@ function program(S, state, cols) {
 // How many letters of a row are out by now.
 function typedBy(r, t) {
   if (t < r.t) return 0;
-  if (!r.by) return Math.floor(r.size * clamp((t - r.t) / r.quick)) || (t >= r.t ? 1 : 0);
+  if (!r.by)
+    return (
+      Math.floor(r.size * clamp((t - r.t) / r.quick)) || (t >= r.t ? 1 : 0)
+    );
   const { q, end, lang, style, i, offset, indent } = r.by;
   const { parts } = typed(q, t, end, lang, style, i);
-  const n = Array.from(parts.map((p) => p[1]).join("").replace(/\n/g, "")).length;
+  const n = Array.from(
+    parts
+      .map((p) => p[1])
+      .join("")
+      .replace(/\n/g, ""),
+  ).length;
   return Math.min(r.size, Math.max(0, n - offset + indent - r.skip + r.lead));
 }
 function paletteOf(S) {
@@ -279,14 +461,23 @@ function editor(S, state) {
     bar = size * 2.5,
     gutter = size * 3.1,
     left = p.float ? size * 0.7 : -size * 0.2;
-  const cols = Math.max(18, Math.floor((p.w - left - gutter - size * 0.6) / adv)),
+  const cols = Math.max(
+      18,
+      Math.floor((p.w - left - gutter - size * 0.6) / adv),
+    ),
     rows = program(S, state, cols);
   g.save();
   g.textBaseline = "middle";
   g.textAlign = "left";
   if (p.float) {
     g.globalAlpha = 0.55;
-    g.drawImage(softShadow(), p.x - p.w * 0.2, p.y - p.h * 0.1, p.w * 1.4, p.h * 1.28);
+    g.drawImage(
+      softShadow(),
+      p.x - p.w * 0.2,
+      p.y - p.h * 0.1,
+      p.w * 1.4,
+      p.h * 1.28,
+    );
     g.globalAlpha = 1;
     g.beginPath();
     g.roundRect(p.x, p.y, p.w, p.h, size * 0.7);
@@ -320,7 +511,8 @@ function editor(S, state) {
   }
   g.font = "500 " + size.toFixed(2) + 'px "IBM Plex Mono"';
   // Counts the same in the preview and the video.
-  const fps = (29.9 + 0.1 * (hash(Math.floor(t / 2.7)) > 0.35)).toFixed(1) + " fps",
+  const fps =
+      (29.9 + 0.1 * (hash(Math.floor(t / 2.7)) > 0.35)).toFixed(1) + " fps",
     right = p.x + p.w - size * 1.1;
   g.textAlign = "right";
   g.fillStyle = "#77738a";
@@ -339,21 +531,31 @@ function editor(S, state) {
   const room = right - fw - adv * 9.5 - (dx + size * 3.4);
   let name = fileName(state.title, state.record.lang ?? "Python");
   const most = Math.floor(room / adv);
-  if (name.length > most) name = name.slice(0, Math.max(4, most - 4)) + "…" + name.slice(name.lastIndexOf("."));
+  if (name.length > most)
+    name =
+      name.slice(0, Math.max(4, most - 4)) +
+      "…" +
+      name.slice(name.lastIndexOf("."));
   g.fillText(name, dx + size * 3.4, by);
   // ---- The page
   g.beginPath();
   g.rect(p.x, p.y + bar + 1, p.w, p.h - bar);
   g.clip();
   let now = -1;
-  for (let lo = 0, hi = rows.length; lo < hi; ) {
+  for (let lo = 0, hi = rows.length; lo < hi;) {
     const m = (lo + hi) >> 1;
     if (rows[m].t <= t) ((now = m), (lo = m + 1));
     else hi = m;
   }
   // Wrapped lines share a start. The one being typed is the live one.
   let live = now;
-  while (live > 0 && rows[live].by && rows[live].by === rows[live - 1].by && typedBy(rows[live], t) <= rows[live].lead) live--;
+  while (
+    live > 0 &&
+    rows[live].by &&
+    rows[live].by === rows[live - 1].by &&
+    typedBy(rows[live], t) <= rows[live].lead
+  )
+    live--;
   const first = p.y + bar + row * 0.95,
     visible = (p.h - bar) / row,
     keepAt = Math.max(2, Math.floor(visible * 0.5));
@@ -361,9 +563,16 @@ function editor(S, state) {
   const at = rows[Math.max(0, now)]?.t ?? 0;
   let batch = now;
   while (batch > 0 && at - rows[batch - 1].t < 0.02) batch--;
-  const scroll = Math.max(0, mix(batch - 1, now, ease((t - at) / 0.3)) - keepAt);
+  const scroll = Math.max(
+    0,
+    mix(batch - 1, now, ease((t - at) / 0.3)) - keepAt,
+  );
   const X = p.x + left + gutter;
-  for (let j = Math.max(0, Math.floor(scroll) - 1); j < Math.min(rows.length, scroll + visible + 2); j++) {
+  for (
+    let j = Math.max(0, Math.floor(scroll) - 1);
+    j < Math.min(rows.length, scroll + visible + 2);
+    j++
+  ) {
     const r = rows[j],
       y = first + (j - scroll) * row,
       ahead = j > live;
@@ -376,7 +585,11 @@ function editor(S, state) {
     g.textAlign = "right";
     g.fillText(j + 1, X - size * 0.95, y);
     g.textAlign = "left";
-    const out = ahead ? 0 : j < live && (!r.by || rows[live].by !== r.by) ? r.size : typedBy(r, t);
+    const out = ahead
+      ? 0
+      : j < live && (!r.by || rows[live].by !== r.by)
+        ? r.size
+        : typedBy(r, t);
     let n = 0,
       x = X;
     const past = 1 - 0.36 * clamp((live - j) / 6);
@@ -388,7 +601,11 @@ function editor(S, state) {
         g.fillStyle = tone[kind];
         if (shown > 0) {
           g.globalAlpha = (kind === "op" ? 0.85 : 1) * past;
-          g.fillText(shown === chars.length ? s : chars.slice(0, shown).join(""), x, y);
+          g.fillText(
+            shown === chars.length ? s : chars.slice(0, shown).join(""),
+            x,
+            y,
+          );
         }
         if (shown < chars.length) {
           // What comes next waits in the dark.
@@ -404,7 +621,12 @@ function editor(S, state) {
       if (on) {
         g.globalAlpha = 1;
         g.fillStyle = S.c.a;
-        g.fillRect(X + out * adv + adv * 0.1, y - size * 0.58, Math.max(1.5, size * 0.13), size * 1.12);
+        g.fillRect(
+          X + out * adv + adv * 0.1,
+          y - size * 0.58,
+          Math.max(1.5, size * 0.13),
+          size * 1.12,
+        );
       }
     }
   }
@@ -452,9 +674,13 @@ function setRows(g, words, room, most) {
   for (let n = 1; n <= most; n++) {
     const rows = [],
       goal = width(0, words.length) / n;
-    for (let a = 0; a < words.length; ) {
+    for (let a = 0; a < words.length;) {
       let b = a + 1;
-      while (b < words.length && (rows.length === n - 1 || width(a, b + 1) <= goal * 1.06)) b++;
+      while (
+        b < words.length &&
+        (rows.length === n - 1 || width(a, b + 1) <= goal * 1.06)
+      )
+        b++;
       rows.push([a, b]);
       a = b;
     }
@@ -480,7 +706,10 @@ function captions(S, state) {
   }
   rows ??= [[0, words.length]];
   const step = size * 1.2,
-    base = H * (layout.wide ? 0.93 : 0.915) - (rows.length - 1) * step + (1 - show) * size * 0.25;
+    base =
+      H * (layout.wide ? 0.93 : 0.915) -
+      (rows.length - 1) * step +
+      (1 - show) * size * 0.25;
   g.save();
   const m = g.createLinearGradient(0, base - size * 3.2, 0, H);
   m.addColorStop(0, "#04030a00");
@@ -516,7 +745,11 @@ export function signsIn(S, push, state) {
   const { t, c } = S,
     line = lineAt(state, t);
   push(-1.16, () => billboard(S, line, state));
-  for (let i = Math.max(0, (line?.i ?? state.cues.length - 1) - 3); i < state.cues.length; i++) {
+  for (
+    let i = Math.max(0, (line?.i ?? state.cues.length - 1) - 3);
+    i < state.cues.length;
+    i++
+  ) {
     const q = state.cues[i];
     if (q.t > t) break;
     const words = q.text.match(/\S+/gu) ?? [];
@@ -536,11 +769,22 @@ export function signsIn(S, push, state) {
       r = Math.min(0.93, Math.max(0.33, p.r + side * 0.13)),
       spot = S.polar(r, p.a),
       up = settle(age / 0.7) * (1 - ease((age - 8) / 1)),
-      text = words[best].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").toUpperCase();
+      text = words[best]
+        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+        .toUpperCase();
     push(spot.z + 0.01, () => {
       const y = 0.17 * up,
         tone = [c.a, c.b, c.warm][i % 3];
-      poly(S.v, [[spot.x, 0, spot.z], [spot.x, y, spot.z]], null, c.see("#5a5568"), 0.006);
+      poly(
+        S.v,
+        [
+          [spot.x, 0, spot.z],
+          [spot.x, y, spot.z],
+        ],
+        null,
+        c.see("#5a5568"),
+        0.006,
+      );
       board(S, spot.x, spot.z, y, text, tone, 0.034 * up, 0.7 + 0.4 * S.kick);
     });
   }
@@ -557,7 +801,13 @@ function billboard(S, line, state) {
     y = foot - h - 0.13 * k;
   g.save();
   g.fillStyle = dark(c.trim, 0.72);
-  for (const x of [0.18, 0.82]) g.fillRect(X0 + w * x - k * 0.014, y + h * 0.9, k * 0.028, foot - y - h * 0.9);
+  for (const x of [0.18, 0.82])
+    g.fillRect(
+      X0 + w * x - k * 0.014,
+      y + h * 0.9,
+      k * 0.028,
+      foot - y - h * 0.9,
+    );
   g.fillStyle = "#07060ce6";
   g.beginPath();
   g.roundRect(X0, y, w, h, k * 0.035);
@@ -571,7 +821,16 @@ function billboard(S, line, state) {
   g.lineWidth = Math.max(1, k * 0.0035);
   g.stroke();
   g.globalAlpha = 1;
-  glow(g, c.a, X0 + w / 2, y + h / 2, w * 0.85, h * 1.4, 0.3 + 0.18 * S.kick, 0);
+  glow(
+    g,
+    c.a,
+    X0 + w / 2,
+    y + h / 2,
+    w * 0.85,
+    h * 1.4,
+    0.3 + 0.18 * S.kick,
+    0,
+  );
   // Bulbs run round the frame with the beat.
   for (let j = 0; j < 30; j++) {
     const u = (j + 0.5) / 30,
@@ -605,7 +864,10 @@ function billboard(S, line, state) {
       const at = line?.q.words?.[j],
         lit = !line ? 1 : at ? clamp((t - at.start) / 0.1) : 1,
         // A tube takes a moment to catch.
-        flick = lit && at && t - at.start < 0.22 ? 0.55 + 0.45 * (Math.floor(t * 40) % 2) : 1,
+        flick =
+          lit && at && t - at.start < 0.22
+            ? 0.55 + 0.45 * (Math.floor(t * 40) % 2)
+            : 1,
         tone = j % 3 === 2 ? c.b : r % 2 ? c.warm : c.a;
       g.globalAlpha = 0.14 + 0.86 * lit * flick * on;
       g.shadowColor = tone;
@@ -627,9 +889,12 @@ function card(S, state) {
   if (!name && !art) return;
   const u = layout.u,
     s = 118 * u,
-    x = (layout.wide && layout.panel ? layout.panel.x : 48 * u),
+    x = layout.wide && layout.panel ? layout.panel.x : 48 * u,
     y = layout.wide && layout.panel ? 0 : 52 * u;
-  const top = layout.wide && layout.panel ? Math.max(18 * u, layout.panel.y - s - 22 * u) : y;
+  const top =
+    layout.wide && layout.panel
+      ? Math.max(18 * u, layout.panel.y - s - 22 * u)
+      : y;
   g.save();
   g.textBaseline = "middle";
   g.textAlign = "left";
@@ -645,7 +910,17 @@ function card(S, state) {
     g.fill();
     g.clip();
     g.shadowBlur = 0;
-    g.drawImage(art, (art.width - q) / 2, (art.height - q) / 2, q, q, x, top, s, s);
+    g.drawImage(
+      art,
+      (art.width - q) / 2,
+      (art.height - q) / 2,
+      q,
+      q,
+      x,
+      top,
+      s,
+      s,
+    );
     g.restore();
     at += s + 26 * u;
   }
@@ -658,18 +933,26 @@ function card(S, state) {
     g.font = "700 " + size + 'px "Space Grotesk"';
     g.fillStyle = "#ffffff";
     let text = name;
-    while (text.length > 4 && g.measureText(text).width > room) text = text.slice(0, -2).trimEnd() + "…";
+    while (text.length > 4 && g.measureText(text).width > room)
+      text = text.slice(0, -2).trimEnd() + "…";
     g.fillText(text, at, top + (art ? s * 0.38 : size * 0.6));
     g.font = "500 " + 23 * u + 'px "IBM Plex Mono"';
     g.fillStyle = light(S.c.a, 0.35);
-    g.fillText("side A · " + S.set.name.toLowerCase(), at, top + (art ? s * 0.38 : size * 0.6) + size * 0.86);
+    g.fillText(
+      "side A · " + S.set.name.toLowerCase(),
+      at,
+      top + (art ? s * 0.38 : size * 0.6) + size * 0.86,
+    );
   }
   g.restore();
 }
 function mark(S) {
   const { g, W, H, layout } = S,
     u = layout.u,
-    y = layout.panel && !layout.panel.float ? layout.panel.y - 62 * u : H - 74 * u;
+    y =
+      layout.panel && !layout.panel.float
+        ? layout.panel.y - 62 * u
+        : H - 74 * u;
   g.save();
   g.textAlign = "center";
   g.textBaseline = "middle";

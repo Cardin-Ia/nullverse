@@ -3,8 +3,19 @@
 // the line where wall meets desk, up is negative. desk paints the table top. live
 // adds what moves; at(x, y) gives a place on the wall in pixels. Add an entry and
 // the menus, the Auto Director and sharing know it.
-import { TAU, blend, clamp, dark, fade, glow, hash, light, mix, stream, wrap } from "./space.js";
-
+import {
+  TAU,
+  blend,
+  clamp,
+  dark,
+  fade,
+  glow,
+  hash,
+  light,
+  mix,
+  stream,
+  wrap,
+} from "./space.js";
 
 export const wash = (g, x, y, w, h, stops, across) => {
   const m = across
@@ -44,7 +55,12 @@ function spines(g, c, x, y, w, h, seed, tones) {
     if (r() < 0.6) {
       g.globalAlpha = 0.45;
       g.fillStyle = light(tone, 0.6);
-      g.fillRect(at + s * 0.3, top + h * (0.1 + r() * 0.3), s * 0.35, h * (0.15 + r() * 0.35));
+      g.fillRect(
+        at + s * 0.3,
+        top + h * (0.1 + r() * 0.3),
+        s * 0.35,
+        h * (0.15 + r() * 0.35),
+      );
     }
     at += s;
   }
@@ -93,18 +109,19 @@ function plant(g, c, x, y, s, tone, seed = 1) {
 function skyline(g, x0, x1, y, h, tone, seed, step = 0.1) {
   const r = stream(seed);
   g.fillStyle = tone;
-  for (let x = x0; x < x1; ) {
+  for (let x = x0; x < x1;) {
     const w = step * (0.6 + r());
     const H = h * (0.3 + 0.7 * r());
     g.fillRect(x, y - H, w * 0.96, H);
-    if (r() > 0.7) g.fillRect(x + w * 0.45, y - H - h * 0.14, w * 0.05, h * 0.14);
+    if (r() > 0.7)
+      g.fillRect(x + w * 0.45, y - H - h * 0.14, w * 0.05, h * 0.14);
     x += w;
   }
 }
 function skylights(g, c, x0, x1, y, h, seed, step = 0.1, strength = 1) {
   const r = stream(seed),
     l = stream(seed + 5);
-  for (let x = x0; x < x1; ) {
+  for (let x = x0; x < x1;) {
     const w = step * (0.6 + r()),
       H = h * (0.3 + 0.7 * r());
     r();
@@ -126,8 +143,14 @@ function sash(g, tone, x, y, w, h, nx, ny, bar = 0.03) {
   g.fillRect(x - bar, y - bar, w + 2 * bar, bar);
   g.fillRect(x - bar, y + h, w + 2 * bar, bar);
   for (let i = 0; i <= nx; i++)
-    g.fillRect(x + (w * i) / nx - (i ? (i === nx ? 0 : bar / 2) : bar), y, bar * (i && i < nx ? 0.7 : 1), h);
-  for (let j = 1; j < ny; j++) g.fillRect(x, y + (h * j) / ny - bar * 0.3, w, bar * 0.6);
+    g.fillRect(
+      x + (w * i) / nx - (i ? (i === nx ? 0 : bar / 2) : bar),
+      y,
+      bar * (i && i < nx ? 0.7 : 1),
+      h,
+    );
+  for (let j = 1; j < ny; j++)
+    g.fillRect(x, y + (h * j) / ny - bar * 0.3, w, bar * 0.6);
 }
 
 // Stars, or specks, inside a rectangle.
@@ -145,7 +168,11 @@ const dotted = (g, c, x, y, w, h, n, seed, strength = 1) => {
 // Open sky for this time of day.
 function heaven(g, c, x, y, w, h, deep = 1) {
   const [top, mid, low] = {
-    Night: [dark(c.wall, 0.55), blend(c.wall, c.shelf, 0.3), blend(c.shelf, c.a, 0.32)],
+    Night: [
+      dark(c.wall, 0.55),
+      blend(c.wall, c.shelf, 0.3),
+      blend(c.shelf, c.a, 0.32),
+    ],
     Dawn: ["#5a6aa8", "#d59bb8", "#ffd0a8"],
     Day: ["#4f9be0", "#9ccdf2", "#e4f2fb"],
     Sunset: ["#3b2a68", "#c4517a", "#ffa45c"],
@@ -170,7 +197,8 @@ function boards(g, tone, { l, r, d }, grain = 0.7) {
     g.lineWidth = 0.004 + 0.012 * n();
     g.beginPath();
     g.moveTo(l, y);
-    for (let x = l; x < r; x += 0.5) g.lineTo(x + 0.5, y + 0.02 * Math.sin(x * 2.3 + j));
+    for (let x = l; x < r; x += 0.5)
+      g.lineTo(x + 0.5, y + 0.02 * Math.sin(x * 2.3 + j));
     g.stroke();
   }
   if (grain > 0.3)
@@ -203,7 +231,11 @@ function neon(g, color, s, x, y, size) {
 // Made-up covers and posters: a few shapes in the scene's colors.
 function art(g, c, x, y, s, seed, h = s) {
   const r = stream(seed * 31 + 7),
-    pick = () => c.see([c.a, c.b, c.warm, c.trim, "#f1eadb", "#1a1626"][Math.floor(r() * 6)], 0.12);
+    pick = () =>
+      c.see(
+        [c.a, c.b, c.warm, c.trim, "#f1eadb", "#1a1626"][Math.floor(r() * 6)],
+        0.12,
+      );
   g.save();
   g.beginPath();
   g.rect(x, y, s, h);
@@ -224,10 +256,17 @@ function art(g, c, x, y, s, seed, h = s) {
       g.lineTo(x + s * r(), y + h * r() * 0.6);
       g.lineTo(x + s * r(), y + h);
       g.fill();
-    } else if (kind === 3) g.fillRect(x + s * r() * 0.8, y + h * r() * 0.8, s * 0.3, s * 0.3);
+    } else if (kind === 3)
+      g.fillRect(x + s * r() * 0.8, y + h * r() * 0.8, s * 0.3, s * 0.3);
     else {
       g.beginPath();
-      g.arc(x + s * (0.2 + 0.6 * r()), y + h * (0.2 + 0.5 * r()), s * 0.18 * r() + s * 0.04, 0, TAU);
+      g.arc(
+        x + s * (0.2 + 0.6 * r()),
+        y + h * (0.2 + 0.5 * r()),
+        s * 0.18 * r() + s * 0.04,
+        0,
+        TAU,
+      );
       g.fill();
     }
   }
@@ -280,11 +319,26 @@ export const backdrops = {
         [0.55, c.wall],
         [1, light(c.wall, 0.07)],
       ]);
-      const tones = [c.shelf, blend(c.shelf, c.a, 0.25), blend(c.shelf, c.b, 0.14), dark(c.shelf, 0.35), light(c.shelf, 0.16)];
+      const tones = [
+        c.shelf,
+        blend(c.shelf, c.a, 0.25),
+        blend(c.shelf, c.b, 0.14),
+        dark(c.shelf, 0.35),
+        light(c.shelf, 0.16),
+      ];
       // Shelves climb as high as the picture goes.
       for (let j = 0, y = -0.8; y > -u - 1; j++, y -= 0.74) {
         plank(g, c, l, y, r - l, dark(c.shelf, 0.45));
-        spines(g, c, -0.44 + (j % 2) * -0.5, y - 0.56, r + 0.6, 0.56, 40 + j, tones);
+        spines(
+          g,
+          c,
+          -0.44 + (j % 2) * -0.5,
+          y - 0.56,
+          r + 0.6,
+          0.56,
+          40 + j,
+          tones,
+        );
         if (j % 2 === 0) {
           wash(g, l, y - 0.6, -0.44 - l, 0.6, [
             [0, dark(c.wall, 0.5)],
@@ -356,7 +410,10 @@ export const backdrops = {
     live(S, at) {
       const { g, c } = S;
       for (const [i, x] of [-0.178, 0.147].entries()) {
-        const a = -Math.PI / 2 - 0.75 + 1.4 * clamp(0.2 + 0.55 * S.bass + 0.35 * (i ? S.snare : S.kick));
+        const a =
+          -Math.PI / 2 -
+          0.75 +
+          1.4 * clamp(0.2 + 0.55 * S.bass + 0.35 * (i ? S.snare : S.kick));
         const [X, Y] = at(x, -0.012),
           l = 0.145 * S.v.k;
         g.strokeStyle = "#1a0716";
@@ -381,7 +438,8 @@ export const backdrops = {
       skyline(g, l, r, 0, 0.58, blend(c.wall, "#05040a", 0.5), 19, 0.12);
       skylights(g, c, l, r, 0, 0.58, 19, 0.12, 1);
       const wood = blend(c.see("#e8dfe6"), c.wall, 0.42);
-      for (let x = -3.72; x < r; x += 1.86) sash(g, wood, x + 0.05, -2.9, 1.76, 2.86, 2, 2, 0.045);
+      for (let x = -3.72; x < r; x += 1.86)
+        sash(g, wood, x + 0.05, -2.9, 1.76, 2.86, 2, 2, 0.045);
       // Curtains gather at the sides.
       for (const s of [-1, 1])
         for (let j = 0; j < 9; j++) {
@@ -397,12 +455,31 @@ export const backdrops = {
       // Red lamps on the far towers and a plane crossing now and then.
       const { g, c, t } = S;
       for (let j = 0; j < 8; j++) {
-        const [x, y] = at(-1.9 + j * 0.55 + 0.2 * hash(j), -0.62 - 0.35 * hash(j * 3));
-        glow(g, "#ff4a3a", x, y, 0.035 * S.v.k, 0.035 * S.v.k, c.night * (0.25 + 0.7 * S.blink(hash(j * 5))));
+        const [x, y] = at(
+          -1.9 + j * 0.55 + 0.2 * hash(j),
+          -0.62 - 0.35 * hash(j * 3),
+        );
+        glow(
+          g,
+          "#ff4a3a",
+          x,
+          y,
+          0.035 * S.v.k,
+          0.035 * S.v.k,
+          c.night * (0.25 + 0.7 * S.blink(hash(j * 5))),
+        );
       }
       const u = wrap(t / 26 + 0.3, 1),
         [px, py] = at(-2.6 + 5.2 * u, -1.72 + 0.25 * u);
-      glow(g, "#ffffff", px, py, 0.03 * S.v.k, 0.03 * S.v.k, wrap(t, 1) < 0.16 ? 0.9 : 0.25);
+      glow(
+        g,
+        "#ffffff",
+        px,
+        py,
+        0.03 * S.v.k,
+        0.03 * S.v.k,
+        wrap(t, 1) < 0.16 ? 0.9 : 0.25,
+      );
     },
   },
   "Bedroom Desk": {
@@ -413,19 +490,36 @@ export const backdrops = {
         [0, dark(wall, 0.3)],
         [1, light(wall, 0.05)],
       ]);
-      for (let x = Math.floor(l / 0.34) * 0.34; x < r; x += 0.34) rect(g, fade("#000000", 0.14), x, -u, 0.012, u);
+      for (let x = Math.floor(l / 0.34) * 0.34; x < r; x += 0.34)
+        rect(g, fade("#000000", 0.14), x, -u, 0.012, u);
       // A small window with the night in it.
       heaven(g, c, 0.98, -1.75, 0.86, 1.0, 1);
       dotted(g, c, 0.98, -1.75, 0.86, 0.6, 40, 3, c.night);
       skyline(g, 0.98, 1.84, -0.75, 0.3, dark(c.wall, 0.4), 5, 0.09);
-      sash(g, blend(c.see("#cfc3cc"), c.wall, 0.45), 0.98, -1.75, 0.86, 1.0, 2, 2, 0.04);
+      sash(
+        g,
+        blend(c.see("#cfc3cc"), c.wall, 0.45),
+        0.98,
+        -1.75,
+        0.86,
+        1.0,
+        2,
+        2,
+        0.04,
+      );
       poster(g, c, -0.62, -1.3, 0.42, 0.58, 1);
       poster(g, c, -0.1, -1.18, 0.34, 0.46, 2);
       poster(g, c, 0.34, -1.36, 0.46, 0.6, 3);
       poster(g, c, -1.72, -1.24, 0.5, 0.68, 4);
       poster(g, c, 2.2, -1.2, 0.5, 0.66, 5);
       plank(g, c, l, -1.62, r - l, c.see("#8a5f3e"));
-      const books = [c.see("#b0553f"), c.see("#d6a24a"), c.see("#4e7f86"), c.see("#c9bfae"), c.see("#6d4a72")];
+      const books = [
+        c.see("#b0553f"),
+        c.see("#d6a24a"),
+        c.see("#4e7f86"),
+        c.see("#c9bfae"),
+        c.see("#6d4a72"),
+      ];
       spines(g, c, -1.0, -2.02, 0.9, 0.4, 61, books);
       spines(g, c, 0.3, -1.98, 0.7, 0.36, 67, books);
       spines(g, c, -2.6, -2.0, 1.1, 0.38, 71, books);
@@ -493,8 +587,22 @@ export const backdrops = {
           const turned = (Math.round(x / 0.4) + j) % 2;
           for (let n = 0; n < 4; n++)
             turned
-              ? wash(g, x + n * 0.096 + 0.008, y + 0.008, 0.09, 0.384, [[0, light(wall, 0.12)], [1, dark(wall, 0.4)]], true)
-              : wash(g, x + 0.008, y + n * 0.096 + 0.008, 0.384, 0.09, [[0, light(wall, 0.12)], [1, dark(wall, 0.4)]]);
+              ? wash(
+                  g,
+                  x + n * 0.096 + 0.008,
+                  y + 0.008,
+                  0.09,
+                  0.384,
+                  [
+                    [0, light(wall, 0.12)],
+                    [1, dark(wall, 0.4)],
+                  ],
+                  true,
+                )
+              : wash(g, x + 0.008, y + n * 0.096 + 0.008, 0.384, 0.09, [
+                  [0, light(wall, 0.12)],
+                  [1, dark(wall, 0.4)],
+                ]);
         }
       for (const x of [-0.98, 0.04]) {
         rect(g, "#06060a", x, -0.98, 0.94, 0.66, 0.02);
@@ -503,7 +611,15 @@ export const backdrops = {
         rect(g, "#181822", x + 0.26, -0.09, 0.42, 0.05, 0.02);
       }
       for (const x of [-1.62, 1.52, -2.7, 2.6]) {
-        rect(g, blend("#15151d", c.wall, 0.2), x - 0.21, -0.78, 0.42, 0.74, 0.02);
+        rect(
+          g,
+          blend("#15151d", c.wall, 0.2),
+          x - 0.21,
+          -0.78,
+          0.42,
+          0.74,
+          0.02,
+        );
         for (const [y, s, tone] of [
           [-0.6, 0.075, "#2b2b35"],
           [-0.29, 0.155, "#d9b53a"],
@@ -524,8 +640,32 @@ export const backdrops = {
       }
     },
     lit(g, c, { l, r }) {
-      wash(g, l, -1.115, r - l, 0.028, [[0, c.a], [0.5, c.b], [1, c.a]], true);
-      wash(g, l, -0.02, r - l, 0.014, [[0, c.b], [0.5, c.a], [1, c.b]], true);
+      wash(
+        g,
+        l,
+        -1.115,
+        r - l,
+        0.028,
+        [
+          [0, c.a],
+          [0.5, c.b],
+          [1, c.a],
+        ],
+        true,
+      );
+      wash(
+        g,
+        l,
+        -0.02,
+        r - l,
+        0.014,
+        [
+          [0, c.b],
+          [0.5, c.a],
+          [1, c.b],
+        ],
+        true,
+      );
     },
     spill: [
       [-0.7, -1.08, 1.6, 0.6],
@@ -543,21 +683,46 @@ export const backdrops = {
         const y = y0 + h * (0.16 + row * 0.215);
         for (let j = 0; j < 44; j++) {
           const at0 = t + (j / 44 - 0.35) * 9,
-            e = at0 < 0 || at0 > song.duration ? 0 : [song.energy, song.partLevel, song.voice, song.bass][row](at0);
-          const b = h * 0.17 * clamp(e * (0.5 + 0.5 * hash(Math.floor(at0 * 4.9) * 7 + row)));
-          g.fillStyle = fade([c.a, c.b, c.warm, c.trim][row], j / 44 < 0.35 ? 0.9 : 0.4);
+            e =
+              at0 < 0 || at0 > song.duration
+                ? 0
+                : [song.energy, song.partLevel, song.voice, song.bass][row](
+                    at0,
+                  );
+          const b =
+            h *
+            0.17 *
+            clamp(e * (0.5 + 0.5 * hash(Math.floor(at0 * 4.9) * 7 + row)));
+          g.fillStyle = fade(
+            [c.a, c.b, c.warm, c.trim][row],
+            j / 44 < 0.35 ? 0.9 : 0.4,
+          );
           g.fillRect(x0 + (j / 44) * w, y - b / 2, w / 58, Math.max(1, b));
         }
       }
       g.fillStyle = "#ffffffc0";
-      g.fillRect(x0 + w * 0.35, y0 + h * 0.04, Math.max(1, k * 0.005), h * 0.92);
+      g.fillRect(
+        x0 + w * 0.35,
+        y0 + h * 0.04,
+        Math.max(1, k * 0.005),
+        h * 0.92,
+      );
       const [x1, y1] = at(0.062, -0.358);
       for (let j = 0; j < 32; j++) {
         const b = h * 0.88 * clamp(S.bands[j] * 1.05);
         g.fillStyle = fade(blend(c.b, c.a, j / 31), 0.85);
         g.fillRect(x1 + (j + 0.15) * (w / 32), y1 - b, w / 32 - w / 100, b);
       }
-      glow(g, c.b, x0 + w * 1.05, y0 + h * 0.5, w * 1.3, h * 1.1, 0.2 + 0.18 * S.kick, 0);
+      glow(
+        g,
+        c.b,
+        x0 + w * 1.05,
+        y0 + h * 0.5,
+        w * 1.3,
+        h * 1.1,
+        0.2 + 0.18 * S.kick,
+        0,
+      );
     },
     desk: (g, c, a) => boards(g, blend("#17151d", c.desk, 0.4), a, 0.35),
   },
@@ -572,7 +737,8 @@ export const backdrops = {
       skylights(g, c, l, r, -0.12, 0.42, 37, 0.14, 1);
       // Water tower.
       const wood = blend(c.see("#7a5a44"), c.wall, 0.4);
-      for (const x of [-0.98, -0.62]) rect(g, dark(wood, 0.4), x, -0.62, 0.025, 0.62);
+      for (const x of [-0.98, -0.62])
+        rect(g, dark(wood, 0.4), x, -0.62, 0.025, 0.62);
       g.strokeStyle = dark(wood, 0.4);
       g.lineWidth = 0.014;
       g.beginPath();
@@ -581,8 +747,21 @@ export const backdrops = {
       g.moveTo(-0.6, -0.1);
       g.lineTo(-0.97, -0.55);
       g.stroke();
-      wash(g, -1.05, -1.12, 0.5, 0.52, [[0, light(wood, 0.1)], [0.6, wood], [1, dark(wood, 0.5)]], true);
-      for (let y = -1.02; y < -0.62; y += 0.13) rect(g, dark(wood, 0.55), -1.05, y, 0.5, 0.014);
+      wash(
+        g,
+        -1.05,
+        -1.12,
+        0.5,
+        0.52,
+        [
+          [0, light(wood, 0.1)],
+          [0.6, wood],
+          [1, dark(wood, 0.5)],
+        ],
+        true,
+      );
+      for (let y = -1.02; y < -0.62; y += 0.13)
+        rect(g, dark(wood, 0.55), -1.05, y, 0.5, 0.014);
       g.fillStyle = dark(wood, 0.25);
       g.beginPath();
       g.moveTo(-1.1, -1.12);
@@ -590,11 +769,16 @@ export const backdrops = {
       g.lineTo(-0.5, -1.12);
       g.fill();
       // Parapet.
-      wash(g, l, -0.16, r - l, 0.16, [[0, light(c.shelf, 0.02)], [0.12, dark(c.shelf, 0.5)], [1, dark(c.shelf, 0.72)]]);
+      wash(g, l, -0.16, r - l, 0.16, [
+        [0, light(c.shelf, 0.02)],
+        [0.12, dark(c.shelf, 0.5)],
+        [1, dark(c.shelf, 0.72)],
+      ]);
       rect(g, light(c.shelf, 0.14), l, -0.175, r - l, 0.022);
       for (const x of [2.0, -2.6]) {
         rect(g, dark(c.shelf, 0.35), x, -0.5, 0.6, 0.5, 0.015);
-        for (let j = 0; j < 7; j++) rect(g, dark(c.shelf, 0.65), x + 0.05, -0.44 + j * 0.055, 0.5, 0.025);
+        for (let j = 0; j < 7; j++)
+          rect(g, dark(c.shelf, 0.65), x + 0.05, -0.44 + j * 0.055, 0.5, 0.025);
       }
     },
     lit(g, c, { l, r }) {
@@ -624,7 +808,8 @@ export const backdrops = {
       g.fillStyle = "#00000030";
       for (let j = 0, y = 0; y > -u; y -= 0.24, j++) {
         g.fillRect(l, y, r - l, 0.01);
-        for (let x = Math.floor(l) + (j % 2) * 0.26; x < r; x += 0.52) g.fillRect(x, y - 0.24, 0.01, 0.24);
+        for (let x = Math.floor(l) + (j % 2) * 0.26; x < r; x += 0.52)
+          g.fillRect(x, y - 0.24, 0.01, 0.24);
       }
       const cork = c.see("#b98654", 0.05);
       rect(g, dark(cork, 0.5), -0.92, -1.36, 1.28, 0.92, 0.015);
@@ -633,13 +818,48 @@ export const backdrops = {
       const paper = ["#f4efe2", "#ffe08a", "#ffb3c7", "#aee3e8", "#c9f0b4"];
       for (let j = 0; j < 13; j++) {
         g.save();
-        g.translate(-0.76 + 0.2 * (j % 6) + 0.05 * hash(j), -1.16 + 0.3 * Math.floor(j / 5) + 0.08 * hash(j * 3));
+        g.translate(
+          -0.76 + 0.2 * (j % 6) + 0.05 * hash(j),
+          -1.16 + 0.3 * Math.floor(j / 5) + 0.08 * hash(j * 3),
+        );
         g.rotate((hash(j * 7) - 0.5) * 0.4);
         const s = 0.13 + 0.05 * hash(j * 11);
-        rect(g, c.see(paper[j % 5], 0.2), -s / 2, -s / 2, s, s * (j % 3 ? 1 : 1.3));
-        if (j % 3 === 0) rect(g, c.see([c.a, c.b, c.warm][j % 9 / 3 | 0], 0.3), -s * 0.4, -s * 0.4, s * 0.8, s * 0.75);
-        else for (let n = 0; n < 4; n++) rect(g, "#3a344680", -s * 0.38, -s * 0.3 + n * s * 0.18, s * (0.45 + 0.3 * hash(j + n)), s * 0.05);
-        rect(g, c.see("#e0483e", 0.4), -0.012, -s / 2 - 0.004, 0.024, 0.024, 0.012);
+        rect(
+          g,
+          c.see(paper[j % 5], 0.2),
+          -s / 2,
+          -s / 2,
+          s,
+          s * (j % 3 ? 1 : 1.3),
+        );
+        if (j % 3 === 0)
+          rect(
+            g,
+            c.see([c.a, c.b, c.warm][((j % 9) / 3) | 0], 0.3),
+            -s * 0.4,
+            -s * 0.4,
+            s * 0.8,
+            s * 0.75,
+          );
+        else
+          for (let n = 0; n < 4; n++)
+            rect(
+              g,
+              "#3a344680",
+              -s * 0.38,
+              -s * 0.3 + n * s * 0.18,
+              s * (0.45 + 0.3 * hash(j + n)),
+              s * 0.05,
+            );
+        rect(
+          g,
+          c.see("#e0483e", 0.4),
+          -0.012,
+          -s / 2 - 0.004,
+          0.024,
+          0.024,
+          0.012,
+        );
         g.restore();
       }
       // Pennant.
@@ -656,14 +876,31 @@ export const backdrops = {
       poster(g, c, 1.8, -1.24, 0.46, 0.62, 8);
       const steel = blend(c.see("#8d93a6"), c.wall, 0.3);
       rect(g, steel, l, -1.78, r - l, 0.06);
-      wash(g, l, -2.16, r - l, 0.38, [[0, c.see("#7a86b8")], [1, dark(c.see("#7a86b8"), 0.4)]]);
-      for (let x = Math.ceil(l); x < r; x += 1.9) rect(g, dark(steel, 0.2), x + 0.42, -u, 0.05, u);
+      wash(g, l, -2.16, r - l, 0.38, [
+        [0, c.see("#7a86b8")],
+        [1, dark(c.see("#7a86b8"), 0.4)],
+      ]);
+      for (let x = Math.ceil(l); x < r; x += 1.9)
+        rect(g, dark(steel, 0.2), x + 0.42, -u, 0.05, u);
       // A little fridge and a stack of cups.
       rect(g, c.see("#c9ccd6"), -2.6, -0.74, 0.6, 0.74, 0.03);
       rect(g, dark(c.see("#c9ccd6"), 0.4), -2.6, -0.5, 0.6, 0.012);
     },
     lit(g, c, { l, r }) {
-      wash(g, l, -1.715, r - l, 0.026, [[0, c.b], [0.35, c.a], [0.65, c.trim], [1, c.b]], true);
+      wash(
+        g,
+        l,
+        -1.715,
+        r - l,
+        0.026,
+        [
+          [0, c.b],
+          [0.35, c.a],
+          [0.65, c.trim],
+          [1, c.b],
+        ],
+        true,
+      );
     },
     spill: [[0, -1.6, 2, 0.7]],
     desk: (g, c, a) => boards(g, c.see("#b48a5c", 0.02), a, 0.6),
@@ -674,9 +911,24 @@ export const backdrops = {
       const brick = blend(c.see("#8a4a3a"), c.wall, 0.35);
       rect(g, dark(brick, 0.5), l, -u, r - l, u);
       for (let j = 0, y = -0.1; y > -u - 0.1; y -= 0.1, j++)
-        for (let x = Math.floor(l / 0.24) * 0.24 + (j % 2) * 0.12; x < r; x += 0.24) {
+        for (
+          let x = Math.floor(l / 0.24) * 0.24 + (j % 2) * 0.12;
+          x < r;
+          x += 0.24
+        ) {
           const k = hash(j * 97 + Math.round(x * 50));
-          rect(g, blend(brick, k > 0.5 ? "#000000" : "#ffffff", 0.22 * Math.abs(k - 0.5) * 2), x + 0.007, y + 0.007, 0.226, 0.086);
+          rect(
+            g,
+            blend(
+              brick,
+              k > 0.5 ? "#000000" : "#ffffff",
+              0.22 * Math.abs(k - 0.5) * 2,
+            ),
+            x + 0.007,
+            y + 0.007,
+            0.226,
+            0.086,
+          );
         }
       const frame = c.see("#7a5334");
       rect(g, frame, -0.82, -1.4, 0.84, 0.94, 0.01);
@@ -699,7 +951,9 @@ export const backdrops = {
         for (let j = 0; j < 11; j++) {
           const x = 0.28 + j * 0.165,
             k = hash(j * 5 + seed);
-          const tone = c.see(["#e9e2d6", "#c96f4a", "#5e8a86", "#d9b25c"][Math.floor(k * 4)]);
+          const tone = c.see(
+            ["#e9e2d6", "#c96f4a", "#5e8a86", "#d9b25c"][Math.floor(k * 4)],
+          );
           if (k > 0.72) {
             rect(g, tone, x, y - 0.2, 0.075, 0.2, 0.012);
             rect(g, dark(tone, 0.4), x + 0.02, y - 0.25, 0.035, 0.05);
@@ -760,15 +1014,35 @@ export const backdrops = {
       ]);
       // Covers on the wall, each a small picture of its own.
       for (let j = 0, y = -0.98; y > -u - 0.4; y -= 0.46, j++)
-        for (let x = Math.floor(l / 0.46) * 0.46 + 0.04; x < r; x += 0.46) art(g, c, x, y, 0.38, Math.round(x * 13) + j * 101);
+        for (let x = Math.floor(l / 0.46) * 0.46 + 0.04; x < r; x += 0.46)
+          art(g, c, x, y, 0.38, Math.round(x * 13) + j * 101);
       // Crates full of records, tops toward us.
       const wood = blend(c.see("#8a6240"), c.wall, 0.25);
-      for (let x = Math.floor(l / 0.74) * 0.74 + 0.06, j = 0; x < r; x += 0.74, j++) {
+      for (
+        let x = Math.floor(l / 0.74) * 0.74 + 0.06, j = 0;
+        x < r;
+        x += 0.74, j++
+      ) {
         for (let n = 0; n < 9; n++) {
-          const tone = c.see([c.a, c.b, c.warm, "#e6e0d2", c.trim, "#3a3648"][Math.floor(hash(j * 31 + n) * 6)], 0.05);
-          rect(g, blend(tone, "#000000", 0.45 - n * 0.045), x + 0.03 + n * 0.004, -0.5 + n * 0.022, 0.62, 0.34);
+          const tone = c.see(
+            [c.a, c.b, c.warm, "#e6e0d2", c.trim, "#3a3648"][
+              Math.floor(hash(j * 31 + n) * 6)
+            ],
+            0.05,
+          );
+          rect(
+            g,
+            blend(tone, "#000000", 0.45 - n * 0.045),
+            x + 0.03 + n * 0.004,
+            -0.5 + n * 0.022,
+            0.62,
+            0.34,
+          );
         }
-        wash(g, x, -0.27, 0.68, 0.27, [[0, light(wood, 0.08)], [1, dark(wood, 0.5)]]);
+        wash(g, x, -0.27, 0.68, 0.27, [
+          [0, light(wood, 0.08)],
+          [1, dark(wood, 0.5)],
+        ]);
         rect(g, dark(wood, 0.6), x + 0.24, -0.2, 0.2, 0.06, 0.03);
       }
     },
@@ -783,7 +1057,17 @@ export const backdrops = {
       const [x, y] = at(0.5, -0.98),
         w = 0.38 * v.k,
         q = Math.min(picture.width, picture.height);
-      g.drawImage(picture, (picture.width - q) / 2, (picture.height - q) / 2, q, q, x, y, w, (w * v.cp) / 0.8);
+      g.drawImage(
+        picture,
+        (picture.width - q) / 2,
+        (picture.height - q) / 2,
+        q,
+        q,
+        x,
+        y,
+        w,
+        (w * v.cp) / 0.8,
+      );
     },
     desk: (g, c, a) => boards(g, c.see("#6a4a34", 0.02), a, 0.8),
   },
@@ -800,7 +1084,15 @@ export const backdrops = {
       for (let j = 0; j < 26; j++) {
         const [x, y] = at(-2.4 + 4.8 * hash(j * 3), -2.4 + 3.6 * hash(j * 7)),
           a = 0.5 + 0.5 * Math.sin(t * (1 + 2 * hash(j)) + j);
-        glow(g, j % 4 ? "#ffffff" : S.c.b, x, y, 0.03 * v.k, 0.03 * v.k, a * (0.5 + 0.5 * S.hat));
+        glow(
+          g,
+          j % 4 ? "#ffffff" : S.c.b,
+          x,
+          y,
+          0.03 * v.k,
+          0.03 * v.k,
+          a * (0.5 + 0.5 * S.hat),
+        );
       }
     },
   },
@@ -835,13 +1127,26 @@ export const backdrops = {
         [0, dark(wall, 0.35)],
         [1, wall],
       ]);
-      for (let x = Math.floor(l / 0.2) * 0.2; x < r; x += 0.2) rect(g, "#00000024", x, -u, 0.09, u);
+      for (let x = Math.floor(l / 0.2) * 0.2; x < r; x += 0.2)
+        rect(g, "#00000024", x, -u, 0.09, u);
       const stone = blend(c.see("#7d716f"), c.wall, 0.25);
       rect(g, dark(stone, 0.55), -0.9, -0.92, 1.72, 0.92);
       for (let j = 0, y = -0.13; y > -0.95; y -= 0.13, j++)
         for (let x = -0.9 + (j % 2) * 0.1; x < 0.8; x += 0.21) {
           if (x > -0.62 && x < 0.44 && y > -0.62) continue;
-          rect(g, blend(stone, hash(j * 7 + x * 20) > 0.5 ? "#ffffff" : "#000000", 0.12), x + 0.006, y + 0.006, 0.195, 0.117, 0.02);
+          rect(
+            g,
+            blend(
+              stone,
+              hash(j * 7 + x * 20) > 0.5 ? "#ffffff" : "#000000",
+              0.12,
+            ),
+            x + 0.006,
+            y + 0.006,
+            0.195,
+            0.117,
+            0.02,
+          );
         }
       rect(g, "#0a0506", -0.5, -0.6, 0.92, 0.6, [0.12, 0.12, 0, 0]);
       const wood = c.see("#6b412a", 0.05);
@@ -856,7 +1161,14 @@ export const backdrops = {
         g.save();
         g.translate(x, y);
         g.rotate(hash(j) * 6);
-        rect(g, blend(leaf, j % 2 ? "#000000" : "#ffffff", 0.15), -0.045, -0.009, 0.09, 0.018);
+        rect(
+          g,
+          blend(leaf, j % 2 ? "#000000" : "#ffffff", 0.15),
+          -0.045,
+          -0.009,
+          0.09,
+          0.018,
+        );
         rect(g, blend(leaf, "#000000", 0.2), -0.009, -0.04, 0.018, 0.08);
         g.restore();
       }
@@ -885,7 +1197,13 @@ export const backdrops = {
         const u0 = j / 25;
         g.fillStyle = [c.warm, c.a, c.b, "#ffe9b0"][j % 4];
         g.beginPath();
-        g.arc(-1.0 + 1.92 * u0, -0.88 + 0.09 * Math.abs(Math.sin(u0 * Math.PI * 3)), 0.017, 0, TAU);
+        g.arc(
+          -1.0 + 1.92 * u0,
+          -0.88 + 0.09 * Math.abs(Math.sin(u0 * Math.PI * 3)),
+          0.017,
+          0,
+          TAU,
+        );
         g.fill();
       }
       for (const [x0, h] of [
@@ -897,7 +1215,13 @@ export const backdrops = {
             y = -0.2 - (h - 0.35) * v;
           g.fillStyle = [c.warm, c.a, "#ffe9b0", c.b][j % 4];
           g.beginPath();
-          g.arc(x0 + (hash(j * 7) - 0.5) * (1 - v) * h * 0.62, y, 0.018, 0, TAU);
+          g.arc(
+            x0 + (hash(j * 7) - 0.5) * (1 - v) * h * 0.62,
+            y,
+            0.018,
+            0,
+            TAU,
+          );
           g.fill();
         }
     },
@@ -907,11 +1231,32 @@ export const backdrops = {
         k = v.k;
       for (let j = 0; j < 13; j++) {
         const u = wrap(t * (0.7 + 0.4 * hash(j)) + hash(j * 5), 1),
-          [x, y] = at(-0.34 + 0.6 * hash(j * 3) + 0.03 * Math.sin(t * 5 + j), -0.06 - 0.42 * u * (0.7 + 0.3 * S.kick));
-        glow(g, u < 0.4 ? "#ffd27a" : "#ff7a2a", x, y, k * 0.16 * (1 - u * 0.7), k * 0.2 * (1 - u * 0.6), 0.75 * (1 - u), 0);
+          [x, y] = at(
+            -0.34 + 0.6 * hash(j * 3) + 0.03 * Math.sin(t * 5 + j),
+            -0.06 - 0.42 * u * (0.7 + 0.3 * S.kick),
+          );
+        glow(
+          g,
+          u < 0.4 ? "#ffd27a" : "#ff7a2a",
+          x,
+          y,
+          k * 0.16 * (1 - u * 0.7),
+          k * 0.2 * (1 - u * 0.6),
+          0.75 * (1 - u),
+          0,
+        );
       }
       const [x, y] = at(-0.04, -0.06);
-      glow(g, c.warm, x, y, k * 1.5, k * 0.9, 0.34 + 0.12 * Math.sin(t * 11) * Math.sin(t * 7) + 0.1 * S.kick, 0);
+      glow(
+        g,
+        c.warm,
+        x,
+        y,
+        k * 1.5,
+        k * 0.9,
+        0.34 + 0.12 * Math.sin(t * 11) * Math.sin(t * 7) + 0.1 * S.kick,
+        0,
+      );
     },
     desk: (g, c, a) => boards(g, c.see("#6d4327", 0.12), a, 0.9),
   },
@@ -929,7 +1274,16 @@ export const backdrops = {
         rect(g, dark(tone, 0.25), x + 0.575, -1.36, 0.035, 1.36);
         rect(g, "#040406", x + 0.12, -1.02, 0.42, 0.42, 0.02);
         rect(g, dark(tone, 0.45), x + 0.07, -0.52, 0.52, 0.12);
-        for (let n = 0; n < 4; n++) rect(g, [c.a, c.b, c.warm, "#ffffff"][n], x + 0.28 + n * 0.07, -0.48, 0.035, 0.035, 0.018);
+        for (let n = 0; n < 4; n++)
+          rect(
+            g,
+            [c.a, c.b, c.warm, "#ffffff"][n],
+            x + 0.28 + n * 0.07,
+            -0.48,
+            0.035,
+            0.035,
+            0.018,
+          );
         rect(g, "#0b0b10", x + 0.24, -0.3, 0.18, 0.2, 0.01);
       }
       for (let x = Math.floor(l), j = 0; x < r; x += 1.1, j++) {
@@ -945,9 +1299,27 @@ export const backdrops = {
         const tone = [c.b, c.a, c.trim, c.warm][((j % 4) + 4) % 4];
         rect(g, tone, x + 0.1, -1.3, 0.46, 0.17, 0.015);
         g.fillStyle = "#07060c";
-        small(g, ["PLAY", "TILT", "WARP", "BOSS", "LOOP"][((j % 5) + 5) % 5], x + 0.185, -1.215, 0.12);
+        small(
+          g,
+          ["PLAY", "TILT", "WARP", "BOSS", "LOOP"][((j % 5) + 5) % 5],
+          x + 0.185,
+          -1.215,
+          0.12,
+        );
       }
-      wash(g, l, -1.62, r - l, 0.022, [[0, c.a], [0.5, c.b], [1, c.a]], true);
+      wash(
+        g,
+        l,
+        -1.62,
+        r - l,
+        0.022,
+        [
+          [0, c.a],
+          [0.5, c.b],
+          [1, c.a],
+        ],
+        true,
+      );
     },
     spill: [
       [-0.6, -1.2, 1.1, 0.5, "b"],
@@ -964,7 +1336,16 @@ export const backdrops = {
           h = 0.42 * k * tall;
         if (X > S.W || X + w < 0) continue;
         const tone = [c.b, c.a, c.warm][((j % 3) + 3) % 3];
-        glow(g, tone, X + w / 2, Y + h / 2, w * 0.9, h * 0.9, 0.3 + 0.2 * S.kick, 0);
+        glow(
+          g,
+          tone,
+          X + w / 2,
+          Y + h / 2,
+          w * 0.9,
+          h * 0.9,
+          0.3 + 0.2 * S.kick,
+          0,
+        );
         // Little blocks march about, one game per screen.
         const n = Math.floor(S.beat * 2);
         for (let q = 0; q < 12; q++) {
@@ -972,7 +1353,12 @@ export const backdrops = {
             cy = hash(q * 7 + j * 31) * 9;
           g.fillStyle = q % 4 ? tone : "#ffffff";
           g.globalAlpha = 0.85;
-          g.fillRect(X + (Math.floor(cx) / 10 + 0.06) * w, Y + (Math.floor(cy) / 10 + 0.06) * h, w * 0.075, h * 0.075);
+          g.fillRect(
+            X + (Math.floor(cx) / 10 + 0.06) * w,
+            Y + (Math.floor(cy) / 10 + 0.06) * h,
+            w * 0.075,
+            h * 0.075,
+          );
         }
         g.globalAlpha = 1;
       }

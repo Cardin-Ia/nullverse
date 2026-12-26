@@ -124,7 +124,17 @@ export const triggers = {
     says: "a shockwave runs down the grooves",
     code: "groove.shock()",
     words: `boom bang crash explode explosion bomb drop drops smash hit break breaking broke fight war kill gun loud scream screaming shout`,
-    from: ["Explosion", "Collision", "Anger", "Shout", "Defiance", "Fracture", "Rupture", "Blood", "Panic"],
+    from: [
+      "Explosion",
+      "Collision",
+      "Anger",
+      "Shout",
+      "Defiance",
+      "Fracture",
+      "Rupture",
+      "Blood",
+      "Panic",
+    ],
     time: [0.02, 0.25, 1.1],
   },
   party: {
@@ -256,7 +266,9 @@ export function actsOf(cues, duration) {
     },
     // Events of one kind that began in the last few seconds.
     recent(name, t, span) {
-      return (lists[name] ?? none).filter((a) => t - a.t >= 0 && t - a.t < span);
+      return (lists[name] ?? none).filter(
+        (a) => t - a.t >= 0 && t - a.t < span,
+      );
     },
   };
 }

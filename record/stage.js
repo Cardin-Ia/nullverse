@@ -25,7 +25,16 @@ import {
 import { study } from "./song.js";
 import { tones } from "./tones.js";
 import { camera } from "./camera.js";
-import { arm, deck, page, platter, post, records, road, shine } from "./vinyl.js";
+import {
+  arm,
+  deck,
+  page,
+  platter,
+  post,
+  records,
+  road,
+  shine,
+} from "./vinyl.js";
 import { backdrop } from "./room.js";
 import { planner, spiral } from "./way.js";
 import { sets } from "./sets/index.js";
@@ -40,7 +49,14 @@ import {
   effectsOver,
 } from "./effects.js";
 import { objects } from "./objects.js";
-import { among, coverOf, ground as weatherOn, sky as weatherOver, skies, skyNow } from "./weathering.js";
+import {
+  among,
+  coverOf,
+  ground as weatherOn,
+  sky as weatherOver,
+  skies,
+  skyNow,
+} from "./weathering.js";
 import { layoutFor, lyricsOver, signsIn } from "./words.js";
 import { finish } from "../scenography.js";
 
@@ -51,9 +67,9 @@ export function planOf(set, seed) {
   let p = plans.get(key);
   if (!p) {
     const way = spiral(set.way),
-      kit = planner(way, textSeed(set.name) % 997 + seed * 31);
+      kit = planner(way, (textSeed(set.name) % 997) + seed * 31);
     set.plan(kit, way);
-    p = { way, list: kit.list };
+    p = { ...kit, way };
     if (plans.size > 60) plans.clear();
     plans.set(key, p);
   }
@@ -68,7 +84,10 @@ function wakeTimes(plan, song) {
   if (!list) {
     if (m.size > 8) m.clear();
     list = plan.list.map((o) => {
-      const at = o.at === undefined ? song.when(o.s - 0.012) : mix(song.opened, song.arrive, o.at);
+      const at =
+        o.at === undefined
+          ? song.when(o.s - 0.012)
+          : mix(song.opened, song.arrive, o.at);
       // Lights reach the near side of the street first.
       return at + (o.late ?? 0) + 0.35 * o.r1;
     });
@@ -86,12 +105,22 @@ function typeWords(cues, set) {
     for (const q of cues)
       for (const raw of q.text.toLowerCase().match(/[a-z']+/g) ?? []) {
         const w = raw.replace(/'/g, "");
-        if (w.length > 2 && w.length < 9 && !/^(the|and|you|that|this|with|for|but|are|was|not|your|its|all|from)$/.test(w))
+        if (
+          w.length > 2 &&
+          w.length < 9 &&
+          !/^(the|and|you|that|this|with|for|but|are|was|not|your|its|all|from)$/.test(
+            w,
+          )
+        )
           count.set(w, (count.get(w) ?? 0) + 1);
       }
-    out = [...count].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 14).map(([w]) => w);
+    out = [...count]
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+      .slice(0, 14)
+      .map(([w]) => w);
     // The set's own words fill what a short lyric leaves open.
-    for (const w of set.talk) if (out.length < 12 && !out.includes(w)) out.push(w);
+    for (const w of set.talk)
+      if (out.length < 12 && !out.includes(w)) out.push(w);
     if (wordsFrom.size > 40) wordsFrom.clear();
     wordsFrom.set(key, out);
   }
@@ -156,8 +185,15 @@ export function sceneOf(t, state, W, H) {
     snare = song.snare(t),
     hat = song.hat(t);
   const dropAge = song.dropAge(t),
-    drop = part.type === "drop" ? (part === song.peak ? 1 : 0.85) * (0.55 + 0.45 * Math.exp(-dropAge / 6)) : 0,
-    build = part.type === "build" ? clamp((t - part.from) / (part.to - part.from)) : 0;
+    drop =
+      part.type === "drop"
+        ? (part === song.peak ? 1 : 0.85) *
+          (0.55 + 0.45 * Math.exp(-dropAge / 6))
+        : 0,
+    build =
+      part.type === "build"
+        ? clamp((t - part.from) / (part.to - part.from))
+        : 0;
   const act = (name) => song.acts.level(name, t);
   // ---- The story: it opens, the traveller leaves, arrives, everyone sleeps.
   const { short } = song;
@@ -169,13 +205,19 @@ export function sceneOf(t, state, W, H) {
     asleep = clamp((t - song.arrive - last * 0.18) / (last * 0.66));
   const progress = clamp(t / duration);
   const beats = song.beats(t);
-  const dim = 0.8 * act("alone") + 0.6 * act("dark") * (0.6 + 0.4 * hash(Math.floor(t * 14)));
+  const dim =
+    0.8 * act("alone") +
+    0.6 * act("dark") * (0.6 + 0.4 * hash(Math.floor(t * 14)));
   const rest = 1 - 0.62 * asleep;
   const lamps = clamp(
-    rest * (0.74 + 0.3 * level + 0.5 * act("lights") + 0.16 * drop) *
+    rest *
+      (0.74 + 0.3 * level + 0.5 * act("lights") + 0.16 * drop) *
       (1 - Math.min(0.88, dim)) *
       (0.9 + 0.16 * kick) *
-      (part.type === "build" ? 1 - 0.32 * ease(build) * (Math.floor(beats * (build > 0.5 ? 4 : 2)) % 2) : 1),
+      (part.type === "build"
+        ? 1 -
+          0.32 * ease(build) * (Math.floor(beats * (build > 0.5 ? 4 : 2)) % 2)
+        : 1),
   );
   const S = {
     t,
@@ -220,8 +262,13 @@ export function sceneOf(t, state, W, H) {
     keep: 1 - 0.12 * asleep,
     progress,
     lamps,
-    roomLights: (0.35 + 0.65 * ease((t + 0.4) / (3 * short))) * (1 - 0.5 * act("dark")) * (1 - 0.25 * asleep),
-    busy: clamp(0.1 + 0.95 * level * level + 0.55 * act("lights") - 0.6 * act("alone")),
+    roomLights:
+      (0.35 + 0.65 * ease((t + 0.4) / (3 * short))) *
+      (1 - 0.5 * act("dark")) *
+      (1 - 0.25 * asleep),
+    busy: clamp(
+      0.1 + 0.95 * level * level + 0.55 * act("lights") - 0.6 * act("alone"),
+    ),
     flash: clamp(kick * (0.12 + 0.5 * drop) + Math.exp(-dropAge * 2.4) * 0.9),
     moon: clamp(0.92 + 0.2 * act("night") - 0.45 * act("dark")),
     gust: act("wind") * (0.7 + 0.3 * Math.sin(t * 2.3)),
@@ -236,15 +283,30 @@ export function sceneOf(t, state, W, H) {
         // Nobody can hear a linked song, so the bars dance to the beat grid.
         const w = i / 31,
           own = 0.5 + 0.5 * Math.sin(t * (1.3 + 2.1 * hash(i * 7)) + i);
-        return clamp(level * (0.25 + 0.3 * own + 0.55 * kick * (1 - w) + 0.5 * snare * Math.sin(Math.PI * w) + 0.5 * hat * w));
+        return clamp(
+          level *
+            (0.25 +
+              0.3 * own +
+              0.55 * kick * (1 - w) +
+              0.5 * snare * Math.sin(Math.PI * w) +
+              0.5 * hat * w),
+        );
       });
   S.hop = kick * (0.035 + 0.1 * level + 0.06 * act("dance")) * S.strength;
   // Pictures of the town appear one after another as the story opens.
-  S.early = (from, span) => settle(clamp((t - song.opened + (1 - from) * 0.6 * short) / (span * short)));
+  S.early = (from, span) =>
+    settle(
+      clamp((t - song.opened + (1 - from) * 0.6 * short) / (span * short)),
+    );
   S.blink = (r) => +((((beats * 0.5 + r * 2) % 1) + 1) % 1 < 0.5);
   S.fx = (name) => (pick.effects.includes(name) ? 1 : 0);
   // Pace of the trip, for engines, sails and steps.
-  S.speed = clamp((song.trip(t + 0.15) - song.trip(t - 0.15)) * (song.arrive - song.depart) / 0.3 / 2.4);
+  S.speed = clamp(
+    ((song.trip(t + 0.15) - song.trip(t - 0.15)) *
+      (song.arrive - song.depart)) /
+      0.3 /
+      2.4,
+  );
   S.partIndex = partIndex;
   S.skies = skyNow(S);
   S.cover = coverOf(S);
@@ -259,7 +321,10 @@ function scene(g, W, H, t, state, detail) {
   S.g = g;
   S.detail = detail;
   S.base = layout.k;
-  const spin = -(spinAt(t, song, want.spin, state.grid) - spinAt(song.depart, song, want.spin, state.grid));
+  const spin = -(
+    spinAt(t, song, want.spin, state.grid) -
+    spinAt(song.depart, song, want.spin, state.grid)
+  );
   const cam = camera(S.pick.camera, {
     ...S,
     part: S.part,
@@ -272,9 +337,18 @@ function scene(g, W, H, t, state, detail) {
     level: S.level,
   });
   const strength = S.strength;
-  cam.near = 1 + (cam.near - 1) * mix(0.5, 1, strength) + 0.03 * S.act("dance") * S.kick + 0.012 * S.kick * S.level * strength;
+  cam.near =
+    1 +
+    (cam.near - 1) * mix(0.5, 1, strength) +
+    0.03 * S.act("dance") * S.kick +
+    0.012 * S.kick * S.level * strength;
   // Hits shake the table.
-  const jolt = (Math.exp(-S.dropAge * 5) * 0.9 + 0.55 * S.act("boom") * Math.exp(-age(song, "boom", t) * 6) + 0.3 * S.act("storm")) * strength * (S.fx("Shake") ? 1.7 : 0.55);
+  const jolt =
+    (Math.exp(-S.dropAge * 5) * 0.9 +
+      0.55 * S.act("boom") * Math.exp(-age(song, "boom", t) * 6) +
+      0.3 * S.act("storm")) *
+    strength *
+    (S.fx("Shake") ? 1.7 : 0.55);
   const w = way.at(S.s),
     yaw = cam.yaw;
   const heroAngle = w.a + spin + yaw;
@@ -283,8 +357,19 @@ function scene(g, W, H, t, state, detail) {
   const k = layout.k * cam.near,
     sp = Math.sin(cam.pitch);
   // Looking at the traveller moves the whole table the other way.
-  const cx = layout.cx + cam.x * layout.k - hx * k * cam.aim + (layout.mx - layout.cx) * cam.aim * 0.9 + jolt * layout.k * 0.02 * Math.sin(t * 61),
-    cy = layout.cy + cam.y * layout.k - hz * sp * k * cam.aim + (layout.my - layout.cy) * cam.aim * 0.9 + jolt * layout.k * 0.016 * Math.sin(t * 53 + 1) + 0.05 * k * S.act("fall") * 0.4;
+  const cx =
+      layout.cx +
+      cam.x * layout.k -
+      hx * k * cam.aim +
+      (layout.mx - layout.cx) * cam.aim * 0.9 +
+      jolt * layout.k * 0.02 * Math.sin(t * 61),
+    cy =
+      layout.cy +
+      cam.y * layout.k -
+      hz * sp * k * cam.aim +
+      (layout.my - layout.cy) * cam.aim * 0.9 +
+      jolt * layout.k * 0.016 * Math.sin(t * 53 + 1) +
+      0.05 * k * S.act("fall") * 0.4;
   g.save();
   g.globalAlpha = 1;
   g.globalCompositeOperation = "source-over";
@@ -298,7 +383,12 @@ function scene(g, W, H, t, state, detail) {
   const v = (S.v = view(g, { cx, cy, k, pitch: cam.pitch, yaw, spin }));
   S.polar = (r, a) => {
     const at = a + v.turn;
-    return { x: Math.cos(at) * r, z: Math.sin(at) * r, turn: at + Math.PI / 2, y: 0 };
+    return {
+      x: Math.cos(at) * r,
+      z: Math.sin(at) * r,
+      turn: at + Math.PI / 2,
+      y: 0,
+    };
   };
   S.spot = (u) => {
     const p = way.at(u),
@@ -307,7 +397,11 @@ function scene(g, W, H, t, state, detail) {
   };
   // A fixed place on the record, beside something in the middle.
   S.spotAt = (r, a) => S.polar(r, a);
-  const hero = { ...S.spot(S.s), y: 0.11 * S.act("fly") + 0.012 * S.act("dance") * S.kick, rise: 1 };
+  const hero = {
+    ...S.spot(S.s),
+    y: 0.11 * S.act("fly") + 0.012 * S.act("dance") * S.kick,
+    rise: 1,
+  };
   S.hero = hero;
 
   backdrop(S);
@@ -350,7 +444,10 @@ function scene(g, W, H, t, state, detail) {
       f = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)),
       d = Math.hypot(x - a[0] - dx * f, z - a[1] - dz * f);
     if (d < 0.17 && S.down > 0.9)
-      most = Math.min(most, mix(mix(0.2, 0.035, f), 9, ease((d - 0.07) / 0.1) ** 3));
+      most = Math.min(
+        most,
+        mix(mix(0.2, 0.035, f), 9, ease((d - 0.07) / 0.1) ** 3),
+      );
     return most;
   };
   const under = [];
@@ -370,7 +467,8 @@ function scene(g, W, H, t, state, detail) {
       z = Math.sin(at) * o.r;
     const X = v.X(x),
       Y = v.Y(0, z);
-    if (X < -0.25 * k || X > W + 0.25 * k || Y < -0.1 * k || Y > H + 0.6 * k) return;
+    if (X < -0.25 * k || X > W + 0.25 * k || Y < -0.1 * k || Y > H + 0.6 * k)
+      return;
     const hop = 1 + S.hop * (0.5 + 0.9 * o.r4) * (o.heavy ? 0.35 : 1);
     const p = {
       x,
@@ -384,7 +482,10 @@ function scene(g, W, H, t, state, detail) {
     if (o.tall) {
       // Low in front, tall behind, so the middle is never hidden.
       const back = mix(0.17, 1, ease((0.3 - z) / 0.95));
-      p.h = Math.min(o.h * back * (0.94 + 0.1 * S.level), limits(x, z, o.w / 2));
+      p.h = Math.min(
+        o.h * back * (0.94 + 0.1 * S.level),
+        limits(x, z, o.w / 2),
+      );
     } else {
       const h = o.h ?? 0.1,
         most = limits(x, z, 0.03);
@@ -434,7 +535,8 @@ function print(S) {
   });
   g.globalCompositeOperation = "soft-light";
   g.globalAlpha = 0.34;
-  for (let y = 0; y < H; y += h) for (let x = 0; x < W; x += w) g.drawImage(sheet, x, y);
+  for (let y = 0; y < H; y += h)
+    for (let x = 0; x < W; x += w) g.drawImage(sheet, x, y);
   g.globalAlpha = 1;
   g.globalCompositeOperation = "source-over";
 }
@@ -470,8 +572,16 @@ function veil(S) {
   const x = layout.cx,
     y = layout.cy,
     far = Math.hypot(W, H) * 0.62;
-  const shade = g.createRadialGradient(x, y, layout.k * 0.9, x, y, Math.max(far, layout.k * 1.6));
-  const deep = 0.62 * (0.45 + 0.55 * c.night) + 0.2 * S.act("alone") + 0.2 * S.act("dark");
+  const shade = g.createRadialGradient(
+    x,
+    y,
+    layout.k * 0.9,
+    x,
+    y,
+    Math.max(far, layout.k * 1.6),
+  );
+  const deep =
+    0.62 * (0.45 + 0.55 * c.night) + 0.2 * S.act("alone") + 0.2 * S.act("dark");
   shade.addColorStop(0, "#00000000");
   shade.addColorStop(1, fade("#04030a", clamp(deep)));
   g.fillStyle = shade;
@@ -491,7 +601,11 @@ function grade(S, state, W, H) {
   m.clearRect(0, 0, 1080, 1920);
   m.drawImage(S.g.canvas, 0, 0, W, H, 0, y, 1080, h);
   finish(m, look, S.t, h, 0.85, {
-    at: { x: (S.v.X(S.hero.x) / W) * 1080, y: y + (S.v.Y(0, S.hero.z) / H) * h, s: 1 },
+    at: {
+      x: (S.v.X(S.hero.x) / W) * 1080,
+      y: y + (S.v.Y(0, S.hero.z) / H) * h,
+      s: 1,
+    },
     hit: S.kick * 0.8,
     beat: S.beat,
   });

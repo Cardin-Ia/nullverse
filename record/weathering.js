@@ -2,7 +2,23 @@
 // own. What they do when they land belongs here: rings on the grooves, snow that
 // stays, petals that lie about.
 import { weather as falling } from "../weather.js";
-import { TAU, blend, clamp, ease, fade, flat, glow, hash, light, mix, shelf, soft, stream, surface, wrap } from "./space.js";
+import {
+  TAU,
+  blend,
+  clamp,
+  ease,
+  fade,
+  flat,
+  glow,
+  hash,
+  light,
+  mix,
+  shelf,
+  soft,
+  stream,
+  surface,
+  wrap,
+} from "./space.js";
 
 const night = (S) => 0.25 + 0.75 * S.c.night;
 // air: which of the Studio's weathers fills the air, and how thick. back is
@@ -22,8 +38,16 @@ export const skies = {
     land: ripples,
     back: lightning,
   },
-  Snow: { note: "it settles on roofs and grooves", air: ["Snow", 0.7], snow: 1 },
-  Fog: { note: "mist slides between the houses", air: ["Fog", 0.32], land: mist },
+  Snow: {
+    note: "it settles on roofs and grooves",
+    air: ["Snow", 0.7],
+    snow: 1,
+  },
+  Fog: {
+    note: "mist slides between the houses",
+    air: ["Fog", 0.1],
+    land: mist,
+  },
   Petals: {
     note: "blossom drifts down and stays",
     air: ["Cherry Blossom", 0.55],
@@ -34,9 +58,16 @@ export const skies = {
     air: ["Autumn Leaves", 0.5],
     land: (S, a) => litter(S, a, ["#d9772b", "#b8452a", "#e0b04a"], 9),
   },
-  Embers: { note: "sparks climb out of the dark", air: ["Embers", 0.6], land: coals },
+  Embers: {
+    note: "sparks climb out of the dark",
+    air: ["Embers", 1.3],
+    land: coals,
+  },
   Stars: { note: "a clear sky full of them", back: starfield },
-  "Shooting Stars": { note: "make a wish", back: (S, a) => (starfield(S, a * 0.7), meteors(S, a)) },
+  "Shooting Stars": {
+    note: "make a wish",
+    back: (S, a) => (starfield(S, a * 0.7), meteors(S, a)),
+  },
   Aurora: { note: "curtains of light", back: aurora },
   Confetti: {
     note: "for the big moment",
@@ -48,7 +79,16 @@ export const skies = {
   "Dust Motes": { note: "specks in warm light", air: ["Dust Motes", 0.7] },
 };
 // Words bring their own weather for a while, whatever was picked.
-const called = { rain: "Rain", storm: "Storm", snow: "Snow", bloom: "Petals", stars: "Stars", party: "Confetti", smoke: "Fog", fire: "Embers" };
+const called = {
+  rain: "Rain",
+  storm: "Storm",
+  snow: "Snow",
+  bloom: "Petals",
+  stars: "Stars",
+  party: "Confetti",
+  smoke: "Fog",
+  fire: "Embers",
+};
 export function skyNow(S) {
   const list = new Map(),
     base = S.weather;
@@ -64,7 +104,9 @@ export function skyNow(S) {
 }
 // How white the world is by now.
 export function coverOf(S) {
-  const long = clamp((S.t - S.song.opened) / Math.min(40, S.song.duration * 0.4));
+  const long = clamp(
+    (S.t - S.song.opened) / Math.min(40, S.song.duration * 0.4),
+  );
   let most = S.set.snowy ?? 0;
   if (S.weather === "Snow") most = Math.max(most, 0.2 + 0.8 * long);
   return clamp(Math.max(most, 0.8 * S.act("snow")));
@@ -138,7 +180,13 @@ function wet(S) {
   const { g, v, c } = S;
   g.globalCompositeOperation = "lighter";
   g.globalAlpha = 0.1 * S.wet;
-  g.drawImage(soft(light(c.shelf, 0.3)), v.X(-1), v.Y(0, -1), 2 * v.k, 2 * v.k * v.sp);
+  g.drawImage(
+    soft(light(c.shelf, 0.3)),
+    v.X(-1),
+    v.Y(0, -1),
+    2 * v.k,
+    2 * v.k * v.sp,
+  );
   g.globalAlpha = 1;
   g.globalCompositeOperation = "source-over";
 }
@@ -199,7 +247,8 @@ function snowed(S) {
 }
 function litter(S, a, tones, seed) {
   const { g, v } = S,
-    many = 150 * clamp((S.t - S.song.opened) / Math.min(30, S.song.duration * 0.4));
+    many =
+      150 * clamp((S.t - S.song.opened) / Math.min(30, S.song.duration * 0.4));
   flat(v, 0.001, v.turn, () => {
     for (let j = 0; j < many; j++) {
       const r = Math.sqrt(hash(j * 5 + seed)) * 0.97,
@@ -224,7 +273,13 @@ function mist(S, a) {
       z = (hash(j * 7) - 0.5) * 1.7,
       s = (0.36 + 0.3 * hash(j * 5)) * v.k;
     g.globalAlpha = 0.2 * a * clamp(1.6 - Math.abs(x));
-    g.drawImage(soft("#c9d2ea"), v.X(x) - s, v.Y(0.03, z) - s * 0.34, 2 * s, 0.68 * s);
+    g.drawImage(
+      soft("#c9d2ea"),
+      v.X(x) - s,
+      v.Y(0.03, z) - s * 0.34,
+      2 * s,
+      0.68 * s,
+    );
   }
   g.globalAlpha = 1;
 }
@@ -233,7 +288,15 @@ function coals(S, a) {
   for (let j = 0; j < 26; j++) {
     const r = Math.sqrt(hash(j * 5)) * 0.95,
       b = hash(j * 9) * TAU + v.turn;
-    glow(v.g, "#ff6a2a", v.X(Math.cos(b) * r), v.Y(0, Math.sin(b) * r), v.k * 0.03, v.k * 0.02, a * (0.3 + 0.4 * Math.sin(t * 3 + j) + 0.5 * S.kick));
+    glow(
+      v.g,
+      "#ff6a2a",
+      v.X(Math.cos(b) * r),
+      v.Y(0, Math.sin(b) * r),
+      v.k * 0.03,
+      v.k * 0.02,
+      a * (0.3 + 0.4 * Math.sin(t * 3 + j) + 0.5 * S.kick),
+    );
   }
 }
 function starfield(S, a) {
@@ -245,9 +308,19 @@ function starfield(S, a) {
       y = hash(j * 7) ** 1.2 * low,
       s = (0.7 + 2.1 * hash(j * 5) ** 4) * S.layout.u * 1.6,
       tw = 0.5 + 0.5 * Math.sin(t * (1 + 3 * hash(j * 11)) + j);
-    g.globalAlpha = clamp(a * (0.25 + 0.6 * tw + 0.4 * S.hat * hash(j))) * night(S);
+    g.globalAlpha =
+      clamp(a * (0.25 + 0.6 * tw + 0.4 * S.hat * hash(j))) * night(S);
     g.fillRect(x, y, s, s);
-    if (j % 23 === 0) glow(g, j % 2 ? "#cfe0ff" : S.c.a, x + s / 2, y + s / 2, s * 9, s * 9, a * tw * 0.7 * night(S));
+    if (j % 23 === 0)
+      glow(
+        g,
+        j % 2 ? "#cfe0ff" : S.c.a,
+        x + s / 2,
+        y + s / 2,
+        s * 9,
+        s * 9,
+        a * tw * 0.7 * night(S),
+      );
   }
   g.globalAlpha = 1;
 }
@@ -273,7 +346,15 @@ function meteors(S, a) {
     g.moveTo(x, y);
     g.lineTo(x + l, y - l * 0.62);
     g.stroke();
-    glow(g, "#ffffff", x, y, 24 * S.layout.u, 24 * S.layout.u, a * Math.sin(Math.PI * u));
+    glow(
+      g,
+      "#ffffff",
+      x,
+      y,
+      24 * S.layout.u,
+      24 * S.layout.u,
+      a * Math.sin(Math.PI * u),
+    );
   }
   g.globalAlpha = 1;
 }
@@ -299,9 +380,23 @@ function aurora(S, a) {
     });
     for (let j = 0; j < n; j++) {
       const u = j / n,
-        y = low * (0.5 + 0.12 * b + 0.13 * Math.sin(u * 5 + t * 0.25 + b * 2) + 0.05 * Math.sin(u * 13 - t * 0.5)),
-        h = low * (0.42 + 0.18 * Math.sin(u * 8 + t * 0.4 + b)) * (0.8 + 0.4 * S.level);
-      g.globalAlpha = clamp(a * (0.16 + 0.2 * (0.5 + 0.5 * Math.sin(u * 21 + t * 0.9 + b * 3)) + 0.16 * S.voice)) * night(S);
+        y =
+          low *
+          (0.5 +
+            0.12 * b +
+            0.13 * Math.sin(u * 5 + t * 0.25 + b * 2) +
+            0.05 * Math.sin(u * 13 - t * 0.5)),
+        h =
+          low *
+          (0.42 + 0.18 * Math.sin(u * 8 + t * 0.4 + b)) *
+          (0.8 + 0.4 * S.level);
+      g.globalAlpha =
+        clamp(
+          a *
+            (0.16 +
+              0.2 * (0.5 + 0.5 * Math.sin(u * 21 + t * 0.9 + b * 3)) +
+              0.16 * S.voice),
+        ) * night(S);
       g.drawImage(s, u * W, y - h, W / n + 1, h);
     }
   }
@@ -360,13 +455,18 @@ export function burst(S, x, y, r, u, tones, seed, a = 1) {
       X = x + Math.cos(b) * d,
       Y = y + Math.sin(b) * d + r * 0.38 * u * u;
     g.strokeStyle = tones[j % tones.length];
-    g.globalAlpha = a * (1 - u) * (u > 0.6 ? 0.5 + 0.5 * Math.sin(u * 90 + j) : 1);
+    g.globalAlpha =
+      a * (1 - u) * (u > 0.6 ? 0.5 + 0.5 * Math.sin(u * 90 + j) : 1);
     g.lineWidth = Math.max(1, r * 0.022);
     g.beginPath();
-    g.moveTo(x + Math.cos(b) * d * 0.72, y + Math.sin(b) * d * 0.72 + r * 0.3 * u * u);
+    g.moveTo(
+      x + Math.cos(b) * d * 0.72,
+      y + Math.sin(b) * d * 0.72 + r * 0.3 * u * u,
+    );
     g.lineTo(X, Y);
     g.stroke();
-    if (j % 2) glow(g, tones[j % tones.length], X, Y, r * 0.09, r * 0.09, a * (1 - u));
+    if (j % 2)
+      glow(g, tones[j % tones.length], X, Y, r * 0.09, r * 0.09, a * (1 - u));
   }
   g.globalAlpha = 1;
 }
@@ -379,6 +479,20 @@ export function fireworks(S, a) {
       at = n * step,
       u = (t - at) / 1.6;
     if (n < 0 || u > 1 || hash(n * 3) > 0.35 + 0.65 * S.level) continue;
-    burst(S, W * (0.12 + 0.72 * hash(n * 7)), low * (0.18 + 0.5 * hash(n * 11)), v.k * (0.3 + 0.24 * hash(n * 13)), u, [[c.a, "#ffffff"], [c.b, c.warm], [c.warm, "#fff3c4"], [c.trim, c.a]][n % 4], n * 40, a);
+    burst(
+      S,
+      W * (0.12 + 0.72 * hash(n * 7)),
+      low * (0.18 + 0.5 * hash(n * 11)),
+      v.k * (0.3 + 0.24 * hash(n * 13)),
+      u,
+      [
+        [c.a, "#ffffff"],
+        [c.b, c.warm],
+        [c.warm, "#fff3c4"],
+        [c.trim, c.a],
+      ][n % 4],
+      n * 40,
+      a,
+    );
   }
 }

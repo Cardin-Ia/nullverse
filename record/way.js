@@ -2,7 +2,14 @@
 import { TAU, clamp, mix, near, stream } from "./space.js";
 
 const N = 480;
-export function spiral({ laps = 1.5, from = 0.83, to = 0.27, width = 0.125, start = Math.PI / 2 + 0.12, wave = 0 }) {
+export function spiral({
+  laps = 1.5,
+  from = 0.83,
+  to = 0.27,
+  width = 0.125,
+  start = Math.PI / 2 + 0.12,
+  wave = 0,
+}) {
   // Even steps along the ground, not around the middle.
   const fine = 4000,
     pts = [];
@@ -10,7 +17,9 @@ export function spiral({ laps = 1.5, from = 0.83, to = 0.27, width = 0.125, star
     last;
   const raw = Array.from({ length: fine + 1 }, (_, i) => {
     const u = i / fine,
-      r = mix(from, to, u) + wave * Math.sin(u * laps * TAU * 3) * Math.sin(u * Math.PI),
+      r =
+        mix(from, to, u) +
+        wave * Math.sin(u * laps * TAU * 3) * Math.sin(u * Math.PI),
       a = start + laps * TAU * u;
     const x = Math.cos(a) * r,
       y = Math.sin(a) * r;
@@ -80,26 +89,58 @@ export function planner(way, seed) {
     // One thing exactly here.
     add(kind, R, A, o = {}) {
       const near0 = way.nearest(R, A);
-      out.push({ kind, r: R, a: A, s: near0.s, size0: o.size0 ?? 0.03, ...rolls(), ...o });
+      out.push({
+        kind,
+        r: R,
+        a: A,
+        s: near0.s,
+        size0: o.size0 ?? 0.03,
+        ...rolls(),
+        ...o,
+      });
       return api;
     },
     // Tries many spots and keeps those with room.
     scatter(kind, count, o = {}) {
-      const { inner = 0.2, outer = 0.94, size0 = 0.03, gap = 0.01, ...rest } = o;
+      const {
+        inner = 0.2,
+        outer = 0.94,
+        size0 = 0.03,
+        gap = 0.01,
+        ...rest
+      } = o;
       let left = count;
       for (let n = 0; n < count * 14 && left > 0; n++) {
         const R = Math.sqrt(mix(inner * inner, outer * outer, r())),
           A = r() * TAU,
           w = way.nearest(R, A);
         if (w.d < way.width * 0.5 + size0 + gap || !free(R, A, size0)) continue;
-        out.push({ kind, r: R, a: A, s: w.s, size0, ...rolls(), ...rest, ...(rest.each?.(r) ?? {}) });
+        out.push({
+          kind,
+          r: R,
+          a: A,
+          s: w.s,
+          size0,
+          ...rolls(),
+          ...rest,
+          ...(rest.each?.(r) ?? {}),
+        });
         left--;
       }
       return api;
     },
     // Rows along the way, like buildings on a street.
     row(kind, o = {}) {
-      const { side = 1, step = 0.08, away = 0.04, size0 = 0.03, from = 0, to = 1, chance = 1, ...rest } = o;
+      const {
+        side = 1,
+        step = 0.08,
+        away = 0.04,
+        size0 = 0.03,
+        from = 0,
+        to = 1,
+        chance = 1,
+        ...rest
+      } = o;
       for (let d = step * 0.5; d < way.length; d += step) {
         const s = d / way.length;
         if (s < from || s > to || r() > chance) continue;
@@ -108,8 +149,19 @@ export function planner(way, seed) {
           A = p.a + (r() - 0.5) * 0.02;
         if (R < 0.2 || R > 0.955 - size0 * 0.6) continue;
         const w = way.nearest(R, A);
-        if (w.d < way.width * 0.5 + size0 * 0.62 || !free(R, A, size0)) continue;
-        out.push({ kind, r: R, a: A, s: Math.min(s, w.s), size0, side, ...rolls(), ...rest, ...(rest.each?.(r, s) ?? {}) });
+        if (w.d < way.width * 0.5 + size0 * 0.62 || !free(R, A, size0))
+          continue;
+        out.push({
+          kind,
+          r: R,
+          a: A,
+          s: Math.min(s, w.s),
+          size0,
+          side,
+          ...rolls(),
+          ...rest,
+          ...(rest.each?.(r, s) ?? {}),
+        });
       }
       return api;
     },

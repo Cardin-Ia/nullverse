@@ -186,7 +186,15 @@ export function box(v, p, w, d, h, o = {}) {
   const order = (a, b) => (X(a[0]) <= X(b[0]) ? [a, b] : [b, a]);
   if (Math.abs(uz) > 0.0004) {
     const [m, n] = order([ex, ez], [qx, qz]);
-    paintWall(m[0], m[1], n[0], n[1], f2, o.side ?? o.tex, o.sideOver ?? o.over);
+    paintWall(
+      m[0],
+      m[1],
+      n[0],
+      n[1],
+      f2,
+      o.side ?? o.tex,
+      o.sideOver ?? o.over,
+    );
   }
   if (Math.abs(dz) > 0.0004) {
     const [m, n] = order([ax, az], [bx, bz]);
@@ -194,10 +202,7 @@ export function box(v, p, w, d, h, o = {}) {
   }
   if (o.top !== null) {
     g.fillStyle = o.top ?? light(body, lit * 1.3);
-    const c = (i, j) => [
-      X(x + ux * i + dx * j),
-      Y(top, z + uz * i + dz * j),
-    ];
+    const c = (i, j) => [X(x + ux * i + dx * j), Y(top, z + uz * i + dz * j)];
     quad(g, c(-1, -1), c(1, -1), c(1, 1), c(-1, 1));
     g.fill();
     if (o.edge) {
@@ -217,16 +222,19 @@ export function roof(v, p, w, d, base, h, o = {}) {
   const at = (i, j, y) => {
     const a = (i * w * (1 + over)) / 2,
       b = (j * d * (1 + over)) / 2;
-    return [
-      v.X(x + cu * a - su * b),
-      v.Y((p.y ?? 0) + y, z + su * a + cu * b),
-    ];
+    return [v.X(x + cu * a - su * b), v.Y((p.y ?? 0) + y, z + su * a + cu * b)];
   };
   const color = o.color ?? "#8e2f2c",
     far = cu >= 0 ? -1 : 1;
   const slope = (j, f) => {
     g.fillStyle = blend(dark(color, 0.45), light(color, 0.12), f);
-    quad(g, at(-1, j, base), at(1, j, base), at(1, 0, base + h), at(-1, 0, base + h));
+    quad(
+      g,
+      at(-1, j, base),
+      at(1, j, base),
+      at(1, 0, base + h),
+      at(-1, 0, base + h),
+    );
     g.fill();
     if (o.lines) {
       g.strokeStyle = o.lines;
@@ -324,8 +332,18 @@ export function cone(v, x, z, y, r, h, color, o = {}) {
     g.moveTo(X + lean, top - 1);
     const f = 0.62;
     g.lineTo(X + a * f, mix(top, Y0, f));
-    g.quadraticCurveTo(X + a * 0.2, mix(top, Y0, 0.42), X, mix(top, Y0, f * 1.05));
-    g.quadraticCurveTo(X - a * 0.2, mix(top, Y0, 0.4), X - a * f, mix(top, Y0, f));
+    g.quadraticCurveTo(
+      X + a * 0.2,
+      mix(top, Y0, 0.42),
+      X,
+      mix(top, Y0, f * 1.05),
+    );
+    g.quadraticCurveTo(
+      X - a * 0.2,
+      mix(top, Y0, 0.4),
+      X - a * f,
+      mix(top, Y0, f),
+    );
     g.fill();
     g.restore();
   }
@@ -346,7 +364,13 @@ export function ball(v, x, z, y, r, color, o = {}) {
     return c;
   });
   const R = r * k;
-  g.drawImage(s, v.X(x) - R, v.Y(y, z) - R * (o.squash ?? 1), R * 2, R * 2 * (o.squash ?? 1));
+  g.drawImage(
+    s,
+    v.X(x) - R,
+    v.Y(y, z) - R * (o.squash ?? 1),
+    R * 2,
+    R * 2 * (o.squash ?? 1),
+  );
 }
 export function rod(v, a, b, width, color) {
   const { g } = v;

@@ -1,5 +1,19 @@
 // What stands where the moon stands. One for each world.
-import { TAU, blend, clamp, dark, fade, glow, hash, keep, light, mix, soft, surface, wrap } from "./space.js";
+import {
+  TAU,
+  blend,
+  clamp,
+  dark,
+  fade,
+  glow,
+  hash,
+  keep,
+  light,
+  mix,
+  soft,
+  surface,
+  wrap,
+} from "./space.js";
 
 // A moon that turns, with seas, craters and the same small type as the room.
 export function moon(S, x, z, y, r = 0.158, o = {}) {
@@ -10,7 +24,16 @@ export function moon(S, x, z, y, r = 0.158, o = {}) {
     Y = v.Y(y, z) - R * 0.98;
   const base = o.color ?? c.cream,
     on = S.moon;
-  glow(g, o.halo ?? blend(base, c.a, 0.25), X, Y, R * 3.1, R * 3.1, (0.3 + 0.18 * S.act("night") + 0.1 * S.kick) * on * (0.4 + 0.6 * c.night), 0);
+  glow(
+    g,
+    o.halo ?? blend(base, c.a, 0.25),
+    X,
+    Y,
+    R * 3.1,
+    R * 3.1,
+    (0.3 + 0.18 * S.act("night") + 0.1 * S.kick) * on * (0.4 + 0.6 * c.night),
+    0,
+  );
   g.save();
   g.beginPath();
   g.arc(X, Y, R, 0, TAU);
@@ -59,7 +82,11 @@ export function moon(S, x, z, y, r = 0.158, o = {}) {
     p.fillStyle = "#1a1420";
     for (let j = 0; j < 15; j++)
       for (let i = 0; i < 25; i++)
-        p.fillText("0o8c9e6bd%&"[Math.floor(hash(j * 40 + i) * 11)], i * 8, 12 + j * 13.4);
+        p.fillText(
+          "0o8c9e6bd%&"[Math.floor(hash(j * 40 + i) * 11)],
+          i * 8,
+          12 + j * 13.4,
+        );
     return q;
   });
   g.drawImage(type, X - R, Y - R, 2 * R, 2 * R);
@@ -99,7 +126,12 @@ export function sun(S, x, z, y, r = 0.17, o = {}) {
   if (o.bars)
     for (let j = 0; j < 6; j++) {
       g.fillStyle = blend(c.wall, "#000000", 0.3);
-      g.fillRect(X - R, Y + R * (0.05 + j * 0.17), 2 * R, R * (0.02 + j * 0.017));
+      g.fillRect(
+        X - R,
+        Y + R * (0.05 + j * 0.17),
+        2 * R,
+        R * (0.02 + j * 0.017),
+      );
     }
   g.restore();
   return { X, Y, R };

@@ -30,7 +30,12 @@ export const shots = {
     at: ({ t, build, dropAge, drop, kick }) => {
       const hit = Math.exp(-dropAge * 1.1);
       return {
-        near: 1 + 0.16 * ease(build) + 0.34 * hit + 0.07 * drop + 0.03 * kick * drop,
+        near:
+          1 +
+          0.16 * ease(build) +
+          0.34 * hit +
+          0.07 * drop +
+          0.03 * kick * drop,
         pitch: -0.07 * ease(build) + 0.05 * hit,
         yaw: 0.05 * Math.sin(t * 0.19),
         aim: 0.25 * ease(build),
@@ -72,10 +77,38 @@ export const shots = {
     }),
   },
 };
-const mixed = ["Steady", "Orbit", "Beat Punch", "Follow", "Drop Push", "Low Skyline", "Steady", "Top Down"];
+const mixed = [
+  "Steady",
+  "Orbit",
+  "Beat Punch",
+  "Follow",
+  "Drop Push",
+  "Low Skyline",
+  "Steady",
+  "Top Down",
+];
 // The Studio's own moves work here too, at a third of their strength.
-export const borrowed = ["Push In", "Pull Back", "Handheld", "Crane", "Drop", "Pendulum", "Pulse", "Dutch Tilt", "Dolly Zoom", "Aftershock", "Float", "Heartbeat Cam", "Slingshot"];
-export const cameraNames = ["Steady", "Mixed", ...Object.keys(shots).slice(1), ...borrowed];
+export const borrowed = [
+  "Push In",
+  "Pull Back",
+  "Handheld",
+  "Crane",
+  "Drop",
+  "Pendulum",
+  "Pulse",
+  "Dutch Tilt",
+  "Dolly Zoom",
+  "Aftershock",
+  "Float",
+  "Heartbeat Cam",
+  "Slingshot",
+];
+export const cameraNames = [
+  "Steady",
+  "Mixed",
+  ...Object.keys(shots).slice(1),
+  ...borrowed,
+];
 
 function shot(name, o) {
   if (shots[name]) return shots[name].at(o);
@@ -106,15 +139,28 @@ export function camera(name, o) {
       place = Math.max(0, o.t - part.from),
       n = Math.floor(place / span);
     const pick = (k, p) =>
-      p.type === "drop" && !k ? "Drop Push" : cycle(mixed, o.partIndex * 5 + k, 23 + (o.seed % 50));
+      p.type === "drop" && !k
+        ? "Drop Push"
+        : cycle(mixed, o.partIndex * 5 + k, 23 + (o.seed % 50));
     const now = shot(pick(n, part), o),
       f = ease((place - n * span) / 1.5);
     c = now;
     if (f < 1 && (n || o.partIndex)) {
-      const was = shot(n ? pick(n - 1, part) : pick(Math.max(0, Math.floor((o.before.to - o.before.from) / span)), o.before), o);
+      const was = shot(
+        n
+          ? pick(n - 1, part)
+          : pick(
+              Math.max(0, Math.floor((o.before.to - o.before.from) / span)),
+              o.before,
+            ),
+        o,
+      );
       const keys = { near: 1, pitch: 0, yaw: 0, aim: 0, x: 0, y: 0, roll: 0 };
       c = Object.fromEntries(
-        Object.entries(keys).map(([k, d]) => [k, mix(was[k] ?? d, now[k] ?? d, f)]),
+        Object.entries(keys).map(([k, d]) => [
+          k,
+          mix(was[k] ?? d, now[k] ?? d, f),
+        ]),
       );
     }
   }
