@@ -796,7 +796,16 @@ function portrait(
   if (watermark) {
     g.font = '500 32px "IBM Plex Mono"';
     g.fillStyle = "#fff9";
-    g.fillText("NV / Nullverse", 74, Math.min(1200, 960 + viewHeight * 0.39));
+    const y = Math.min(1200, 960 + viewHeight * 0.39);
+    g.fillText("NV / Nullverse", 74, y);
+    // The maker sits centered under the word "Nullverse".
+    const before = g.measureText("NV / ").width,
+      name = g.measureText("Nullverse").width;
+    g.save();
+    g.textAlign = "center";
+    g.font = '500 22px "IBM Plex Mono"';
+    g.fillText("by Cardin Ia", 74 + before + name / 2, y + 31);
+    g.restore();
   }
   if (intro === "Title" && elapsed < 1.25) {
     // Keep the first syllable clear even if there is no instrumental intro.

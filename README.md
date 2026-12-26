@@ -25,7 +25,7 @@ Choose Change track for MP3, WAV or M4A supported by your browser. Direct HTTPS 
 
 ## Code-style karaoke
 
-Choose Playback Mode to play the current audio with the portrait canvas. Escape returns to the studio. **Hide controls** leaves only the picture, full screen where the browser allows it. Tap, click or press Escape to bring the controls back. The display changes “Jingle bells jingle bells jingle bell rock” into `jingle.bellsJingleBells(jingleBellRock)` in JavaScript. The editor keeps the original words. Cinema, Prism, Tape and Off control effects independently of camera motion.
+Choose Playback Mode to play the current audio with the portrait canvas. Escape returns to the studio. **Hide controls** leaves only the picture, full screen where the browser allows it. Tap, click or press Escape to bring the controls back. On an upright phone or tablet the scene is drawn to fill the whole width. Exports keep the chosen format. The display changes “Jingle bells jingle bells jingle bell rock” into `jingle.bellsJingleBells(jingleBellRock)` in JavaScript. The editor keeps the original words. Cinema, Prism, Tape and Off control effects independently of camera motion.
 
 For manual timing choose **Use lyrics** in Paste lyrics. Lyrics are display-only. Punctuation adds no delay. The renderer uses word timings when available, otherwise it estimates typing within a line from nearby energy rises and the beat. Drums can mislead those estimates.
 

@@ -2248,6 +2248,7 @@ document.addEventListener("fullscreenchange", () => {
 function mode(on) {
   bare(false);
   document.body.classList.toggle("karaoke", on);
+  if (fillScreen()) paint();
   ui.playback.setAttribute("aria-pressed", String(on));
   ui.playback.textContent = !on
     ? "Playback Mode"
@@ -2948,11 +2949,29 @@ function config() {
 }
 function applyFormat(value) {
   ui.format.value = ui.ratio.value = ui.aspectBadge.textContent = value;
-  const [w, h] = value.split(":").map(Number);
-  canvas.width = w > h ? 1920 : 1080;
-  canvas.height = Math.round((canvas.width * h) / w);
   canvas.closest(".stage").dataset.format = value;
+  fillScreen();
 }
+// On an upright screen, Playback Mode fills the whole width: the scene is drawn
+// for the space there is, so nothing is cropped. Exports keep their format.
+function fillScreen() {
+  const stage = canvas.closest(".stage"),
+    [w, h] = ui.format.value.split(":").map(Number),
+    { clientWidth: x, clientHeight: y } = stage;
+  const fill =
+    document.body.classList.contains("karaoke") && x && x <= y && y / x < h / w;
+  stage.classList.toggle("fill", fill);
+  const width = w > h ? 1920 : 1080,
+    height = Math.round(width * (fill ? y / x : h / w));
+  if (canvas.width === width && canvas.height === height) return false;
+  // Setting either one clears the picture.
+  canvas.width = width;
+  canvas.height = height;
+  return true;
+}
+new ResizeObserver(() => fillScreen() && paint()).observe(
+  canvas.closest(".stage"),
+);
 ui.format.onchange = () => {
   applyFormat(ui.format.value);
   paint();
