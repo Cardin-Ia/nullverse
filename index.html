@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-<script type="module" crossorigin src="./assets/index-DiuXAytj.js"></script>
+<script type="module" crossorigin src="./assets/index-MIPOaRZM.js"></script>
 <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-9C0vUP4u.js">
 <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
 <link rel="modulepreload" crossorigin href="./assets/src-BrAHrRhL.js">
 <link rel="modulepreload" crossorigin href="./assets/__vite-browser-external-lQMlDVp-.js">
-<link rel="stylesheet" crossorigin href="./assets/index-CQnw3VAL.css">
+<link rel="stylesheet" crossorigin href="./assets/index-Dw02cdTq.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -270,6 +270,22 @@
         </p>
       </div>
       <div class="pane" id="stylePane" hidden>
+        <div class="rail" id="templateBar">
+          <strong>Templates</strong
+          ><button id="lookBack" hidden>Undo template</button
+          ><select id="templateKind" aria-label="Template group"></select>
+        </div>
+        <div id="templates"></div>
+        <div class="pairs">
+          <label
+            >View<select id="view">
+              <option>Close-up</option>
+              <option>3D Editor</option>
+            </select></label
+          ><label>Weather &amp; particles<select id="weather"></select></label
+          ><label>Cursor trail<select id="trail"></select></label
+          ><label>Cursor light<select id="light"></select></label>
+        </div>
         <div class="pairs" id="sceneTools">
           <label
             >Format<select id="format">
@@ -294,6 +310,10 @@
               <option>Server Room</option>
               <option>Cathedral</option>
               <option>Arcade</option>
+              <option>Night Sky</option>
+              <option>Winter Forest</option>
+              <option>Ember Valley</option>
+              <option>Rainy Window</option>
               <option>Custom</option>
             </select></label
           >
@@ -343,6 +363,13 @@
               <option>Orchid</option>
               <option>Terminal</option>
               <option>Paper</option>
+              <option>Winter</option>
+              <option>Inferno</option>
+              <option>Ocean</option>
+              <option>Candy</option>
+              <option>Forest</option>
+              <option>Nightfall</option>
+              <option>Gold</option>
             </select></label
           >
           <label
@@ -423,6 +450,7 @@
             <option>Data Fall</option>
             <option>Contours</option>
             <option>Shutters</option>
+            <option>Clear</option>
             <option>Off</option>
           </select>
         </div>
@@ -528,6 +556,9 @@
           <strong>Explore looks</strong
           ><select id="galleryKind" aria-label="Preview type">
             <option value="world">Themes</option>
+            <option value="weather">Weather</option>
+            <option value="trail">Cursor trail</option>
+            <option value="light">Cursor light</option>
             <option>Motion</option>
             <option value="screen">Screen</option>
             <option value="impact">Impacts</option>
