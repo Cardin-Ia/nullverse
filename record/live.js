@@ -148,6 +148,8 @@ export function liveScene(t, state, W, H) {
       (1 - 0.5 * S.wow("dark")) +
       0.1,
   );
+  // Which windows are lit does not follow every beat, only how bright they are.
+  S.lampsOn = clamp(0.56 + 0.26 * lit + 0.12 * S.drop) * (1 - 0.6 * S.hush);
   S.busy = clamp(0.35 + 0.65 * S.level);
   S.early = () => 1;
   // At the very end the needle lifts.
@@ -465,6 +467,7 @@ function frame(g, W, H, t, state) {
     yaw: cam.yaw,
     spin,
   }));
+  v.tilted = !!roll;
   S.polar = (r, a) => {
     const at = a + v.turn;
     return {
@@ -532,12 +535,7 @@ function frame(g, W, H, t, state) {
   items.length = 0;
   deck(S);
   platter(S);
-  // The whole way is there. The part already travelled shines.
-  flat(v, 0, v.turn, () => {
-    g.globalAlpha = 0.62;
-    g.drawImage(pathPicture(S), -1, -1, 2, 2);
-    g.globalAlpha = 1;
-  });
+  // The whole way is pressed into it. The part already travelled shines.
   road(S);
   shine(S);
   weatherOn(S);
@@ -842,10 +840,6 @@ function tone(S) {
         0.8 * Math.max(S.wow("drain"), S.wow("fade"), S.fxAt("Color Drain")));
     g.fillStyle = "#808080";
     full();
-    g.globalCompositeOperation = "overlay";
-    g.globalAlpha = 0.5 * grey;
-    g.fillStyle = "#6f8ea8";
-    full();
   }
   const warm = {
     intro: ["#3a4a8a", 0.12],
@@ -856,8 +850,11 @@ function tone(S) {
     outro: ["#ffb070", 0.12],
   }[part.type];
   g.globalCompositeOperation = "overlay";
-  g.globalAlpha = warm[1] * (1 - grey * 0.6);
-  g.fillStyle = warm[0];
+  // The cold of a grey day and the color of this part of the song, in one go.
+  const cold = grey > 0.02 ? 0.5 * grey : 0,
+    tint = warm[1] * (1 - grey * 0.6);
+  g.globalAlpha = 1 - (1 - cold) * (1 - tint);
+  g.fillStyle = blend("#6f8ea8", warm[0], tint / (cold + tint));
   // Under grey light a faint tint cannot be seen.
   if (g.globalAlpha > 0.05) full();
   g.globalCompositeOperation = "source-over";

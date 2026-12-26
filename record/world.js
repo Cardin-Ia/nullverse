@@ -152,8 +152,16 @@ export function worldOf(set, way, seed, old = []) {
     for (const item of parse(spec[layer]).map((x) => plenty(x, layer)))
       for (let j = 0; j < item.n; j++) put(item, layer, j);
   // What the set always had moves into the room that is left.
+  // Of the many it had of one kind, a fair share, spread along the way.
+  const count = {};
+  for (const o of old) count[o.kind] = (count[o.kind] ?? 0) + 1;
+  const seen = {};
   for (const o of old) {
-    const [x, y] = at(o.r, o.a);
+    const [x, y] = at(o.r, o.a),
+      n = count[o.kind],
+      i = (seen[o.kind] = (seen[o.kind] ?? 0) + 1),
+      share = Math.min(1, 78 / n);
+    if (Math.floor(i * share) === Math.floor((i - 1) * share)) continue;
     if (spec.drop?.includes(o.kind)) continue;
     if (!free(x, y, o.size0 * 0.9, 0.85)) continue;
     list.push({
@@ -266,6 +274,7 @@ export function standing(S, o, p) {
     dye,
     face: 0,
     lit: bright(S, o),
+    steady: S.lampsOn * mix(0.42, 1, o.woke),
     lamp: 0.86 + 0.24 * S.kick * (o.r1 < 0.4 ? 1 : 0.3),
     seed: Math.floor(o.r1 * 5),
     high: 1 + hop,

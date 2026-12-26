@@ -380,6 +380,34 @@ export function pathPicture(S) {
 }
 const lay = (g, picture, r = 1) => g.drawImage(picture, -r, -r, 2 * r, 2 * r);
 
+// Record, land and way in one round picture, so a frame copies it once.
+const pressed = [];
+function pressing(disc, ground, way, cover) {
+  const was = pressed.find(
+    (x) =>
+      x.disc === disc &&
+      x.ground === ground &&
+      x.way === way &&
+      x.cover === cover,
+  );
+  if (was) return was.q;
+  const n = ground.width,
+    q = surface(n, n),
+    g = q.getContext("2d");
+  g.drawImage(disc, 0, 0, n, n);
+  g.save();
+  g.beginPath();
+  g.arc(n / 2, n / 2, (n / 2) * 0.992, 0, TAU);
+  g.clip();
+  g.globalAlpha = cover;
+  g.drawImage(ground, 0, 0, n, n);
+  g.restore();
+  g.globalAlpha = 0.62;
+  g.drawImage(way, 0, 0, n, n);
+  pressed.unshift({ disc, ground, way, cover, q });
+  pressed.length = Math.min(pressed.length, 3);
+  return q;
+}
 // Outline of the opening that eats across the record from the needle.
 function hole(g, u, seed) {
   const reach = 0.02 + u * 2.35;
@@ -457,9 +485,21 @@ export function platter(S) {
 
   const style = records[S.record],
     disc = discPicture(S);
-  flat(v, 0, v.turn, () => lay(g, disc));
+  if (S.live)
+    flat(v, 0, v.turn, () =>
+      lay(
+        g,
+        pressing(
+          disc,
+          groundPicture(S),
+          pathPicture(S),
+          (style.ground ?? 1) * (S.set.cover ?? 1),
+        ),
+      ),
+    );
+  else flat(v, 0, v.turn, () => lay(g, disc));
   // The land comes in through a growing hole with a burning edge.
-  if (S.open > 0.001) {
+  if (S.open > 0.001 && !S.live) {
     const ground = groundPicture(S);
     flat(v, 0, v.turn, () => {
       const seed = 3 + (S.seed % 17),
@@ -605,9 +645,18 @@ export function road(S) {
     for (let i = 0; i <= last; i++) edge(half, i);
     for (let i = last; i >= 0; i--) edge(-half, i);
     g.closePath();
-    g.clip();
     g.globalAlpha = 0.35 + 0.65 * S.lamps + 0.14 * S.kick;
-    lay(g, picture);
+    if (S.live) {
+      // Filled with the picture: far quicker than cutting it out.
+      picture.paint ??= g.createPattern(picture, "no-repeat");
+      const n = 2 / picture.width;
+      picture.paint.setTransform(new DOMMatrix([n, 0, 0, n, -1, -1]));
+      g.fillStyle = picture.paint;
+      g.fill();
+    } else {
+      g.clip();
+      lay(g, picture);
+    }
     g.restore();
   });
 }

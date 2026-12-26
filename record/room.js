@@ -188,10 +188,20 @@ export function backdrop(S) {
     deep = v.sp / 0.6;
   const x = v.cx - v.yaw * v.k * 0.55,
     y = v.cy + deskLine * v.sp * v.k;
-  g.fillStyle = dark(S.c.wall, 0.6);
-  g.fillRect(0, 0, layout.W, layout.H);
   const X = x + p.l * v.k,
     W = (p.r - p.l) * v.k;
+  // Only where the wall and the desk leave a gap.
+  if (
+    !S.live ||
+    X > 0 ||
+    X + W < layout.W ||
+    y - p.u * v.k * tall > 0 ||
+    y + p.d * v.k * deep < layout.H ||
+    v.tilted
+  ) {
+    g.fillStyle = dark(S.c.wall, 0.6);
+    g.fillRect(0, 0, layout.W, layout.H);
+  }
   // Far away, so it moves less than the record when the camera moves in.
   g.drawImage(p.wall, X, y - p.u * v.k * tall, W, p.u * v.k * tall);
   S.wallAt = (a, h) => [x + a * v.k, y + h * v.k * tall];

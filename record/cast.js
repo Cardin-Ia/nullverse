@@ -139,7 +139,7 @@ export function model(S, name, p, o = {}) {
   ].join("~");
   const on = (o.lit ?? 0) * (m.panes ? 1 : 0),
     glows = on > 0.04,
-    some = glows ? Math.max(0.17, Math.ceil(clamp(on) * 6) / 6) : 0;
+    some = glows ? Math.max(0.17, Math.ceil(clamp(o.steady ?? on) * 6) / 6) : 0;
   const get = (kind) => {
     const at = (k) =>
       base + "~" + kind + (kind ? some + "~" + seed : "") + "~" + k;

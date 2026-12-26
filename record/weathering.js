@@ -182,8 +182,10 @@ function blow(S, g, kind, W, H, a) {
         kind.air[1] *
         (0.7 + 0.5 * S.level) *
         (S.layout.wide ? 0.7 : 1) *
-        (S.lean ? 0.55 : 1),
-      level: clamp(a),
+        (S.lean ? 0.55 : 1) *
+        // It thins out drop by drop, which costs less than fading it as a whole.
+        (S.live ? clamp(a) : 1),
+      level: S.live ? 1 : clamp(a),
       palette: [S.c.a, S.c.warm, S.c.b, S.c.wall],
       hit: S.kick * 0.8,
       beat: S.beat,
@@ -277,7 +279,7 @@ function ripples(S, a) {
 function snowed(S) {
   const { g, v, cover } = S,
     R = 420;
-  const white = shelf("snow", () => {
+  const white = shelf(S.live ? "snow round" : "snow", () => {
     const q = surface(2 * R, 2 * R),
       p = q.getContext("2d"),
       r = stream(12);
@@ -297,11 +299,22 @@ function snowed(S) {
     }
     return q;
   });
+  if (S.live && !white.round) {
+    const p = white.getContext("2d");
+    p.globalCompositeOperation = "destination-in";
+    p.globalAlpha = 1;
+    p.beginPath();
+    p.arc(R, R, R * 0.992, 0, TAU);
+    p.fill();
+    white.round = true;
+  }
   flat(v, 0.001, v.turn, () => {
     g.save();
-    g.beginPath();
-    g.arc(0, 0, 0.992, 0, TAU);
-    g.clip();
+    if (!S.live) {
+      g.beginPath();
+      g.arc(0, 0, 0.992, 0, TAU);
+      g.clip();
+    }
     g.globalAlpha = clamp(cover * 0.85) * S.open * mix(1, 0.62, S.c.night);
     g.drawImage(white, -1, -1, 2, 2);
     g.globalAlpha = 1;

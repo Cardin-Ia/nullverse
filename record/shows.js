@@ -237,6 +237,29 @@ function bank(S, x, y, w, color, a, seed) {
   }
   g.globalAlpha = 1;
 }
+// The picture so far, copied once for shows that move pieces of it about.
+let copy;
+function twin(canvas) {
+  const { width: w, height: h } = canvas;
+  if (copy?.width !== w || copy.height !== h) copy = surface(w, h);
+  const g = copy.getContext("2d");
+  g.globalCompositeOperation = "copy";
+  g.drawImage(canvas, 0, 0);
+  return copy;
+}
+// The same crystals on a round sheet of ice.
+const rime = () =>
+  keep("rime", () => {
+    const q = surface(700, 700),
+      g = q.getContext("2d");
+    g.beginPath();
+    g.arc(350, 350, 346, 0, TAU);
+    g.clip();
+    g.fillStyle = "#3c4650";
+    g.fillRect(0, 0, 700, 700);
+    g.drawImage(crystals(), 0, 0, 700, 700);
+    return q;
+  });
 const crystals = () =>
   keep("frost-edge", () => {
     const q = surface(512, 512),
@@ -976,22 +999,11 @@ export const shows = {
   },
   frost: {
     base(S, a) {
-      const { g, v } = S,
-        q = crystals();
+      const { g, v } = S;
       flat(v, 0.002, v.turn, () => {
-        g.save();
-        g.beginPath();
-        g.arc(0, 0, 0.99, 0, TAU);
-        g.clip();
         g.globalAlpha = 0.85 * a;
         g.globalCompositeOperation = "screen";
-        const s = mix(1.5, 1.0, ease(a));
-        g.drawImage(q, -s, -s, 2 * s, 2 * s);
-        g.globalCompositeOperation = "source-over";
-        g.globalAlpha = 0.3 * a;
-        g.fillStyle = "#cfe8ff";
-        g.fillRect(-1, -1, 2, 2);
-        g.restore();
+        g.drawImage(rime(), -1, -1, 2, 2);
       });
     },
     over(S, a) {
@@ -2400,10 +2412,6 @@ export const shows = {
     base(S, a, o) {
       const { g, v, c } = S;
       flat(v, 0.003, v.turn, () => {
-        g.save();
-        g.beginPath();
-        g.arc(0, 0, 0.99, 0, TAU);
-        g.clip();
         for (let j = 0; j < 7 + Math.min(4, o.n); j++) {
           const born = o.loop
               ? wrap(S.t * 0.12 + hash(j * 3), 1)
@@ -2424,11 +2432,14 @@ export const shows = {
                   0.16 * Math.sin(q * 5 + j) +
                   0.1 * Math.sin(q * 11 + j * 3) +
                   0.2 * hash((i % 40) * 7 + j) * born);
-            g.lineTo(x + Math.cos(q) * e, y + Math.sin(q) * e);
+            // It stops at the rim.
+            const X = x + Math.cos(q) * e,
+              Y = y + Math.sin(q) * e,
+              f = Math.min(1, 0.985 / Math.hypot(X, Y));
+            g.lineTo(X * f, Y * f);
           }
           g.fill();
         }
-        g.restore();
       });
       g.globalAlpha = 1;
     },
@@ -2449,6 +2460,7 @@ export const shows = {
       const slip = o.loop
         ? 0.3 + 0.7 * S.kick * S.level
         : clamp((o.u - 0.15) / 0.6);
+      const still = twin(g.canvas);
       for (let i = 0; i < 13; i += 2)
         for (let j = 1; j < 4; j++) {
           if (hash(i * 7 + j) < 0.5) continue;
@@ -2459,7 +2471,7 @@ export const shows = {
           g.clip();
           const d = v.k * 0.045 * slip * a;
           g.drawImage(
-            g.canvas,
+            still,
             (hash(i + j * 3) - 0.5) * 2 * d,
             (hash(i * 3 + j) - 0.2) * 1.5 * d,
           );
