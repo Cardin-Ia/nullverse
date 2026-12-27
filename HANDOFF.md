@@ -171,4 +171,4 @@ There are two looks. A project with `studio.record.v` of 2 is drawn by `live.js`
 - Words build solids: `record/things.js` and `record/shapes.js` hold them, `record/group.js` draws them in the set's own light. `record/pictures.js` is for menu icons only; `test-live.mjs` checks that no drawing path imports it.
 - `record/layouts.js` gives each set a plan (streets, coast, islands, canyon, terraces and so on), its landmarks and the spots where words build. `record/terrain.js` raises ground and walls.
 - `record/read.js`: `families` ties kinds of music to sets, `needs` says what a set must hear about, `scoreOf` returns every part of a score by name. A pick kept before the genre was known is made again when it arrives.
-- Open: small pieces on some sets are still below 1.5:1 against the ground, and the full browser checklist (long export, share, touch, real songs) has not been run on v3.
+- Small pieces are lit against the land under them (`landLight` in `vinyl.js`, `apart` in `cast.js`). The usual one clears 1.5:1 on nearly every set, and a few on most sets still fall below it.

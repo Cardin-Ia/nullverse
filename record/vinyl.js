@@ -26,6 +26,7 @@ import {
   tube,
   wrap,
 } from "./space.js";
+import { lightOf } from "./cast.js";
 
 const letters = "0123456789abcdefghkmnprstvxz=+*/<>(){}[]:.;_-";
 // Text written round in rings, the way a groove runs. ink(r, a, n) gives a
@@ -423,6 +424,33 @@ const landCover = (S) =>
 // The same picture for ground that is lifted out of the record.
 export const landPicture = (S) =>
   pressing(discPicture(S), groundPicture(S), pathPicture(S), landCover(S));
+// How bright the land is under a place, in a few steps, read once per picture.
+const lands = new WeakMap(),
+  fine = 40;
+export function landLight(S) {
+  const picture = landPicture(S);
+  let map = lands.get(picture);
+  if (map === undefined) {
+    const q = surface(fine, fine),
+      g = q.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(picture, 0, 0, fine, fine);
+    const d = g.getImageData?.(0, 0, fine, fine)?.data;
+    map = d
+      ? Array.from({ length: fine * fine }, (_, i) =>
+          lightOf(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]),
+        )
+      : null;
+    lands.set(picture, map);
+  }
+  return (x, y) => {
+    if (!map) return;
+    const at = (v) =>
+        Math.min(fine - 1, Math.max(0, Math.floor(((v + 1) / 2) * fine))),
+      l = map[at(y) * fine + at(x)];
+    return 2 ** (Math.round(Math.log2(l + 0.05) * 3) / 3) - 0.05;
+  };
+}
 // Outline of the opening that eats across the record from the needle.
 function hole(g, u, seed) {
   const reach = 0.02 + u * 2.35;

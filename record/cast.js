@@ -42,6 +42,39 @@ const paint = (r, data) => {
   g.putImageData(d, 0, 0);
   return { c, x: r.x, y: r.y, w: r.w, h: r.h, area: r.w * r.h };
 };
+const line = (v) => (v <= 10 ? v / 3295 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+export const lightOf = (r, g, b) =>
+  0.2126 * line(r) + 0.7152 * line(g) + 0.0722 * line(b);
+// Lifts or lowers a small thing until it stands out from ground this bright,
+// whatever its own color is. Its shading and its hue stay.
+function apart(data, ground, much = 1) {
+  const lights = [];
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i + 3] > 128)
+      lights.push(lightOf(data[i], data[i + 1], data[i + 2]));
+  if (!lights.length) return data;
+  lights.sort((a, b) => a - b);
+  const at = (q) => lights[Math.floor(q * (lights.length - 1))],
+    high = 2.7 * much * (ground + 0.05) - 0.05,
+    low = (ground + 0.05) / (2.4 * much) - 0.05;
+  // Most of it has to be clearly lighter or clearly darker.
+  if (at(0.4) >= high || (low > 0 && at(0.6) <= low)) return data;
+  const out = new Uint8ClampedArray(data),
+    darker = high > 0.75 || (low > 0.04 && at(0.5) < ground),
+    f = darker
+      ? (low / Math.max(0.001, at(0.6))) ** (1 / 2.4)
+      : Math.min(3.2, (high / Math.max(0.001, at(0.4))) ** (1 / 2.4));
+  let add = 0;
+  if (!darker) {
+    // What multiplying can not reach, plain light does.
+    const top = 255 * (1.055 * high ** (1 / 2.4) - 0.055),
+      now = 255 * (1.055 * Math.max(0, at(0.4)) ** (1 / 2.4) - 0.055) * f;
+    add = Math.max(0, top - now);
+  }
+  for (let i = 0; i < out.length; i += 4)
+    for (let j = 0; j < 3; j++) out[i + j] = data[i + j] * f + add;
+  return out;
+}
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const bold = (h, f) => {
   const v = rgb(h);
@@ -137,6 +170,7 @@ export function model(S, name, p, o = {}) {
     o.dye ?? "",
     tint,
     o.skin?.id ?? "",
+    o.ground === undefined ? "" : o.ground + "/" + o.stand,
   ].join("~");
   const on = (o.lit ?? 0) * (m.panes ? 1 : 0),
     glows = on > 0.04,
@@ -173,6 +207,7 @@ export function model(S, name, p, o = {}) {
         lights: glows,
         seed,
       });
+    if (o.ground !== undefined) r.data = apart(r.data, o.ground, o.stand);
     // The body and its lit windows come from the same pass.
     if (glows)
       store(base + "~on" + some + "~" + seed + "~" + n, paint(r, r.glow));

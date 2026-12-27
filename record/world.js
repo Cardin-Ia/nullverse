@@ -219,6 +219,14 @@ export function worldOf(set, seed, old = []) {
   for (const [kind, all] of Object.entries(by)) {
     if (spec.drop?.includes(kind)) continue;
     const [n, big] = lay.keep?.[kind] ?? [0, 1];
+    // The smallest have newer selves, which are lit against their ground.
+    const now = newer[kind];
+    if (now && all[0].size0 <= 0.024 && modelOf(now[0])) {
+      const item = { name: now[0], size: now[1], flags: [], dye: "" };
+      for (let j = 0; j < Math.min(n, all.length); j++)
+        put(item, "small", turn++);
+      continue;
+    }
     for (let j = 0; j < Math.min(n, all.length); j++) {
       const o = all[Math.floor(((j + 0.5) / n) * all.length)],
         size0 = Math.max(0.02, o.size0 * big),
@@ -311,25 +319,19 @@ export function worldOf(set, seed, old = []) {
 }
 
 // ---- One thing that stands still
+const newer = {
+  lamp: ["lamp-old", 0.17],
+  pole: ["lamp-post", 0.19],
+  rock: ["rock-a", 0.08],
+  stone: ["rock-b", 0.08],
+  cactus: ["cactus", 0.12],
+  mushroom: ["mushrooms", 0.08],
+  palm: ["palm", 0.2],
+};
 const bright = (S, o) =>
   // Windows light one after another as the trip goes by, and go out the same way.
   clamp(S.lamps * mix(0.42, 1, o.woke)) *
   (1 - 0.96 * ease((S.asleep - o.r1 * 0.72) / 0.2));
-// Small things are lit apart from the ground: brighter on dark ground, darker
-// on pale ground.
-const pale =
-  /^(Snow|Christmas|Ocean|Summer|Cloud|Sakura|Y2K|Anime|Skate|Underwater)/;
-function apart(S) {
-  if (S.apart) return S.apart;
-  const f = pale.test(S.set.name) ? 0.7 : 1.7,
-    more = (v) => v.map((x) => x * f);
-  return (S.apart = {
-    ...S.look,
-    key: more(S.look.key),
-    fill: more(S.look.fill),
-    id: S.look.id + "~apart",
-  });
-}
 export function standing(S, o, p) {
   const { name, layer } = o;
   let up = 1,
@@ -375,8 +377,6 @@ export function standing(S, o, p) {
     S.hop *
     (0.4 + o.r4) *
     (layer === "tall" ? 0.35 : layer === "mid" ? 0.7 : 1.1);
-  const look = S.look;
-  if (layer === "small") S.look = apart(S);
   const hit = model(S, name, p, {
     size,
     up,
@@ -384,6 +384,12 @@ export function standing(S, o, p) {
     skin: modelOf(name)?.made ? skinOf(S, name) : undefined,
     face: 0,
     alpha: 1 - 0.72 * behind,
+    ground: layer === "small" && !o.hero ? S.landAt?.(o.px, o.py) : undefined,
+    // Under a grey sky everything draws together, so it starts further apart.
+    stand:
+      1 +
+      0.6 * (S.pick.grey ?? 0) +
+      (S.set.name === "Drive-In Cinema" ? 0.7 : 0),
     lit: bright(S, o),
     steady: S.lampsOn * mix(0.42, 1, o.woke),
     lamp: 0.86 + 0.24 * S.kick * (o.r1 < 0.4 ? 1 : 0.3),
@@ -393,7 +399,6 @@ export function standing(S, o, p) {
     lean: sway,
     mirror: S.shiny * (layer === "tall" ? 1 : 0.7),
   });
-  S.look = look;
   if (!hit) return;
   S.touch?.(hit, name, p, o);
   const { v } = S;

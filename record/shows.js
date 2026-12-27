@@ -672,10 +672,15 @@ export const shows = {
       // cold shore instead of a sunny one.
       const { g, v, t } = S,
         cold = o.neg || (S.pick.grey ?? 0) > 0.25,
-        sand = cold ? ["#8f8f88", "#6f7270"] : ["#f3d79a", "#d9a860"],
-        sea = cold
-          ? ["#6d8791", "#435c68", "#2c414c"]
-          : ["#5fe0d8", "#22a6c4", "#1572a8"],
+        // By night it lies in the same dark as the rest of the set.
+        dusk = blend("#141a38", S.c.wall, 0.4),
+        dim = (all) => all.map((x) => blend(x, dusk, 0.66 * S.c.night)),
+        sand = dim(cold ? ["#8f8f88", "#6f7270"] : ["#f3d79a", "#d9a860"]),
+        sea = dim(
+          cold
+            ? ["#6d8791", "#435c68", "#2c414c"]
+            : ["#5fe0d8", "#22a6c4", "#1572a8"],
+        ),
         come = ease(Math.min(1, o.u / 1.2)) * a,
         far = mix(-1.15, -0.02 + 0.05 * Math.sin(t * 0.9), come);
       flat(v, 0.003, 0, () => {
@@ -722,7 +727,7 @@ export const shows = {
           [-0.42, 0.006, 0.35],
         ]) {
           shore(off + 0.05 * Math.sin(t * 1.1 + (off < -0.1 ? 1 : 0)), 1);
-          g.globalAlpha = al * a;
+          g.globalAlpha = al * a * (1 - 0.45 * S.c.night);
           g.lineWidth = w;
           g.stroke();
         }

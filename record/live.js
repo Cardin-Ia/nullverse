@@ -24,7 +24,16 @@ import {
 } from "./space.js";
 import { sceneOf, planOf, spinAt, grade } from "./stage.js";
 import { camera } from "./camera.js";
-import { arm, deck, pathPicture, platter, post, road, shine } from "./vinyl.js";
+import {
+  landLight,
+  arm,
+  deck,
+  pathPicture,
+  platter,
+  post,
+  road,
+  shine,
+} from "./vinyl.js";
 import { backdrop } from "./room.js";
 import {
   effectsAmong,
@@ -590,6 +599,7 @@ function frame(g, W, H, t, state) {
       );
     return most;
   };
+  S.landAt = landLight(S);
   S.sites = sitesNow(S, S.spell);
   const late = arrival(S),
     unders = [],
