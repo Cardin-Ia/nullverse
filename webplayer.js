@@ -89,7 +89,7 @@ export function silentPlayer(duration) {
   }
   return player;
 }
-export async function webPlayer(info, mount, ready, fail, primed) {
+export async function webPlayer(info, mount, ready, fail, primed, stuck) {
   if (info.direct) {
     const source = new Audio();
     source.preload = "metadata";
@@ -117,8 +117,17 @@ export async function webPlayer(info, mount, ready, fail, primed) {
     position = 0,
     last = 0,
     started = false,
-    destroyed = false;
+    destroyed = false,
+    waiting;
+  // Asked to play and still silent: say so instead of doing nothing.
+  function expect() {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => {
+      if (!playing && !destroyed) stuck?.();
+    }, 3500);
+  }
   function tick(active) {
+    if (active) clearTimeout(waiting);
     if (active !== playing) {
       playing = active;
       if (active) player.onplay?.();
@@ -163,15 +172,18 @@ export async function webPlayer(info, mount, ready, fail, primed) {
       if (!spotify) controller.setPlaybackRate(v);
     },
     async play() {
+      expect();
       if (spotify) controller.play();
       else controller.playVideo();
     },
     pause() {
+      clearTimeout(waiting);
       if (spotify) controller?.pause();
       else controller?.pauseVideo?.();
     },
     destroy() {
       destroyed = true;
+      clearTimeout(waiting);
       controller?.destroy?.();
     },
   };
@@ -222,7 +234,8 @@ export async function webPlayer(info, mount, ready, fail, primed) {
         onStateChange: (e) => {
           if (destroyed) return;
           init(e.target.getDuration());
-          tick(e.data === 1);
+          // Loading in the middle of a song is not a pause.
+          tick(e.data === 1 || (e.data === 3 && playing));
           player.onseeked?.();
           if (e.data === 0) player.onended?.();
         },

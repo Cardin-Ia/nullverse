@@ -215,14 +215,17 @@ function paint() {
     }
   }
 }
+// One loop, however often a player stops to load and goes on.
+let looping = 0;
 function frame() {
+  cancelAnimationFrame(looping);
   if (replayEnd != null && audio.currentTime >= replayEnd) {
     replayEnd = null;
     audio.pause();
   }
   if (rec.on) pace.tick(performance.now());
   paint();
-  if (!audio.paused) requestAnimationFrame(frame);
+  if (!audio.paused) looping = requestAnimationFrame(frame);
 }
 function seek(t) {
   poster = false;
@@ -1375,6 +1378,16 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     ui.play.disabled = !buffer && !pending;
     error(msg);
   };
+  // Phones often let a web player start only from a tap inside it.
+  const stuck = () => {
+    if (!here()) return;
+    tuck(false);
+    bare(false);
+    ui.begin.hidden = true;
+    hint.textContent = `Press play inside the ${who} player to start the song.`;
+    error(hint.textContent);
+    ui.dock.scrollIntoView({ block: "center" });
+  };
   const ready = (p) => {
     if (!here()) return;
     pending = null;
@@ -1389,6 +1402,10 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
     audio = p;
     for (const key of ["onplay", "onpause", "onseeked", "onended"])
       audio[key] = localAudio[key];
+    audio.onplay = () => {
+      if (/^Press play/.test(hint.textContent)) hint.textContent = "";
+      localAudio.onplay();
+    };
     tuck(tucked);
     audio.onrate = (v) => monitor.reported(v);
     monitor.attach(!!p.spotify);
@@ -1449,14 +1466,21 @@ async function connect(info, { lyrics = "", lookup = true, project } = {}) {
   try {
     const player = info.silent
       ? silentPlayer(project.duration)
-      : await webPlayer(info, mount, ready, fail, (p) => {
-          if (!here() || audio === p) return;
-          pending = p;
-          ui.play.disabled = false;
-          ui.meta.textContent = "Press play to connect " + who;
-          hint.textContent = "Press play to connect " + who + ".";
-          if (guest) welcome();
-        });
+      : await webPlayer(
+          info,
+          mount,
+          ready,
+          fail,
+          (p) => {
+            if (!here() || audio === p) return;
+            pending = p;
+            ui.play.disabled = false;
+            ui.meta.textContent = "Press play to connect " + who;
+            hint.textContent = "Press play to connect " + who + ".";
+            if (guest) welcome();
+          },
+          stuck,
+        );
     if (!here()) return player?.destroy();
     remote = player;
     if (info.silent) ready(player);
