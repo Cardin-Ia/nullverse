@@ -9,8 +9,8 @@ const rows = `
 Aurora Ribbons | aurora | calm | Wonder Chill | space dream cold winter sky | curtains of light over the wall
 Lightning Arcs | bolt | loud | Hard Hype | storm anger energy power | sparks jump along the grooves
 Ink Blooms | ink | calm | Sad Hard | dark sad thought | ink spreads on the vinyl
-Shattered Glass | shatter | loud | Hard | anger dark sad | the picture cracks and slips
-Memory Polaroids | photos | calm | Sad Love Chill | nostalgia longing youth | photos float down
+Shattered Glass | shatter | loud | Hard | anger dark sad | a quick crack in the glass, every few bars
+Memory Polaroids | photos | calm | Sad Love Chill | nostalgia longing youth | small prints land in the town
 Floating Lanterns | lamps | calm | Love Wonder Chill | hope faith quiet night | paper lights let go
 Breath Fog | breath | calm | Sad Night | cold winter quiet coast | breath in cold air
 Frost | frost | calm | Sad Wonder | cold winter christmas | ice creeps in from the edges
@@ -62,7 +62,13 @@ for (const row of rows.trim().split("\n")) {
       themes: themes.split(" "),
       show,
     };
-  const o = (S) => ({ neg: false, n: 1, u: 9 + S.t, loop: true });
+  const o = (S) => ({
+    neg: false,
+    n: 1,
+    u: 9 + S.t,
+    loop: true,
+    from: S.fxFrom?.(name),
+  });
   // Two moods in one effect: softer under the voice, full on the drop.
   const a = (S) =>
     S.fxAt(name) *
@@ -118,7 +124,8 @@ export function mixFor(
   { mood, mine, themes, seed, locked = [], songPeak, about = [] },
 ) {
   const names = Object.keys(classicFx).filter(
-      (n) => !locked.includes(n) && n !== "Strobe",
+      // Glass only breaks when the lyric says so (see spell.js), or by hand.
+      (n) => !locked.includes(n) && n !== "Strobe" && n !== "Shattered Glass",
     ),
     used = new Map();
   return parts.map((p, i) => {
@@ -205,13 +212,7 @@ export function mixFor(
       pick = [...new Set(lead && most ? [lead, ...good] : good)].slice(0, most);
     // Never two that shake the eye at once.
     const wild = pick.filter((n) =>
-      [
-        "Shattered Glass",
-        "VHS Tear",
-        "Paparazzi",
-        "Lightning Arcs",
-        "Speed Lines",
-      ].includes(n),
+      ["VHS Tear", "Paparazzi", "Lightning Arcs", "Speed Lines"].includes(n),
     );
     for (const n of wild.slice(1)) pick.splice(pick.indexOf(n), 1);
     pick.forEach((n) => used.set(n, i));

@@ -94,6 +94,9 @@ export function spellOf(cues, want) {
         line: i,
         word: f.word,
         last: f.last,
+        breaks: /br(ea|o)k|crack|shatter/i.test(
+          words.slice(f.word, (f.last ?? f.word) + 1).join(" "),
+        ),
         name: f.name,
         entry,
         neg: f.negated,
@@ -139,6 +142,8 @@ export function casting(S, spell) {
   for (const e of list) {
     if (e.t > t) break;
     for (const w of e.entry.wonders) {
+      // Glass answers to breaking itself, not to all that is said of it.
+      if (w === "shatter" && !e.pinned && !e.breaks) continue;
       const extra = linger[w] ?? 0,
         stay = Math.max(0.7, (e.end - e.t) * 0.92 + extra);
       if (t > e.t + stay + 1.1) continue;

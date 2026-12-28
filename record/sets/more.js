@@ -256,6 +256,8 @@ export const more = [
     hand: "walker",
     hour: "Day",
     weather: "Fog",
+    // Grey enough by itself: fog and rain leave the town clear.
+    haze: 0.3,
     backdrops: ["Grey Window", "Cafe Table"],
     talk: [
       "coast",

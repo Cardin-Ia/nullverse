@@ -265,10 +265,17 @@ function brightOf(s) {
 }
 const alone = (n) => ({ mixed: false, fixed: { effects: n ? [n] : [] } });
 for (const n in allFx) {
-  const seen = [61, 61.3, 62.1].filter(
+  // Glass cracks for a second in every sixteen beats, so it is waited for.
+  const at =
+    n === "Shattered Glass"
+      ? Array.from({ length: 28 }, (_, i) => 61 + i * 0.4)
+      : [61, 61.3, 62.1];
+  const seen = at.filter(
     (t) => draw(t, alone(n)).sum !== draw(t, alone(null)).sum,
   );
   if (allFx[n].v) assert.ok(seen.length, n + " draws nothing");
+  if (n === "Shattered Glass")
+    assert.ok(seen.length < at.length / 2, "the glass stays too long");
 }
 for (const n of [
   "Strobe",
@@ -578,6 +585,46 @@ assert.ok(songs.length >= 20);
   ])
     assert.equal(clean({ on: true, ...more }).v, 2);
 }
+// ---- Glass breaks on a breaking lyric and is gone at once; Mixed never picks it.
+{
+  const { mixFor } = await import("./record/fx.js"),
+    { spellOf, casting } = await import("./record/spell.js"),
+    parts = ["intro", "drop", "verse", "drop", "build", "drop"].map((type) => ({
+      type,
+    }));
+  for (const mine of ["Hard", "Sad", "Hype"])
+    for (let seed = 0; seed < 12; seed++)
+      assert.ok(
+        !mixFor(parts, {
+          mine,
+          seed,
+          mood: { energy: 0.8, grey: 0.4 },
+          themes: parts.map(() => ({ anger: 1, dark: 1, sad: 1 })),
+          songPeak: parts[3],
+          about: ["dark", "anger"],
+        })
+          .flat()
+          .includes("Shattered Glass"),
+      );
+  const breaks = (text) =>
+    casting({ t: 5.2 }, spellOf([{ t: 4.2, text }], { onWords: "Normal" })).has(
+      "shatter",
+    );
+  assert.ok(breaks("shattered"));
+  assert.ok(breaks("you broke my heart"));
+  assert.ok(!breaks("heartache"));
+  assert.ok(!breaks("pieces"));
+  const moments = [{ t: 8, k: "effect", n: "Shattered Glass", d: 4 }],
+    cost = (t, more) => {
+      const from = strokes();
+      draw(t, { fixed: { set: "Night Drive" }, ...more });
+      return strokes() - from;
+    };
+  for (const t of [8.3, 9.6]) cost(t, { moments });
+  assert.ok(cost(8.3, { moments }) > cost(8.3, {}), "it cracks");
+  assert.equal(cost(9.6, { moments }), cost(9.6, {}), "and is gone");
+}
+
 console.log(
   `Live record checks passed (${strokes().toLocaleString("en")} strokes)`,
 );

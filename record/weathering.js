@@ -167,7 +167,7 @@ export function fogLight(S, g, w, h) {
             : back * (0.35 + 0.65 * hash(j * 13))) +
           Math.sin(S.t * 0.3 + j) * 30 * s;
       g.globalAlpha = clamp(
-        0.5 * a * (0.6 + 0.4 * Math.sin(S.t * 0.4 + j * 2)),
+        0.5 * a * (S.set.haze ?? 1) * (0.6 + 0.4 * Math.sin(S.t * 0.4 + j * 2)),
       );
       g.drawImage(fog, x - r, y - r, 2 * r, 2 * r);
     }
@@ -355,7 +355,7 @@ function mist(S, a) {
     const x = wrap(hash(j * 3) * 3 + t * (0.03 + 0.03 * hash(j)), 3) - 1.5,
       z = (hash(j * 7) - 0.5) * 1.7,
       s = (0.36 + 0.3 * hash(j * 5)) * v.k;
-    g.globalAlpha = 0.2 * a * clamp(1.6 - Math.abs(x));
+    g.globalAlpha = 0.2 * a * (S.set.haze ?? 1) * clamp(1.6 - Math.abs(x));
     g.drawImage(
       soft("#c9d2ea"),
       v.X(x) - s,

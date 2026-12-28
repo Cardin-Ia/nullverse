@@ -62,6 +62,8 @@ function edge(S, color, a, x = S.v.X(0), y = S.v.Y(0, 0), r0 = 0.5, r1 = 1.7) {
 }
 // Light without edges is drawn small and comes with the glow.
 const mist = (S, f) => S.mist.push(f);
+// How much of any haze a set takes: one that is grey already needs little.
+const thin = (S) => S.set?.haze ?? 1;
 const speck = (S, color, x, y, r, a) => glow(S.g, color, x, y, r, r, a);
 const paper = (S, x, y, s, turn, color, k = 0.7) => {
   const { g } = S;
@@ -333,16 +335,29 @@ const crystals = () =>
     }
     return q;
   });
+// One knock on a pane, off to a side: a few shards, no two alike, with gaps
+// between them. Each is a corner at the knock and two uneven far ends.
 const shards = (seed) =>
   keep("shards" + seed, () => {
-    // Cracks run out from a point, cut by rings.
-    const r = stream(seed * 31 + 5),
-      rays = Array.from({ length: 13 }, (_, i) => ((i + 0.7 * r()) / 13) * TAU),
-      rings = [0.05, 0.14, 0.28, 0.5, 0.85, 1.4];
-    return rays.map((a, i) =>
-      rings.map((d) => [a + (r() - 0.5) * 0.12, d * (0.8 + 0.4 * r()), i]),
-    );
+    const r = stream(seed * 31 + 5);
+    let b = r() * TAU;
+    return Array.from({ length: 6 }, () => {
+      const wide = 0.28 + 0.5 * r(),
+        s = {
+          b,
+          wide,
+          near: 0.03 + 0.1 * r(),
+          far: 0.45 + 0.55 * r(),
+          skew: 0.45 + 0.4 * r(),
+          slip: 0.5 + 0.5 * r(),
+          lit: r(),
+        };
+      b += wide + 0.12 + 0.62 * r();
+      return s;
+    });
   });
+// Where a sung or chosen crack is in its short life.
+const cracked = 1.15;
 
 export const shows = {
   // ---- Worn and touched
@@ -512,7 +527,8 @@ export const shows = {
           x = v.X(hero.x) + v.k * (0.08 + 0.42 * u + 0.05 * hash(j)),
           y = v.Y(0.17 + 0.22 * u + 0.04 * hash(j * 3), hero.z),
           r = v.k * (0.03 + 0.19 * u);
-        g.globalAlpha = a * 0.34 * Math.sin(Math.PI * Math.min(1, u * 1.15));
+        g.globalAlpha =
+          a * 0.34 * thin(S) * Math.sin(Math.PI * Math.min(1, u * 1.15));
         g.drawImage(soft("#eef6ff"), x - r, y - r, r * 2, r * 2);
       }
       g.globalAlpha = 1;
@@ -520,7 +536,7 @@ export const shows = {
     over(S, a) {
       // Fogged glass, wiped by nothing but time.
       const { W, H, t } = S,
-        q = a * (0.5 + 0.5 * Math.sin(t * 1.1));
+        q = a * thin(S) * (0.5 + 0.5 * Math.sin(t * 1.1));
       mist(S, () => {
         const { g } = S;
         for (let j = 0; j < 8; j++) {
@@ -1069,7 +1085,7 @@ export const shows = {
             v.Y(0.06, -0.9 + 0.22 * j),
             v.k * 1.25,
             blend(S.c.air ?? "#ccd4e0", "#dfe6ee", 0.6),
-            0.42 * a * Math.min(1, (1.6 - Math.abs(x)) * 2),
+            0.42 * a * thin(S) * Math.min(1, (1.6 - Math.abs(x)) * 2),
             j * 3,
           );
         }
@@ -1984,37 +2000,79 @@ export const shows = {
     },
   },
   photos: {
-    over(S, a, o) {
-      // Polaroids float down. Each holds a small picture of this world.
-      const { g, layout, c } = S;
-      rainOf(S, a, 9 + 2 * Math.min(4, o.n), 0.065, (x, y, j, u, b) => {
-        const s = layout.k * (0.2 + 0.07 * hash(j));
-        g.save();
-        g.translate(x, y);
-        g.rotate(0.35 * Math.sin(S.t * 0.7 + j * 2));
-        g.globalAlpha = clamp(b * 1.4);
-        g.fillStyle = "#00000050";
-        g.fillRect(-s * 0.46, -s * 0.52, s, s * 1.16);
-        g.fillStyle = "#f7f3ea";
-        g.fillRect(-s * 0.5, -s * 0.58, s, s * 1.16);
-        const m = g.createLinearGradient(0, -s * 0.5, 0, s * 0.32),
-          q = o.neg || S.pick.grey > 0.25;
-        m.addColorStop(
-          0,
-          q ? "#59646e" : blend(c.wall, c.a, 0.35 + 0.3 * hash(j)),
-        );
-        m.addColorStop(1, q ? "#a9b0b4" : c.warm);
-        g.fillStyle = m;
-        g.fillRect(-s * 0.42, -s * 0.5, s * 0.84, s * 0.82);
-        g.fillStyle = "#1a1420";
-        g.beginPath();
-        g.arc(-s * 0.1, s * 0.02, s * 0.075, 0, TAU);
-        g.arc(s * 0.1, s * 0.04, s * 0.07, 0, TAU);
-        g.fill();
-        g.fillRect(-s * 0.19, s * 0.09, s * 0.18, s * 0.23);
-        g.fillRect(s * 0.02, s * 0.11, s * 0.16, s * 0.21);
-        g.restore();
-      });
+    among(S, push, a, o) {
+      // A few small prints flutter down, land in the town and lie there. They
+      // are made of the colors of the set and stand behind what is before them.
+      const { v, c, hero, g } = S,
+        round = 11,
+        faded = o.neg ? 0.8 : 0;
+      for (let j = 0; j < 3 + Math.min(1, o.n); j++) {
+        const q = o.loop ? S.t / round + j / 3 : (o.u - j * 0.4) / round,
+          n = Math.floor(q),
+          age = (q - n) * round;
+        if (q < 0) continue;
+        const seed = j * 13 + n * 29 + o.n * 7,
+          r = 0.4 + 0.4 * hash(seed),
+          p = S.polar(r, hash(seed * 3 + 1) * TAU);
+        // The traveller is never covered.
+        if (Math.hypot(p.x - hero.x, p.z - hero.z) < 0.22) continue;
+        const fall = clamp(age / 2.6),
+          up = 0.62 * (1 - fall) ** 1.25,
+          loose = clamp((1 - fall) * 4),
+          sway = Math.sin(age * 2.7 + j * 2) * loose,
+          x = p.x + 0.07 * sway,
+          z = p.z,
+          ground = S.lift(p),
+          show =
+            a * ease(clamp(age / 0.5)) * (1 - ease(clamp((age - 9) / 1.6))),
+          turn = hash(seed * 5) * TAU + 0.5 * sway,
+          tip = 0.5 * loose * Math.cos(age * 2.7 + j * 2),
+          s = 0.05 + 0.014 * hash(seed * 7),
+          dim = 0.12 + 0.3 * c.night + 0.12 * loose * (0.5 + 0.5 * sway);
+        if (show < 0.02) continue;
+        const lit = (color) => dark(blend(color, grey, faded), dim),
+          // One side and the other, in the room, then as they are seen.
+          side = [Math.cos(turn), 0.5 * tip, Math.sin(turn)],
+          down = [-Math.sin(turn), -tip, Math.cos(turn)];
+        push(z, () => {
+          const X = v.X(x),
+            Y = v.Y(ground, z);
+          g.save();
+          g.fillStyle = "#04040c";
+          g.globalAlpha = show * (0.42 - 0.3 * clamp(up * 1.8));
+          g.beginPath();
+          g.ellipse(
+            X + v.k * (0.012 + up * 0.12),
+            Y + v.k * 0.006,
+            v.k * s * (1.1 + up),
+            v.k * s * (1.1 + up) * v.sp,
+            0,
+            0,
+            TAU,
+          );
+          g.fill();
+          g.globalAlpha = show * 0.94;
+          const X0 = v.X(x),
+            Y0 = v.Y(ground + up + 0.004, z),
+            to = (d) => [
+              v.X(x + d[0] * s) - X0,
+              v.Y(ground + up + 0.004 + d[1] * s, z + d[2] * s) - Y0,
+            ];
+          g.transform(...to(side), ...to(down), X0, Y0);
+          g.fillStyle = lit(blend(c.cream ?? "#e8e0d2", c.shelf, 0.28));
+          g.fillRect(-0.86, -1, 1.72, 2);
+          // This place, small: its sky, its ground, one light.
+          g.fillStyle = lit(blend(c.wall, c.a, 0.3));
+          g.fillRect(-0.7, -0.84, 1.4, 0.8);
+          g.fillStyle = lit(blend(c.shelf, "#10131a", 0.35));
+          g.fillRect(-0.7, -0.04, 1.4, 0.54);
+          g.fillStyle = lit(blend(c.warm, c.wall, 0.35));
+          g.beginPath();
+          g.arc(0.28, -0.3, 0.17, 0, TAU);
+          g.fill();
+          g.restore();
+        });
+      }
     },
   },
   paper: {
@@ -2409,61 +2467,76 @@ export const shows = {
   },
   shatter: {
     over(S, a, o) {
-      // The picture cracks like glass, and pieces slip.
-      const { g, W, H, v } = S,
-        X = v.X(0.05),
-        Y = v.Y(0.3, 0),
-        R = Math.hypot(W, H) * 0.62,
-        web = shards(3 + (o.n % 3)),
-        run = ease(Math.min(1, (o.loop ? wrap(S.t / 4, 1) * 4 : o.u) / 0.22)),
-        P = (i, j) => {
-          const [b, d] = web[i % 13][j];
-          return [X + Math.cos(b) * d * R * run, Y + Math.sin(b) * d * R * run];
-        };
-      const slip = o.loop
-        ? 0.3 + 0.7 * S.kick * S.level
-        : clamp((o.u - 0.15) / 0.6);
-      const still = twin(g.canvas);
-      for (let i = 0; i < 13; i += 2)
-        for (let j = 1; j < 4; j++) {
-          if (hash(i * 7 + j) < 0.5) continue;
-          const p = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)];
-          g.save();
+      // A knock on the glass: a few shards jump, catch the light and are gone.
+      // Left running, it comes back once in sixteen beats.
+      const { g, W, H } = S,
+        every = 16 * S.song.beat,
+        since = o.loop ? S.t - (o.from ?? 0) : o.u,
+        hit = o.loop ? Math.max(0, Math.floor(since / every)) : o.n,
+        u = since - (o.loop ? hit * every : 0);
+      if (u < 0 || u > cracked) return;
+      const seed = (hit * 5 + (o.loop ? 1 : 3)) % 17,
+        run = ease(clamp(u / 0.09)),
+        slip = ease(clamp((u - 0.1) / 0.95)),
+        show = a * (1 - ease(clamp((u - 0.35) / (cracked - 0.35)))),
+        left = hash(seed * 7 + 1) < 0.5,
+        X = W * (left ? 0.2 : 0.8) + W * 0.1 * (hash(seed * 3) - 0.5),
+        Y = H * (0.24 + 0.16 * hash(seed * 11)),
+        R = Math.min(W, H) * 0.42,
+        still = twin(g.canvas),
+        m = g.getTransform(),
+        px = Math.hypot(m.a, m.b);
+      const at = (b, d) => [
+        X + Math.cos(b) * d * R * run,
+        Y + Math.sin(b) * d * R * run,
+      ];
+      g.lineJoin = "round";
+      for (const s of shards(seed)) {
+        const mid = s.b + s.wide / 2,
+          far = R * 0.045 * slip * s.slip,
+          dx = Math.cos(mid) * far,
+          dy = Math.sin(mid) * far + R * 0.05 * slip * slip * s.slip,
+          p = [
+            at(s.b + s.wide * 0.4, s.near),
+            at(s.b, s.far * s.skew),
+            at(s.b + s.wide * 0.35, s.far),
+            at(s.b + s.wide, s.far * (1.25 - s.skew)),
+          ].map(([x, y]) => [x + dx, y + dy]);
+        const path = () => {
           g.beginPath();
           p.forEach((q) => g.lineTo(...q));
-          g.clip();
-          const d = v.k * 0.045 * slip * a;
-          g.drawImage(
-            still,
-            (hash(i + j * 3) - 0.5) * 2 * d,
-            (hash(i * 3 + j) - 0.2) * 1.5 * d,
-          );
-          g.fillStyle = hash(i + j) > 0.5 ? "#ffffff" : "#0a1020";
-          g.globalAlpha = 0.13 * a;
-          g.fill();
-          g.restore();
-        }
-      g.lineJoin = "round";
-      for (const [w, color, al] of [
-        [0.011, "#0a0c18", 0.4],
-        [0.0045, "#f4faff", 0.95],
-      ]) {
-        g.globalAlpha = al * a;
-        g.strokeStyle = color;
-        g.lineWidth = Math.max(1, w * v.k);
-        for (let i = 0; i < 13; i++) {
-          g.beginPath();
-          g.moveTo(X, Y);
-          for (let j = 0; j < 6; j++) g.lineTo(...P(i, j));
-          g.stroke();
-          for (let j = 1; j < 5; j++) {
-            if (hash(i * 3 + j * 5) < 0.35) continue;
-            g.beginPath();
-            g.moveTo(...P(i, j));
-            g.lineTo(...P(i + 1, j));
-            g.stroke();
-          }
-        }
+          g.closePath();
+        };
+        // The picture seen through it is a little out of place.
+        g.save();
+        path();
+        g.clip();
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = show;
+        const off = R * 0.05 * (0.4 + s.slip) * run * px;
+        g.drawImage(still, dx * px + off * (s.lit - 0.5) * 2, dy * px + off);
+        g.restore();
+        const shine = g.createLinearGradient(...p[0], ...p[2]);
+        shine.addColorStop(0, fade("#eaf2fa", 0.02));
+        shine.addColorStop(1, fade(s.lit > 0.4 ? "#eaf2fa" : "#0a1020", 0.2));
+        g.globalAlpha = show;
+        g.fillStyle = shine;
+        g.fillRect(X - 2 * R, Y - 2 * R, 4 * R, 4 * R);
+        g.restore();
+        // Dark all round, and light on the one edge that faces the lamp.
+        g.lineWidth = Math.max(0.5, R * 0.004);
+        g.strokeStyle = "#0a0e18";
+        g.globalAlpha = 0.3 * show;
+        path();
+        g.stroke();
+        g.strokeStyle = "#eef5fb";
+        g.globalAlpha = (0.25 + 0.3 * s.lit) * show;
+        g.beginPath();
+        g.moveTo(...p[1]);
+        g.lineTo(...p[2]);
+        g.lineTo(...p[3]);
+        g.stroke();
       }
       g.globalAlpha = 1;
     },

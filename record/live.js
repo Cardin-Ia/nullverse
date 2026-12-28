@@ -199,7 +199,8 @@ export function liveScene(t, state, W, H) {
     i = S.partIndex,
     age = t - part.from,
     fast = part.type === "drop" ? 0.15 : 1.4,
-    levels = new Map();
+    levels = new Map(),
+    began = new Map();
   for (const n of parts[i].effects)
     levels.set(
       n,
@@ -212,7 +213,8 @@ export function liveScene(t, state, W, H) {
     if (m.k !== "effect") continue;
     const d = m.d ?? 4,
       u = t - m.t;
-    if (u < d + 0.6)
+    if (u < d + 0.6) {
+      began.set(m.n, m.t);
       levels.set(
         m.n,
         Math.max(
@@ -220,7 +222,15 @@ export function liveScene(t, state, W, H) {
           ease(u / 0.12) * (1 - ease((u - d) / 0.6)),
         ),
       );
+    }
   }
+  // When what runs now was started: by hand, or with its first part.
+  S.fxFrom = (n) => {
+    if (began.has(n)) return began.get(n);
+    let j = i;
+    while (parts[j - 1]?.effects.includes(n)) j--;
+    return song.parts[j].from;
+  };
   S.fxAt = (n) => levels.get(n) ?? 0;
   S.fxNow = [...levels.keys()].filter(
     (n) => allFx[n]?.v || levels.get(n) > 0.4,
@@ -799,13 +809,15 @@ function haze(S) {
     y1 = v.Y(0, -0.22),
     m = g.createLinearGradient(0, y0, 0, y1),
     air = blend(c.air ?? c.wall, c.wall, 0.35),
-    a = clamp(
-      0.14 +
-        0.2 * (S.pick.grey ?? 0) +
-        0.08 * (1 - c.night) +
-        0.22 * S.wow("fog") +
-        0.16 * (S.fog ?? 0),
-    );
+    a =
+      (S.set.haze ?? 1) *
+      clamp(
+        0.14 +
+          0.2 * (S.pick.grey ?? 0) +
+          0.08 * (1 - c.night) +
+          0.22 * S.wow("fog") +
+          0.16 * (S.fog ?? 0),
+      );
   m.addColorStop(0, fade(air, 0));
   m.addColorStop(0.45, fade(air, a));
   m.addColorStop(0.72, fade(air, a * 0.4));
